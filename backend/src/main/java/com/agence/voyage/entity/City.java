@@ -1,12 +1,10 @@
 package com.agence.voyage.entity;
 
-import com.fasterxml.jackson.annotation.JsonIgnore;
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 
 @Entity
@@ -17,25 +15,20 @@ public class City {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Column(unique = true, nullable = false)
     private String name;
 
     private Double latitude;
 
     private Double longitude;
 
-    @ManyToOne
-    @JoinColumn(name = "destination_id")
-    @JsonIgnore
-    private Destination destination;
-
     public City() {
     }
 
-    public City(String name, Double latitude, Double longitude, Destination destination) {
+    public City(String name, Double latitude, Double longitude) {
         this.name = name;
         this.latitude = latitude;
         this.longitude = longitude;
-        this.destination = destination;
     }
 
     public Long getId() {
@@ -68,13 +61,5 @@ public class City {
 
     public void setLongitude(Double longitude) {
         this.longitude = longitude;
-    }
-
-    public Destination getDestination() {
-        return destination;
-    }
-
-    public void setDestination(Destination destination) {
-        this.destination = destination;
     }
 }
