@@ -61,6 +61,7 @@ public class DataSeeder implements CommandLineRunner {
     }
 
     @Override
+    @org.springframework.transaction.annotation.Transactional
     public void run(String... args) {
         // L'historique statistique dev est ajouté ensuite par StatsDemoSeeder (@Order(20)).
         seedUsers();
