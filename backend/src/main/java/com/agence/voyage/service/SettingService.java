@@ -236,6 +236,7 @@ public class SettingService {
             case SettingKeys.PAYMENT_CASH_ENABLED -> "true";
             case SettingKeys.MAINTENANCE_ENABLED -> "false";
             case SettingKeys.MAINTENANCE_MESSAGE -> "Atlas Voyage est actuellement en maintenance. Nous serons de retour trs bientt.";
+            case SettingKeys.HOTEL_MAX_STAY_NIGHTS -> "30";
             default -> "";
         };
     }
@@ -245,6 +246,7 @@ public class SettingService {
             case SettingKeys.BOOKING_CANCELLATION_HOURS -> 48;
             case SettingKeys.PAYMENT_EXPIRATION_MINUTES -> 30;
             case SettingKeys.OFFERS_IMAGES_MAX -> 5;
+            case SettingKeys.HOTEL_MAX_STAY_NIGHTS -> 30;
             default -> 0;
         };
     }

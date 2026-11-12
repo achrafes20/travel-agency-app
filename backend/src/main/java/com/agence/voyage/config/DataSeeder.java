@@ -5,10 +5,14 @@ import com.agence.voyage.entity.City;
 import com.agence.voyage.entity.Excursion;
 import com.agence.voyage.entity.Flight;
 import com.agence.voyage.entity.Hotel;
+import com.agence.voyage.entity.HotelAmenity;
+import com.agence.voyage.entity.HotelRoomType;
+import com.agence.voyage.entity.MealPlan;
 import com.agence.voyage.entity.Offer;
 import com.agence.voyage.entity.OfferAvailability;
 import com.agence.voyage.entity.OfferType;
 import com.agence.voyage.entity.Role;
+import com.agence.voyage.entity.RoomAmenity;
 import com.agence.voyage.entity.Setting;
 import com.agence.voyage.entity.SettingKeys;
 import com.agence.voyage.entity.SettingType;
@@ -169,12 +173,21 @@ public class DataSeeder implements CommandLineRunner {
         City tanger = city("Tanger");
         LocalDate today = LocalDate.now();
 
-        Hotel riad = base(new Hotel(), "Riad Atlas Prestige", "Riad traditionnel avec patio, petit-déjeuner et terrasse panoramique.", 1450d, marrakech, hotelSupplier,
-                List.of("http://localhost:5500/frontend/images/marrakech.jpg"), periods(today, 12, 4));
-        riad.setStars(5); riad.setRoomType("Suite double supérieure"); riad.setAddress("Médina, Marrakech"); riad.setAllowsPayOnArrival(true);
+        Hotel riad = base(new Hotel(), "Riad Atlas Prestige", "Riad traditionnel avec patio, petit-déjeuner et terrasse panoramique.", 950d, marrakech, hotelSupplier,
+                List.of("http://localhost:5500/frontend/images/marrakech.jpg"), new java.util.ArrayList<>());
+        riad.setStars(5); riad.setAddress("Médina, Marrakech"); riad.setAllowsPayOnArrival(true);
+        setupHotel(riad, List.of(
+                makeRoom("Chambre Deluxe Vue Patio", "Chambre double avec vue sur le patio andalou et fontaine.", 2, 0, 8, 950d, MealPlan.BREAKFAST_INCLUDED, 28, "Queen Size", java.util.Set.of(RoomAmenity.WIFI, RoomAmenity.AIR_CONDITIONING, RoomAmenity.PRIVATE_BATHROOM)),
+                makeRoom("Suite Double Supérieure", "Suite royale avec salon marocain et baignoire en tadelakt.", 2, 1, 4, 1450d, MealPlan.BREAKFAST_INCLUDED, 45, "King Size", java.util.Set.of(RoomAmenity.WIFI, RoomAmenity.AIR_CONDITIONING, RoomAmenity.BALCONY, RoomAmenity.SAFE, RoomAmenity.MINIBAR))
+        ), java.util.Set.of(HotelAmenity.WIFI, HotelAmenity.SWIMMING_POOL, HotelAmenity.SPA, HotelAmenity.RESTAURANT, HotelAmenity.RECEPTION_24H), today);
+
         Hotel dar = base(new Hotel(), "Dar Zitoune Fès", "Séjour authentique au cœur de la médina de Fès.", 980d, fes, hotelSupplier,
-                List.of("http://localhost:5500/frontend/images/fes.jpg"), periods(today.plusDays(3), 8, 3));
-        dar.setStars(4); dar.setRoomType("Chambre traditionnelle"); dar.setAddress("Fès El Bali"); dar.setAllowsPayOnArrival(true);
+                List.of("http://localhost:5500/frontend/images/fes.jpg"), new java.util.ArrayList<>());
+        dar.setStars(4); dar.setAddress("Fès El Bali"); dar.setAllowsPayOnArrival(true);
+        setupHotel(dar, List.of(
+                makeRoom("Chambre Traditionnelle", "Chambre sculptée au plâtre ciselé avec zelliges.", 2, 0, 6, 980d, MealPlan.ROOM_ONLY, 24, "Double Standard", java.util.Set.of(RoomAmenity.WIFI, RoomAmenity.AIR_CONDITIONING, RoomAmenity.PRIVATE_BATHROOM)),
+                makeRoom("Suite Riad Fès", "Spacieuse suite avec coin salon et vue sur les toits de la médina.", 3, 1, 3, 1500d, MealPlan.BREAKFAST_INCLUDED, 42, "King Size", java.util.Set.of(RoomAmenity.WIFI, RoomAmenity.AIR_CONDITIONING, RoomAmenity.BALCONY, RoomAmenity.SAFE))
+        ), java.util.Set.of(HotelAmenity.WIFI, HotelAmenity.TERRACE, HotelAmenity.RESTAURANT, HotelAmenity.ROOM_SERVICE), today);
 
         Flight flight1 = base(new Flight(), "Vol Casablanca vers Marrakech", "Vol direct intérieur opéré par Royal Air Maroc.", 890d, marrakech, flightSupplier,
                 List.of("http://localhost:5500/frontend/images/offers/vol-casablanca-marrakech.jpg"), flightPeriod(today.plusDays(10), 9, 30, 24));
@@ -227,8 +240,12 @@ public class DataSeeder implements CommandLineRunner {
         LocalDate today = LocalDate.now();
 
         Hotel hotelCasa = base(new Hotel(), "Grand Hôtel Casablanca Port", "Hôtel d'affaires moderne proche de la marina de Casablanca.", 1200d, casablanca, hotelSupplier,
-                List.of("http://localhost:5500/frontend/images/offers/hotel-casablanca.jpg"), periods(today.plusDays(1), 14, 6));
-        hotelCasa.setStars(4); hotelCasa.setRoomType("Chambre Deluxe"); hotelCasa.setAddress("Boulevard des Almohades, Casablanca"); hotelCasa.setAllowsPayOnArrival(true);
+                List.of("http://localhost:5500/frontend/images/offers/hotel-casablanca.jpg"), new java.util.ArrayList<>());
+        hotelCasa.setStars(4); hotelCasa.setAddress("Boulevard des Almohades, Casablanca"); hotelCasa.setAllowsPayOnArrival(true);
+        setupHotel(hotelCasa, List.of(
+                makeRoom("Chambre Deluxe", "Chambre moderne insonorisée avec espace de travail.", 2, 0, 12, 1200d, MealPlan.ROOM_ONLY, 32, "Queen Size", java.util.Set.of(RoomAmenity.WIFI, RoomAmenity.AIR_CONDITIONING, RoomAmenity.DESK, RoomAmenity.SOUNDPROOFING)),
+                makeRoom("Executive Suite Marina", "Suite panoramique avec vue sur le port et la marina.", 2, 1, 5, 2100d, MealPlan.BREAKFAST_INCLUDED, 55, "King Size", java.util.Set.of(RoomAmenity.WIFI, RoomAmenity.AIR_CONDITIONING, RoomAmenity.SEA_VIEW, RoomAmenity.MINIBAR, RoomAmenity.SAFE))
+        ), java.util.Set.of(HotelAmenity.WIFI, HotelAmenity.PARKING, HotelAmenity.FITNESS_CENTER, HotelAmenity.BAR, HotelAmenity.RESTAURANT, HotelAmenity.RECEPTION_24H), today);
 
         Car suvAgadir = base(new Car(), "Toyota Prado 4x4 Agadir", "Véhicule tout-terrain idéal pour sillonner la côte et le Souss.", 750d, agadir, carSupplier,
                 List.of("http://localhost:5500/frontend/images/offers/toyota-prado.jpg"), periods(today.plusDays(2), 7, 3));
@@ -262,11 +279,102 @@ public class DataSeeder implements CommandLineRunner {
                     current.setMaximumDriverAge(template.getMaximumDriverAge());
                     changed = true;
                 }
+                if (existing instanceof Hotel current && desired instanceof Hotel template) {
+                    if (current.getRoomTypes() == null || current.getRoomTypes().isEmpty()) {
+                        for (HotelRoomType r : template.getRoomTypes()) {
+                            r.setHotel(current);
+                            current.getRoomTypes().add(r);
+                        }
+                        for (OfferAvailability a : template.getAvailabilities()) {
+                            current.getAvailabilities().add(a);
+                        }
+                        current.setBasePrice(template.getBasePrice());
+                        current.setAmenities(template.getAmenities());
+                        changed = true;
+                    } else {
+                        // MISE À NIVEAU DES HÔTELS EXISTANTS :
+                        // Pour chaque type de chambre actif sans période future, créer les 2 périodes
+                        // (standard 6 mois puis haute saison 6 mois). Ne rien créer s'il existe déjà une période future.
+                        LocalDateTime now = LocalDateTime.now(java.time.ZoneId.of("Africa/Casablanca"));
+                        LocalDate startDate = now.toLocalDate();
+                        for (HotelRoomType room : current.getRoomTypes()) {
+                            if (!Boolean.TRUE.equals(room.getActive())) continue;
+                            boolean hasFuturePeriod = current.getAvailabilities().stream()
+                                    .anyMatch(a -> a.getRoomType() != null
+                                            && (java.util.Objects.equals(a.getRoomType().getId(), room.getId()) || a.getRoomType() == room)
+                                            && a.getEndAt() != null
+                                            && a.getEndAt().isAfter(now));
+                            if (!hasFuturePeriod) {
+                                LocalDateTime p1Start = startDate.atTime(14, 0);
+                                LocalDateTime p1End = startDate.plusMonths(6).atTime(12, 0);
+                                OfferAvailability a1 = new OfferAvailability(room, p1Start, p1End, room.getTotalRooms(), room.getPricePerNight(), 1);
+
+                                LocalDateTime p2Start = startDate.plusMonths(6).atTime(14, 0);
+                                LocalDateTime p2End = startDate.plusMonths(12).atTime(12, 0);
+                                java.math.BigDecimal highSeasonPrice = room.getPricePerNight().multiply(java.math.BigDecimal.valueOf(1.15)).setScale(2, java.math.RoundingMode.HALF_UP);
+                                OfferAvailability a2 = new OfferAvailability(room, p2Start, p2End, room.getTotalRooms(), highSeasonPrice, 2);
+
+                                current.getAvailabilities().add(a1);
+                                current.getAvailabilities().add(a2);
+                                changed = true;
+                            }
+                        }
+                        if (current.getAmenities() == null || current.getAmenities().isEmpty()) {
+                            current.setAmenities(new java.util.HashSet<>(template.getAmenities()));
+                            changed = true;
+                        }
+                        current.syncBasePrice();
+                    }
+                }
                 if (changed) {
                     offerRepository.save(existing);
                 }
             }
         }
+    }
+
+    private HotelRoomType makeRoom(String name, String desc, int adults, int children, int totalRooms,
+                                   double price, MealPlan meal, int sqm, String bed, java.util.Set<RoomAmenity> amenities) {
+        HotelRoomType r = new HotelRoomType();
+        r.setName(name);
+        r.setDescription(desc);
+        r.setMaxAdults(adults);
+        r.setMaxChildren(children);
+        r.setTotalRooms(totalRooms);
+        r.setPricePerNight(java.math.BigDecimal.valueOf(price).setScale(2, java.math.RoundingMode.HALF_UP));
+        r.setMealPlan(meal);
+        r.setRoomSizeSqm(sqm);
+        r.setBedType(bed);
+        r.setActive(true);
+        r.setAmenities(new java.util.HashSet<>(amenities));
+        return r;
+    }
+
+    private void setupHotel(Hotel hotel, List<HotelRoomType> rooms, java.util.Set<HotelAmenity> amenities, LocalDate startDate) {
+        hotel.setAmenities(new java.util.HashSet<>(amenities));
+        hotel.getRoomTypes().clear();
+        hotel.getAvailabilities().clear();
+        for (HotelRoomType room : rooms) {
+            room.setHotel(hotel);
+            hotel.getRoomTypes().add(room);
+            // Périodes continues couvrant les 12 prochains mois (365 jours)
+            LocalDateTime p1Start = startDate.atTime(14, 0);
+            LocalDateTime p1End = startDate.plusMonths(6).atTime(12, 0);
+            OfferAvailability a1 = new OfferAvailability(room, p1Start, p1End, room.getTotalRooms(), room.getPricePerNight(), 1);
+
+            LocalDateTime p2Start = startDate.plusMonths(6).atTime(14, 0);
+            LocalDateTime p2End = startDate.plusMonths(12).atTime(12, 0);
+            java.math.BigDecimal highSeasonPrice = room.getPricePerNight().multiply(java.math.BigDecimal.valueOf(1.15)).setScale(2, java.math.RoundingMode.HALF_UP);
+            OfferAvailability a2 = new OfferAvailability(room, p2Start, p2End, room.getTotalRooms(), highSeasonPrice, 2);
+
+            hotel.getAvailabilities().add(a1);
+            hotel.getAvailabilities().add(a2);
+        }
+        hotel.getRoomTypes().stream()
+                .filter(r -> Boolean.TRUE.equals(r.getActive()))
+                .map(HotelRoomType::getPricePerNight)
+                .min(java.math.BigDecimal::compareTo)
+                .ifPresent(min -> hotel.setBasePrice(min.doubleValue()));
     }
 
     private User supplier(String email) {
@@ -317,6 +425,7 @@ public class DataSeeder implements CommandLineRunner {
         seedSetting(SettingKeys.PAYMENT_CASH_ENABLED, "true", SettingType.BOOLEAN, "Autoriser le paiement en espèces à l'arrivée", null, null);
         seedSetting(SettingKeys.MAINTENANCE_ENABLED, "false", SettingType.BOOLEAN, "Activer le mode maintenance", null, null);
         seedSetting(SettingKeys.MAINTENANCE_MESSAGE, "Atlas Voyage est actuellement en maintenance. Nous serons de retour très bientôt.", SettingType.STRING, "Message affiché aux visiteurs pendant la maintenance", null, null);
+        seedSetting(SettingKeys.HOTEL_MAX_STAY_NIGHTS, "30", SettingType.INTEGER, "Durée maximale d'un séjour à l'hôtel (nuits)", 1.0, 365.0);
     }
 
     private void seedSetting(String key, String defaultValue, SettingType type, String description, Double min, Double max) {

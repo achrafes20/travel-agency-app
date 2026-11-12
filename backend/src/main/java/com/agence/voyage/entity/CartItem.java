@@ -1,15 +1,9 @@
 package com.agence.voyage.entity;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
-import jakarta.persistence.Entity;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
-import jakarta.persistence.Table;
-import jakarta.persistence.Column;
+import jakarta.persistence.*;
 import org.hibernate.annotations.Check;
+import java.time.LocalDate;
 
 @Entity
 @Table(name = "cart_items")
@@ -32,6 +26,19 @@ public class CartItem {
     @ManyToOne
     @JoinColumn(name = "bundle_id")
     private Bundle bundle;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "hotel_room_type_id")
+    private HotelRoomType hotelRoomType;
+
+    @Column(name = "rooms", nullable = false)
+    private Integer rooms = 1;
+
+    @Column(name = "check_in_date")
+    private LocalDate checkInDate;
+
+    @Column(name = "check_out_date")
+    private LocalDate checkOutDate;
 
     @Column(nullable = false)
     private Integer quantity;
@@ -69,6 +76,38 @@ public class CartItem {
 
     public void setBundle(Bundle bundle) {
         this.bundle = bundle;
+    }
+
+    public HotelRoomType getHotelRoomType() {
+        return hotelRoomType;
+    }
+
+    public void setHotelRoomType(HotelRoomType hotelRoomType) {
+        this.hotelRoomType = hotelRoomType;
+    }
+
+    public Integer getRooms() {
+        return rooms;
+    }
+
+    public void setRooms(Integer rooms) {
+        this.rooms = rooms;
+    }
+
+    public LocalDate getCheckInDate() {
+        return checkInDate;
+    }
+
+    public void setCheckInDate(LocalDate checkInDate) {
+        this.checkInDate = checkInDate;
+    }
+
+    public LocalDate getCheckOutDate() {
+        return checkOutDate;
+    }
+
+    public void setCheckOutDate(LocalDate checkOutDate) {
+        this.checkOutDate = checkOutDate;
     }
 
     public Integer getQuantity() {

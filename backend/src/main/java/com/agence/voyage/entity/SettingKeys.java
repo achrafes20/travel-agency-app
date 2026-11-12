@@ -10,5 +10,6 @@ public final class SettingKeys {
     public static final String PAYMENT_CASH_ENABLED = "payment.cash.enabled";
     public static final String MAINTENANCE_ENABLED = "maintenance.enabled";
     public static final String MAINTENANCE_MESSAGE = "maintenance.message";
+    public static final String HOTEL_MAX_STAY_NIGHTS = "hotel.max.stay.nights";
 }
 

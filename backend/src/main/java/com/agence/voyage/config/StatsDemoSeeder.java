@@ -63,20 +63,39 @@ public class StatsDemoSeeder implements CommandLineRunner {
    StatsPeriod.utc(cohort.atDay(10+index)).plusHours(10);
   BookingStatus status=index==2?BookingStatus.CANCELLED:index==3?BookingStatus.EXPIRED:
    month==0&&index==4?BookingStatus.PENDING:month==0&&index==1?BookingStatus.CONFIRMED:BookingStatus.COMPLETED;
-  LocalDateTime start=month>0||status==BookingStatus.COMPLETED?created.plusHours(month==0?1:48):now.plusDays(4+index);
-  LocalDateTime end=start.plusHours(2);
+  boolean isHotel = offer instanceof Hotel;
+  LocalDateTime start;
+  LocalDateTime end;
+  if(isHotel){
+   LocalDate checkIn = (month > 0 || status == BookingStatus.COMPLETED)
+           ? created.toLocalDate().plusDays(month == 0 ? 1 : 2)
+           : now.toLocalDate().plusDays(4 + index);
+   int nights = 1 + (index % 3);
+   LocalDate checkOut = checkIn.plusDays(nights);
+   start = checkIn.atTime(14, 0);
+   end = checkOut.atTime(12, 0);
+  } else {
+   start = month > 0 || status == BookingStatus.COMPLETED ? created.plusHours(month == 0 ? 1 : 48) : now.plusDays(4 + index);
+   end = start.plusHours(2);
+  }
+  HotelRoomType hotelRoom = isHotel && !((Hotel) offer).getRoomTypes().isEmpty()
+          ? ((Hotel) offer).getRoomTypes().get(0)
+          : null;
   OfferAvailability period;
   if(month==0&&status!=BookingStatus.COMPLETED){
    period=offer.getAvailabilities().stream().filter(a->a.getCapacity()>0&&a.getEndAt().isAfter(now.plusDays(1))).findFirst().orElse(null);
    if(period==null){log.info("stats_demo_skipped reason=no_future_capacity");return false;}
-   start=period.getStartAt().isAfter(now.plusDays(1))?period.getStartAt():now.plusDays(1);
-   end=start.plusHours(1);if(end.isAfter(period.getEndAt()))end=period.getEndAt();
+   if(!isHotel){
+    start=period.getStartAt().isAfter(now.plusDays(1))?period.getStartAt():now.plusDays(1);
+    end=start.plusHours(1);if(end.isAfter(period.getEndAt()))end=period.getEndAt();
+   }
   }else{
    final LocalDateTime serviceStart=start,serviceEnd=end;
    // Réutiliser l'intersection existante : ne jamais créer une période chevauchante.
    period=offer.getAvailabilities().stream().filter(a->a.getStartAt().isBefore(serviceEnd)&&a.getEndAt().isAfter(serviceStart)).findFirst().orElse(null);
    if(period==null){
     period=new OfferAvailability(start,end,100);
+    if(hotelRoom != null) period.setRoomType(hotelRoom);
     int position=offer.getAvailabilities().size();offer.getAvailabilities().add(period);
     // merge peut remplacer l'enfant transitoire par sa copie gérée : allouer celle-ci.
     period=offers.saveAndFlush(offer).getAvailabilities().get(position);
@@ -88,7 +107,9 @@ public class StatsDemoSeeder implements CommandLineRunner {
   Booking b=new Booking();b.setClient(client);b.setReference("DEMO-STATS-"+cohort.toString().replace("-","")+"-"+index);
   b.setNotes(marker);b.setStatus(status);b.setCreatedAt(created);b.setServiceStartAt(start);b.setServiceEndAt(end);
   b.setPaymentMethod(month==0&&index==1&&Boolean.TRUE.equals(offer.getAllowsPayOnArrival())?PaymentMethod.PAY_ON_ARRIVAL:PaymentMethod.ONLINE);
-  BigDecimal price=BookingPricing.offer(offer),subtotal=price.multiply(BigDecimal.valueOf(quantity));
+  BigDecimal price=hotelRoom != null ? hotelRoom.getPricePerNight() : BookingPricing.offer(offer);
+  int nightsCount = isHotel ? (int) java.time.temporal.ChronoUnit.DAYS.between(start.toLocalDate(), end.toLocalDate()) : 1;
+  BigDecimal subtotal=price.multiply(BigDecimal.valueOf(quantity)).multiply(BigDecimal.valueOf(nightsCount));
   b.setSubtotal(subtotal);b.setDiscount(promo==null?BigDecimal.ZERO.setScale(2):BookingPricing.discount(promo,subtotal));b.setTotal(subtotal.subtract(b.getDiscount()));
   if(promo!=null){b.setPromoCode(promo);b.setPromoCodeSnapshot(promo.getCode());b.setPromoTypeSnapshot(promo.getDiscountType());b.setPromoValueSnapshot(promo.getValue());}
   PaymentStatus paymentStatus=status==BookingStatus.CANCELLED?PaymentStatus.REFUNDED:status==BookingStatus.EXPIRED?PaymentStatus.CANCELLED:
@@ -99,7 +120,16 @@ public class StatsDemoSeeder implements CommandLineRunner {
   if(status==BookingStatus.CANCELLED){b.setCancelledAt(created.plusMinutes(30));b.setCancelledBy(agent.getId());b.setCancellationReason("Démonstration statistique : annulation avec remboursement sandbox");}
   BookingItem item=new BookingItem();item.setBooking(b);item.setOffer(offer);item.setSupplier(offer.getSupplier());item.setTitleSnapshot(offer.getTitle());
   item.setQuantity(quantity);item.setUnitPrice(price);item.setLineTotal(subtotal);item.setServiceStartAt(start);item.setServiceEndAt(end);
-  item.setTravelCriteria("{\"startDate\":\""+start+"\",\"endDate\":\""+end+"\",\"travelers\":1}");
+  if(isHotel){
+   item.setHotelRoomType(hotelRoom);
+   item.setCheckInDate(start.toLocalDate());
+   item.setCheckOutDate(end.toLocalDate());
+   item.setRooms(quantity);
+   item.setNights(nightsCount);
+   item.setTravelCriteria("{\"startDate\":\""+start+"\",\"endDate\":\""+end+"\",\"hotelArrival\":\""+start.toLocalDate()+"\",\"hotelDeparture\":\""+end.toLocalDate()+"\",\"rooms\":"+quantity+",\"travelers\":"+(quantity*2)+"}");
+  } else {
+   item.setTravelCriteria("{\"startDate\":\""+start+"\",\"endDate\":\""+end+"\",\"travelers\":1}");
+  }
   BookingItemAllocation allocation=new BookingItemAllocation();allocation.setBookingItem(item);allocation.setAvailability(period);allocation.setQuantity(quantity);allocation.setRestored(restored);
   item.getAllocations().add(allocation);b.getItems().add(item);
   if(!restored)period.setCapacity(period.getCapacity()-quantity);
