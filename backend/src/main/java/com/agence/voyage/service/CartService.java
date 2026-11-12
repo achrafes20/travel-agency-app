@@ -2,50 +2,58 @@ package com.agence.voyage.service;
 
 import com.agence.voyage.dto.CartItemRequest;
 import com.agence.voyage.dto.CartResponse;
-import com.agence.voyage.entity.Bundle;
-import com.agence.voyage.entity.Cart;
-import com.agence.voyage.entity.CartItem;
-import com.agence.voyage.entity.Offer;
-import com.agence.voyage.entity.PromoCode;
-import com.agence.voyage.entity.Role;
-import com.agence.voyage.entity.User;
+import com.agence.voyage.entity.*;
 import com.agence.voyage.exception.BusinessException;
 import com.agence.voyage.exception.ResourceNotFoundException;
 import com.agence.voyage.repository.BundleRepository;
 import com.agence.voyage.repository.CartRepository;
+import com.agence.voyage.repository.HotelRoomTypeRepository;
 import com.agence.voyage.repository.OfferRepository;
 import com.agence.voyage.repository.UserRepository;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.Optional;
-import java.util.Objects;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Objects;
+import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Ajouter au panier ne consomme aucune capacité. Booking recharge ce panier,
- * verrouille les périodes et réserve atomiquement leurs unités.
+ * Service gérant le panier client.
+ * La tarification par nuit pour les hôtels est calculée via {@link BookingPricing#calculateHotelStay}.
  */
 @Service
 public class CartService {
-    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(CartService.class);
+    private static final Logger log = LoggerFactory.getLogger(CartService.class);
 
     private final CartRepository cartRepository;
     private final UserRepository userRepository;
     private final OfferRepository offerRepository;
     private final BundleRepository bundleRepository;
     private final PromoCodeService promoCodeService;
+    private final HotelRoomTypeRepository hotelRoomTypeRepository;
+    private final SettingService settingService;
+    private final ObjectMapper objectMapper;
 
     public CartService(CartRepository cartRepository, UserRepository userRepository, OfferRepository offerRepository,
-                       BundleRepository bundleRepository, PromoCodeService promoCodeService) {
+                       BundleRepository bundleRepository, PromoCodeService promoCodeService,
+                       HotelRoomTypeRepository hotelRoomTypeRepository,
+                       @org.springframework.lang.Nullable SettingService settingService,
+                       @org.springframework.lang.Nullable ObjectMapper objectMapper) {
         this.cartRepository = cartRepository;
         this.userRepository = userRepository;
         this.offerRepository = offerRepository;
         this.bundleRepository = bundleRepository;
         this.promoCodeService = promoCodeService;
+        this.hotelRoomTypeRepository = hotelRoomTypeRepository;
+        this.settingService = settingService;
+        this.objectMapper = objectMapper != null ? objectMapper : new ObjectMapper();
     }
 
     @Transactional
@@ -58,6 +66,16 @@ public class CartService {
         if ((request.getOfferId() == null) == (request.getBundleId() == null)) {
             throw new BusinessException("Indiquez une offre ou un bundle (un seul des deux)");
         }
+
+        if (request.getOfferId() != null) {
+            Offer offer = offerRepository.findById(request.getOfferId()).orElseThrow(() ->
+                    new ResourceNotFoundException("Offre introuvable : id=" + request.getOfferId()));
+
+            if (offer instanceof Hotel hotel && (!hotel.getRoomTypes().isEmpty() || request.getRoomTypeId() != null)) {
+                return addHotelItem(clientId, hotel, request);
+            }
+        }
+
         int quantity = request.getQuantity() == null ? 1 : request.getQuantity();
         Cart cart = findOrCreate(clientId);
 
@@ -84,10 +102,157 @@ public class CartService {
         if (request.getTravelCriteria() != null) item.setTravelCriteria(request.getTravelCriteria());
         assertAvailable(item, wanted);
         item.setQuantity(wanted);
-        if (request.getTravelCriteria() != null) {
-            item.setTravelCriteria(request.getTravelCriteria());
-        }
         return save(cart);
+    }
+
+    private CartResponse addHotelItem(Long clientId, Hotel hotel, CartItemRequest request) {
+        Cart cart = findOrCreate(clientId);
+        HotelRoomType roomType = resolveRoomType(hotel, request);
+        LocalDate checkIn = resolveCheckInDate(request);
+        LocalDate checkOut = resolveCheckOutDate(request);
+        int rooms = resolveRooms(request);
+        int adults = resolveAdults(request, rooms);
+        int children = resolveChildren(request);
+
+        int maxStayNights = settingService != null ? settingService.getInt(SettingKeys.HOTEL_MAX_STAY_NIGHTS) : 30;
+        LocalDate today = LocalDate.now(BookingPricing.CASABLANCA_ZONE);
+
+        BookingPricing.HotelStayPricing stay = BookingPricing.calculateHotelStay(
+                roomType, checkIn, checkOut, rooms, adults, children, maxStayNights, today
+        );
+
+        String normalizedJson = buildHotelTravelCriteria(roomType, checkIn, checkOut, rooms, adults, children, stay);
+
+        CartItem item = cart.getItems().stream()
+                .filter(i -> i.getOffer() != null && i.getOffer().getId().equals(hotel.getId()))
+                .filter(i -> i.getHotelRoomType() != null && Objects.equals(i.getHotelRoomType().getId(), roomType.getId()))
+                .filter(i -> Objects.equals(i.getCheckInDate(), checkIn) && Objects.equals(i.getCheckOutDate(), checkOut))
+                .findFirst().orElse(null);
+
+        if (item == null) {
+            item = new CartItem();
+            item.setCart(cart);
+            item.setOffer(hotel);
+            item.setHotelRoomType(roomType);
+            item.setCheckInDate(checkIn);
+            item.setCheckOutDate(checkOut);
+            item.setRooms(rooms);
+            item.setQuantity(rooms);
+            item.setTravelCriteria(normalizedJson);
+            cart.getItems().add(item);
+        } else {
+            item.setHotelRoomType(roomType);
+            item.setCheckInDate(checkIn);
+            item.setCheckOutDate(checkOut);
+            item.setRooms(rooms);
+            item.setQuantity(rooms);
+            item.setTravelCriteria(normalizedJson);
+        }
+
+        return save(cart);
+    }
+
+    private HotelRoomType resolveRoomType(Hotel hotel, CartItemRequest request) {
+        if (request.getRoomTypeId() != null) {
+            return hotelRoomTypeRepository.findById(request.getRoomTypeId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Type de chambre introuvable : " + request.getRoomTypeId()));
+        }
+        if (request.getTravelCriteria() != null && !request.getTravelCriteria().isBlank()) {
+            try {
+                JsonNode n = objectMapper.readTree(request.getTravelCriteria());
+                if (n.has("roomTypeId")) {
+                    return hotelRoomTypeRepository.findById(n.path("roomTypeId").asLong())
+                            .orElseThrow(() -> new ResourceNotFoundException("Type de chambre introuvable"));
+                }
+                if (n.has("roomType")) {
+                    String name = n.path("roomType").asText();
+                    return hotel.getRoomTypes().stream()
+                            .filter(r -> r.getName().equalsIgnoreCase(name))
+                            .findFirst()
+                            .orElse(hotel.getRoomTypes().isEmpty() ? null : hotel.getRoomTypes().get(0));
+                }
+            } catch (Exception ignored) {}
+        }
+        return hotel.getRoomTypes().stream()
+                .filter(r -> Boolean.TRUE.equals(r.getActive()))
+                .findFirst()
+                .orElseThrow(() -> new BusinessException(com.agence.voyage.exception.ErrorCode.OFFER_NOT_AVAILABLE, "Aucun type de chambre disponible pour cet hôtel"));
+    }
+
+    private LocalDate resolveCheckInDate(CartItemRequest request) {
+        if (request.getCheckInDate() != null) return request.getCheckInDate();
+        return extractLocalDate(request.getTravelCriteria(), "checkIn", "checkInDate", "startDate", "hotelArrival", "start");
+    }
+
+    private LocalDate resolveCheckOutDate(CartItemRequest request) {
+        if (request.getCheckOutDate() != null) return request.getCheckOutDate();
+        return extractLocalDate(request.getTravelCriteria(), "checkOut", "checkOutDate", "endDate", "hotelDeparture", "end");
+    }
+
+    private int resolveRooms(CartItemRequest request) {
+        if (request.getRooms() != null && request.getRooms() >= 1) return request.getRooms();
+        if (request.getQuantity() != null && request.getQuantity() >= 1) return request.getQuantity();
+        return extractInt(request.getTravelCriteria(), 1, "rooms", "chambres");
+    }
+
+    private int resolveAdults(CartItemRequest request, int rooms) {
+        return extractInt(request.getTravelCriteria(), Math.max(rooms, 1), "adults", "hotelAdults", "travelers", "voyageurs");
+    }
+
+    private int resolveChildren(CartItemRequest request) {
+        return extractInt(request.getTravelCriteria(), 0, "children", "hotelChildren", "enfants");
+    }
+
+    private LocalDate extractLocalDate(String json, String... keys) {
+        if (json == null || json.isBlank()) return null;
+        try {
+            JsonNode n = objectMapper.readTree(json);
+            for (String k : keys) {
+                if (n.hasNonNull(k)) {
+                    String text = n.path(k).asText().trim();
+                    if (!text.isEmpty()) {
+                        if (text.length() >= 10) return LocalDate.parse(text.substring(0, 10));
+                    }
+                }
+            }
+        } catch (Exception ignored) {}
+        return null;
+    }
+
+    private int extractInt(String json, int fallback, String... keys) {
+        if (json == null || json.isBlank()) return fallback;
+        try {
+            JsonNode n = objectMapper.readTree(json);
+            for (String k : keys) {
+                if (n.hasNonNull(k)) {
+                    return n.path(k).asInt(fallback);
+                }
+            }
+        } catch (Exception ignored) {}
+        return fallback;
+    }
+
+    private String buildHotelTravelCriteria(HotelRoomType roomType, LocalDate checkIn, LocalDate checkOut,
+                                           int rooms, int adults, int children, BookingPricing.HotelStayPricing stay) {
+        try {
+            var node = objectMapper.createObjectNode();
+            node.put("hotelArrival", checkIn.toString());
+            node.put("hotelDeparture", checkOut.toString());
+            node.put("startDate", checkIn.toString());
+            node.put("endDate", checkOut.toString());
+            node.put("rooms", rooms);
+            node.put("adults", adults);
+            node.put("children", children);
+            node.put("travelers", adults + children);
+            node.put("roomTypeId", roomType.getId());
+            node.put("roomTypeName", roomType.getName());
+            node.put("nights", stay.nights());
+            node.put("pricePerRoom", stay.pricePerRoom());
+            node.put("totalPrice", stay.totalPrice());
+            return objectMapper.writeValueAsString(node);
+        } catch (Exception e) {
+            return "{}";
+        }
     }
 
     @Transactional
@@ -97,6 +262,11 @@ public class CartService {
         }
         Cart cart = findOrCreate(clientId);
         CartItem item = findItem(cart, itemId);
+        if (item.getOffer() instanceof Hotel) {
+            item.setQuantity(request.getQuantity());
+            item.setRooms(request.getQuantity());
+            return save(cart);
+        }
         assertAvailable(item, request.getQuantity());
         item.setQuantity(request.getQuantity());
         return save(cart);
@@ -165,7 +335,6 @@ public class CartService {
         return view(cartRepository.saveAndFlush(cart));
     }
 
-    /** Construit la réponse ; un code promo devenu invalide (expiré, désactivé) est retiré du panier avec un avertissement. */
     private CartResponse view(Cart cart) {
         String warning = null;
         PromoCode promo = cart.getPromoCode();

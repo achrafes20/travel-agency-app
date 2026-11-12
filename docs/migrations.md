@@ -287,8 +287,21 @@ En développement, `ddl-auto=update` applique automatiquement les changements d'
 | `V12__reviews_ratings_and_contact.sql` | Avis et notations, messages de contact. |
 | `V14__i18n_user_preferences_offer_and_city_translations.sql` | Préférences de langue et devise, traductions d'offres et de villes. |
 | `V15__remember_me_and_drop_consent.sql` | Ajoute `refresh_tokens.remember_me` ; supprime `users.consent_at` et `users.consent_version`. |
+| `V16__hotel_rooms_and_pricing.sql` | Restructuration Hôtels : Établissement parent / Types de chambres, inventaire par nuit (chevauchement), tarification des séjours et backfill sécurisé. |
 
 Il n'existe pas de V13.
+
+### V16 — Restructuration Hôtels, Chambres & Inventaire par nuit (11 novembre 2026)
+
+- **Pourquoi :** Fin du modèle « 1 offre = 1 chambre ». Séparation en Établissement parent (`offers`) et Types de chambres enfants (`hotel_room_types`), gestion de l'inventaire nuit par nuit par calcul d'occupation dynamique avec verrou pessimiste (`FOR UPDATE`), colonnes requêtables sur `booking_items` (`check_in_date`, `check_out_date`, `rooms`, `nights`), équipements enum (`hotel_amenities`, `room_amenities`), et plafond de séjour (`hotel.max.stay.nights` = 30).
+- **Règles d'exécution et de déploiement :**
+  - **(a) Exécution unique :** V16 s'exécute **une seule fois** avant la mise en service du nouveau code (bien qu'idempotente et protégée contre le rejeu).
+  - **(b) Réécriture irréversible :** V16 réécrit `service_start_at` (14:00) et `service_end_at` (12:00) des réservations d'hôtel historiques et convertit les anciennes périodes courtes (<= 4h) en séjours d'au moins une nuit entière.
+  - **(c) Limite du rollback U16 :** Le script de rollback `U16` ne restaure **pas** les valeurs d'origine de `service_start_at`/`service_end_at` ni les anciennes périodes courtes modifiées. **Seule la sauvegarde préalable `backup_pre_v16.sql` fait foi** pour revenir à l'état exact antérieur.
+  - **(d) Ordre strict de déploiement :** Exécuter impérativement le script V16 avec le client MySQL **AVANT** de démarrer le nouveau code Java (en dev comme en prod), pour éviter toute création concurrente ou incomplète de schéma par Hibernate.
+- **Retour arrière :** Exécuter `mysql -u <utilisateur> -p <base> < scripts/rollback/U16__hotel_rooms_and_pricing_rollback.sql`.
+  > [!WARNING]
+  > Le script de rollback `U16` est strictement réservé à la phase de pré-déploiement ou à un incident immédiat avant mise en exploitation. Une fois l'application en service, la suppression de `hotel_room_types` détruirait les types de chambres créés par les fournisseurs et les réservations associées. En production active, restaurer la sauvegarde `mysqldump` ou appliquer une migration corrective en avant.
 
 ### V15 — « Se souvenir de moi » et retrait du consentement (9 novembre 2026)
 

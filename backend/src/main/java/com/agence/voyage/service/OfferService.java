@@ -364,6 +364,7 @@ public class OfferService {
             h.setStars(r.getStars());
             h.setRoomType(required(r.getRoomType(), "Le type de chambre est obligatoire"));
             h.setAddress(blankToNull(r.getAddress()));
+            h.syncBasePrice();
         } else if (offer instanceof Car c) {
             if (r.getSeats() != null && r.getSeats() < 1) {
                 throw new BusinessException("Le nombre de places doit être supérieur à 0");

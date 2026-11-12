@@ -4,6 +4,8 @@ import com.agence.voyage.entity.Bundle;
 import com.agence.voyage.entity.Cart;
 import com.agence.voyage.entity.CartItem;
 import com.agence.voyage.entity.DiscountType;
+import com.agence.voyage.entity.Hotel;
+import com.agence.voyage.entity.HotelRoomType;
 import com.agence.voyage.entity.Offer;
 import com.agence.voyage.entity.OfferType;
 import com.agence.voyage.entity.PromoCode;
@@ -58,8 +60,18 @@ public class CartResponse {
                 l.title = offer.getTitle();
                 l.cityName = offer.getCity() != null ? offer.getCity().getName() : null;
                 l.image = offer.getImages().isEmpty() ? null : offer.getImages().get(0);
-                l.unitPrice = com.agence.voyage.service.BookingPricing.offer(offer).doubleValue();
-                l.stock = remainingCapacity(offer, item.getTravelCriteria());
+                if (offer instanceof Hotel && item.getHotelRoomType() != null && item.getCheckInDate() != null && item.getCheckOutDate() != null) {
+                    int rooms = item.getRooms() != null ? item.getRooms() : item.getQuantity();
+                    var stay = com.agence.voyage.service.BookingPricing.calculateHotelStay(
+                            item.getHotelRoomType(), item.getCheckInDate(), item.getCheckOutDate(),
+                            rooms, rooms, 0, 365, null
+                    );
+                    l.unitPrice = stay.pricePerRoom().doubleValue();
+                    l.stock = remainingHotelCapacity(item.getHotelRoomType(), item.getCheckInDate(), item.getCheckOutDate());
+                } else {
+                    l.unitPrice = com.agence.voyage.service.BookingPricing.offer(offer).doubleValue();
+                    l.stock = remainingCapacity(offer, item.getTravelCriteria());
+                }
                 l.allowsPayOnArrival = Boolean.TRUE.equals(offer.getAllowsPayOnArrival());
                 l.available = Boolean.TRUE.equals(offer.getActive()) && l.stock >= l.quantity;
                 l.unavailableReason = reason(Boolean.TRUE.equals(offer.getActive()), l.stock, l.quantity);
@@ -159,6 +171,23 @@ public class CartResponse {
         public String getTravelCriteria() {
             return travelCriteria;
         }
+    }
+
+    private static int remainingHotelCapacity(HotelRoomType roomType, java.time.LocalDate checkIn, java.time.LocalDate checkOut) {
+        if (roomType == null || checkIn == null || checkOut == null || !checkOut.isAfter(checkIn)) {
+            return 0;
+        }
+        int minCapacity = roomType.getTotalRooms() != null ? roomType.getTotalRooms() : 1;
+        int nights = (int) java.time.temporal.ChronoUnit.DAYS.between(checkIn, checkOut);
+        for (int i = 0; i < nights; i++) {
+            java.time.LocalDate d = checkIn.plusDays(i);
+            var a = roomType.getAvailabilities().stream()
+                    .filter(av -> com.agence.voyage.service.BookingPricing.coversNight(av, d))
+                    .findFirst().orElse(null);
+            if (a == null) return 0;
+            minCapacity = Math.min(minCapacity, a.getCapacity());
+        }
+        return minCapacity;
     }
 
     private static int remainingCapacity(Offer offer, String travel) {

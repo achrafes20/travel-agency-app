@@ -5,6 +5,8 @@ import com.agence.voyage.dto.*;
 import com.agence.voyage.entity.*;
 import com.agence.voyage.exception.*;
 import com.agence.voyage.repository.*;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.persistence.*;
 import jakarta.persistence.criteria.*;
 import org.slf4j.*;
@@ -38,14 +40,23 @@ public class BookingService {
  private final EntityManager em;
  private final PaymentLedger paymentLedger;
  private final NotificationEvents notifications;
+ private final HotelRoomTypeRepository hotelRoomTypes;
+ private final SettingService settingService;
+ private final ObjectMapper objectMapper;
+
  public BookingService(BookingRepository bookings,BookingItemRepository items,BookingAllocationRepository allocations,
    OfferAvailabilityRepository periods,OfferRepository offers,CartRepository carts,UserRepository users,
    PromoCodeRepository promos,BookingSequenceRepository sequences,BookingTravelCriteria criteria,
-   BookingModuleProperties properties,Clock clock,JdbcTemplate jdbc,EntityManager em,PaymentLedger paymentLedger,NotificationEvents notifications) {
+   BookingModuleProperties properties,Clock clock,JdbcTemplate jdbc,EntityManager em,
+   PaymentLedger paymentLedger,NotificationEvents notifications,
+   HotelRoomTypeRepository hotelRoomTypes,
+   @org.springframework.lang.Nullable SettingService settingService,
+   @org.springframework.lang.Nullable ObjectMapper objectMapper) {
   this.bookings=bookings;this.items=items;this.allocations=allocations;this.periods=periods;this.offers=offers;
   this.carts=carts;this.users=users;this.promos=promos;this.sequences=sequences;this.criteria=criteria;
   this.properties=properties;this.clock=clock;this.jdbc=jdbc;this.em=em;this.paymentLedger=paymentLedger;
-  this.notifications=notifications;
+  this.notifications=notifications;this.hotelRoomTypes=hotelRoomTypes;this.settingService=settingService;
+  this.objectMapper=objectMapper!=null?objectMapper:new ObjectMapper();
  }
  private LocalDateTime now(){return LocalDateTime.now(clock);}
  private BusinessException fail(ErrorCode code,String text){return new BusinessException(code,HttpStatus.CONFLICT,text);}
@@ -69,25 +80,91 @@ public class BookingService {
   List<Demand> demands=new ArrayList<>();BigDecimal subtotal=BigDecimal.ZERO;
   for(CartItem line:cart.getItems()){
    int qty=line.getQuantity();if(qty<1)throw new BusinessException(ErrorCode.BAD_REQUEST,"Quantité invalide");
-   BigDecimal price=line.getOffer()!=null?BookingPricing.offer(line.getOffer()):BookingPricing.bundle(line.getBundle());
-   BookingItem parent=newItem(booking,line.getOffer(),line.getBundle(),null,qty,price,line.getTravelCriteria());
-   subtotal=subtotal.add(parent.getLineTotal());
-   if(line.getOffer()!=null) demands.addAll(demand(parent,line.getOffer(),request.paymentMethod()));
-   else {
-    List<Offer> components=line.getBundle().getOffers().stream().sorted(Comparator.comparing(Offer::getId)).toList();
-    if(components.isEmpty())throw fail(ErrorCode.OFFER_INACTIVE,"Ce bundle ne contient aucune offre");
-    BigDecimal sum=components.stream().map(BookingPricing::offer).reduce(BigDecimal.ZERO,BigDecimal::add);
-    BigDecimal remaining=parent.getUnitPrice();
-    for(int i=0;i<components.size();i++){
-     Offer o=components.get(i);
-     BigDecimal share=i==components.size()-1?remaining:sum.signum()==0?BookingPricing.money(parent.getUnitPrice().divide(BigDecimal.valueOf(components.size()),8,RoundingMode.HALF_UP)):BookingPricing.money(parent.getUnitPrice().multiply(BookingPricing.offer(o)).divide(sum,8,RoundingMode.HALF_UP));
-     share=share.min(remaining).max(BigDecimal.ZERO);
-     remaining=remaining.subtract(share);
-     BookingItem child=newItem(booking,o,null,parent,qty,share,line.getTravelCriteria());
-     demands.addAll(demand(child,o,request.paymentMethod()));
+   if(line.getOffer() instanceof Hotel hotel && (line.getHotelRoomType() != null || !hotel.getRoomTypes().isEmpty())) {
+    if(!Boolean.TRUE.equals(hotel.getActive())||(hotel.getModeratedBy()!=null&&!Boolean.TRUE.equals(hotel.getActive())))
+     throw fail(ErrorCode.OFFER_INACTIVE,"Offre inactive : "+hotel.getTitle());
+    if(request.paymentMethod()==PaymentMethod.PAY_ON_ARRIVAL&&!Boolean.TRUE.equals(hotel.getAllowsPayOnArrival()))
+     throw fail(ErrorCode.PAY_ON_ARRIVAL_NOT_ALLOWED,"Paiement à l'arrivée indisponible pour « "+hotel.getTitle()+" »");
+
+    HotelRoomType roomType=line.getHotelRoomType();
+    if(roomType==null) {
+     Long roomTypeId=parseJsonLong(line.getTravelCriteria(),"roomTypeId");
+     if(roomTypeId!=null) roomType=hotelRoomTypes.findById(roomTypeId).orElse(null);
+     if(roomType==null) roomType=hotel.getRoomTypes().stream().filter(HotelRoomType::getActive).findFirst().orElseThrow(()->fail(ErrorCode.OFFER_NOT_AVAILABLE,"Type de chambre indisponible"));
     }
-    parent.setServiceStartAt(booking.getItems().stream().filter(i->i.getParentItem()==parent).map(BookingItem::getServiceStartAt).min(Comparator.naturalOrder()).orElseThrow());
-    parent.setServiceEndAt(booking.getItems().stream().filter(i->i.getParentItem()==parent).map(BookingItem::getServiceEndAt).max(Comparator.naturalOrder()).orElseThrow());
+    LocalDate checkIn=line.getCheckInDate()!=null?line.getCheckInDate():parseJsonDate(line.getTravelCriteria(),"checkIn","startDate","hotelArrival");
+    LocalDate checkOut=line.getCheckOutDate()!=null?line.getCheckOutDate():parseJsonDate(line.getTravelCriteria(),"checkOut","endDate","hotelDeparture");
+    int rooms=line.getRooms()!=null?line.getRooms():qty;
+    int adults=parseJsonInt(line.getTravelCriteria(),Math.max(rooms,1),"adults","hotelAdults","travelers","voyageurs");
+    int children=parseJsonInt(line.getTravelCriteria(),0,"children","hotelChildren","enfants");
+
+    // Verrou FOR UPDATE pessimiste sur le type de chambre
+    HotelRoomType lockedRoom=hotelRoomTypes.findByIdWithLock(roomType.getId()).orElseThrow(()->fail(ErrorCode.OFFER_NOT_AVAILABLE,"Type de chambre introuvable"));
+    em.refresh(lockedRoom,LockModeType.PESSIMISTIC_WRITE);
+
+    // Calcul de la tarification par nuit et validation stricte (today en Africa/Casablanca)
+    LocalDate today=LocalDate.now(BookingPricing.CASABLANCA_ZONE);
+    int maxStayNights=settingService!=null?settingService.getInt(SettingKeys.HOTEL_MAX_STAY_NIGHTS):30;
+    BookingPricing.HotelStayPricing stay=BookingPricing.calculateHotelStay(lockedRoom,checkIn,checkOut,rooms,adults,children,maxStayNights,today);
+
+    // Vérification de la capacité nuit par nuit contre les réservations actives qui se chevauchent
+    List<BookingItem> overlapping=items.findOverlappingBookings(lockedRoom.getId(),checkIn,checkOut);
+    for(int i=0;i<stay.nights();i++){
+     LocalDate night=checkIn.plusDays(i);
+     OfferAvailability period=lockedRoom.getAvailabilities().stream()
+      .filter(a->BookingPricing.coversNight(a,night))
+      .findFirst()
+      .orElseThrow(()->fail(ErrorCode.AVAILABILITY_NOT_COVERED,"La nuit du "+night+" n'est pas couverte pour « "+lockedRoom.getName()+" »"));
+     int periodCapacity=period.getCapacity();
+     int bookedRooms=overlapping.stream()
+      .filter(bi->!bi.getCheckInDate().isAfter(night)&&bi.getCheckOutDate().isAfter(night))
+      .mapToInt(BookingItem::getRooms)
+      .sum();
+     int availableRooms=periodCapacity-bookedRooms;
+     if(availableRooms<rooms){
+      throw new InsufficientCapacityException("Capacité insuffisante pour « "+lockedRoom.getName()+" » pour la nuit du "+night+" : "+availableRooms+" chambre(s) restante(s), demandées : "+rooms);
+     }
+    }
+
+    BookingItem hotelItem=new BookingItem();
+    hotelItem.setBooking(booking);
+    hotelItem.setOffer(hotel);
+    hotelItem.setSupplier(hotel.getSupplier());
+    hotelItem.setHotelRoomType(lockedRoom);
+    hotelItem.setCheckInDate(checkIn);
+    hotelItem.setCheckOutDate(checkOut);
+    hotelItem.setRooms(rooms);
+    hotelItem.setNights(stay.nights());
+    hotelItem.setQuantity(rooms);
+    hotelItem.setTitleSnapshot(hotel.getTitle()+" - "+lockedRoom.getName());
+    hotelItem.setUnitPrice(stay.pricePerRoom());
+    hotelItem.setLineTotal(stay.totalPrice());
+    hotelItem.setServiceStartAt(checkIn.atTime(14,0));
+    hotelItem.setServiceEndAt(checkOut.atTime(12,0));
+    hotelItem.setTravelCriteria(line.getTravelCriteria());
+    booking.getItems().add(hotelItem);
+    subtotal=subtotal.add(hotelItem.getLineTotal());
+   } else {
+    BigDecimal price=line.getOffer()!=null?BookingPricing.offer(line.getOffer()):BookingPricing.bundle(line.getBundle());
+    BookingItem parent=newItem(booking,line.getOffer(),line.getBundle(),null,qty,price,line.getTravelCriteria());
+    subtotal=subtotal.add(parent.getLineTotal());
+    if(line.getOffer()!=null) demands.addAll(demand(parent,line.getOffer(),request.paymentMethod()));
+    else {
+     List<Offer> components=line.getBundle().getOffers().stream().sorted(Comparator.comparing(Offer::getId)).toList();
+     if(components.isEmpty())throw fail(ErrorCode.OFFER_INACTIVE,"Ce bundle ne contient aucune offre");
+     BigDecimal sum=components.stream().map(BookingPricing::offer).reduce(BigDecimal.ZERO,BigDecimal::add);
+     BigDecimal remaining=parent.getUnitPrice();
+     for(int i=0;i<components.size();i++){
+      Offer o=components.get(i);
+      BigDecimal share=i==components.size()-1?remaining:sum.signum()==0?BookingPricing.money(parent.getUnitPrice().divide(BigDecimal.valueOf(components.size()),8,RoundingMode.HALF_UP)):BookingPricing.money(parent.getUnitPrice().multiply(BookingPricing.offer(o)).divide(sum,8,RoundingMode.HALF_UP));
+      share=share.min(remaining).max(BigDecimal.ZERO);
+      remaining=remaining.subtract(share);
+      BookingItem child=newItem(booking,o,null,parent,qty,share,line.getTravelCriteria());
+      demands.addAll(demand(child,o,request.paymentMethod()));
+     }
+     parent.setServiceStartAt(booking.getItems().stream().filter(i->i.getParentItem()==parent).map(BookingItem::getServiceStartAt).min(Comparator.naturalOrder()).orElseThrow());
+     parent.setServiceEndAt(booking.getItems().stream().filter(i->i.getParentItem()==parent).map(BookingItem::getServiceEndAt).max(Comparator.naturalOrder()).orElseThrow());
+    }
    }
   }
   Map<Long,Integer> quantities=new TreeMap<>(), people=new TreeMap<>();
@@ -109,8 +186,8 @@ public class BookingService {
    booking.setPromoCode(promo);booking.setPromoCodeSnapshot(promo.getCode());booking.setPromoTypeSnapshot(promo.getDiscountType());booking.setPromoValueSnapshot(promo.getValue());
   }
   booking.setSubtotal(BookingPricing.money(subtotal));booking.setDiscount(BookingPricing.discount(promo,subtotal));booking.setTotal(booking.getSubtotal().subtract(booking.getDiscount()));
-  booking.setServiceStartAt(demands.stream().map(d->d.item().getServiceStartAt()).min(Comparator.naturalOrder()).orElseThrow());
-  booking.setServiceEndAt(demands.stream().map(d->d.item().getServiceEndAt()).max(Comparator.naturalOrder()).orElseThrow());
+  booking.setServiceStartAt(booking.getItems().stream().map(BookingItem::getServiceStartAt).filter(Objects::nonNull).min(Comparator.naturalOrder()).orElse(now()));
+  booking.setServiceEndAt(booking.getItems().stream().map(BookingItem::getServiceEndAt).filter(Objects::nonNull).max(Comparator.naturalOrder()).orElse(now()));
   if(request.paymentMethod()==PaymentMethod.PAY_ON_ARRIVAL){booking.setStatus(BookingStatus.CONFIRMED);booking.setConfirmedAt(now());}
   else booking.setExpiresAt(now().plusMinutes(properties.pendingExpirationMinutes()));
   booking.setReference(nextReference());
@@ -251,6 +328,27 @@ public class BookingService {
    return new BookingSummaryResponse(r.id(),r.reference(),r.clientName(),r.clientEmail(),r.status(),r.paymentStatus(),r.paymentMethod(),r.total(),r.currency(),r.createdAt(),r.serviceStartAt(),r.serviceEndAt(),r.canCancel(),r.voucherAvailable(),u.getRole()==Role.CLIENT&&b.getStatus()==BookingStatus.PENDING&&b.getPaymentMethod()==PaymentMethod.ONLINE&&b.getExpiresAt()!=null&&!b.getExpiresAt().isBefore(now()));
   }).toList();
   return new PageResponse<>(views,result.getNumber(),result.getSize(),result.getTotalElements(),normalized);
+ }
+ private Long parseJsonLong(String json,String key){
+  if(json==null||json.isBlank())return null;
+  try{JsonNode n=objectMapper.readTree(json);if(n.hasNonNull(key))return n.path(key).asLong();}catch(Exception ignored){}
+  return null;
+ }
+ private LocalDate parseJsonDate(String json,String...keys){
+  if(json==null||json.isBlank())return null;
+  try{
+   JsonNode n=objectMapper.readTree(json);
+   for(String k:keys){if(n.hasNonNull(k)){String s=n.path(k).asText().trim();if(s.length()>=10)return LocalDate.parse(s.substring(0,10));}}
+  }catch(Exception ignored){}
+  return null;
+ }
+ private int parseJsonInt(String json,int fallback,String...keys){
+  if(json==null||json.isBlank())return fallback;
+  try{
+   JsonNode n=objectMapper.readTree(json);
+   for(String k:keys){if(n.hasNonNull(k))return n.path(k).asInt(fallback);}
+  }catch(Exception ignored){}
+  return fallback;
  }
  private static String like(String value){return "%"+value.trim().toLowerCase(Locale.ROOT).replace("%","\\%").replace("_","\\_")+"%";}
  private BookingResponse response(Booking b,User u,List<BookingItem> all){
