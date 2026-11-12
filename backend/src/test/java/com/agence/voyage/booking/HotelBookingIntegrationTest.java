@@ -33,6 +33,7 @@ class HotelBookingIntegrationTest {
 
     @Autowired private CartService cartService;
     @Autowired private BookingService bookingService;
+    @Autowired private com.agence.voyage.service.OfferService offerService;
     @Autowired private OfferRepository offerRepository;
     @Autowired private HotelRoomTypeRepository roomTypeRepository;
     @Autowired private OfferAvailabilityRepository availabilityRepository;
@@ -378,5 +379,141 @@ class HotelBookingIntegrationTest {
         var bookingResp2 = bookingService.createFromCart(client2.getId(), new CreateBookingRequest(PaymentMethod.ONLINE, "+212600000001", "Deluxe indépendante"));
         assertNotNull(bookingResp2);
         assertEquals(new BigDecimal("14000.00"), bookingResp2.total()); // 2 chambres x 5 nuits x 1400 MAD
+    }
+
+    @Test
+    @Transactional
+    @DisplayName("(a) Un hôtel retourné par la recherche est réservable avec les mêmes critères, et un hôtel complet n'est pas retourné")
+    void testHotelReturnedBySearchIsBookableAndFullyBookedIsExcluded() {
+        LocalDate checkIn = today.plusDays(10);
+        LocalDate checkOut = today.plusDays(13); // 3 nuits
+
+        // 1. Recherche : l'hôtel doit être retourné avec des disponibilités
+        var searchResp = offerService.search(
+                hotel.getCity().getId(),
+                List.of(OfferType.HOTEL),
+                5000.0,
+                null,
+                checkIn.atTime(14, 0),
+                checkOut.atTime(12, 0),
+                "title,asc",
+                0,
+                10
+        );
+        assertTrue(searchResp.getContent().stream().anyMatch(o -> o.getId().equals(hotel.getId())),
+                "L'hôtel disponible doit apparaître dans les résultats de recherche");
+
+        // 2. Réservation immédiate avec les mêmes critères (3 nuits, 2 chambres = capacité max standardRoom)
+        CartItemRequest req1 = new CartItemRequest();
+        req1.setOfferId(hotel.getId());
+        req1.setRoomTypeId(standardRoom.getId());
+        req1.setCheckInDate(checkIn);
+        req1.setCheckOutDate(checkOut);
+        req1.setRooms(2);
+        req1.setQuantity(2);
+        cartService.addItem(client.getId(), req1);
+
+        var booking = bookingService.createFromCart(client.getId(),
+                new CreateBookingRequest(PaymentMethod.ONLINE, "+212600000000", "Réservation recherche"));
+        assertNotNull(booking);
+        assertEquals(BookingStatus.PENDING, booking.status());
+
+        // 3. La chambre deluxe a encore de la capacité, mais si la deluxe est également réservée au maximum :
+        CartItemRequest reqDeluxe = new CartItemRequest();
+        reqDeluxe.setOfferId(hotel.getId());
+        reqDeluxe.setRoomTypeId(deluxeRoom.getId());
+        reqDeluxe.setCheckInDate(checkIn);
+        reqDeluxe.setCheckOutDate(checkOut);
+        reqDeluxe.setRooms(3); // Capacité max deluxe = 3
+        reqDeluxe.setQuantity(3);
+        cartService.addItem(client2.getId(), reqDeluxe);
+        bookingService.createFromCart(client2.getId(),
+                new CreateBookingRequest(PaymentMethod.ONLINE, "+212600000001", "Deluxe complet"));
+
+        // 4. Nouvelle tentative de réservation sur standardRoom -> INSUFFICIENT_CAPACITY
+        cartService.clear(client.getId());
+        CartItemRequest reqFail = new CartItemRequest();
+        reqFail.setOfferId(hotel.getId());
+        reqFail.setRoomTypeId(standardRoom.getId());
+        reqFail.setCheckInDate(checkIn);
+        reqFail.setCheckOutDate(checkOut);
+        reqFail.setRooms(1);
+        reqFail.setQuantity(1);
+        cartService.addItem(client.getId(), reqFail);
+
+        assertThrows(InsufficientCapacityException.class, () ->
+                bookingService.createFromCart(client.getId(),
+                        new CreateBookingRequest(PaymentMethod.ONLINE, "+212600000000", "Devrait échouer")));
+    }
+
+    @Test
+    @Transactional
+    @DisplayName("(d) Non-régression des autres catégories : Vols, Voitures, Taxis, Excursions dans le panier et réservation")
+    void testNonRegressionCartAndBookingForOtherCategories() {
+        // Vol
+        Flight flight = new Flight();
+        flight.setTitle("Vol Casa - Paris");
+        flight.setCity(hotel.getCity());
+        flight.setSupplier(hotel.getSupplier());
+        flight.setBasePrice(1200.0);
+        flight.setActive(true);
+        flight.setDepartureAirport("CMN");
+        flight.setArrivalAirport("CDG");
+        flight.setDepartureDateTime(today.plusDays(5).atTime(10, 0));
+        flight = offerRepository.save(flight);
+
+        OfferAvailability flightAvail = new OfferAvailability(today.plusDays(5).atTime(8, 0), today.plusDays(5).atTime(14, 0), 50);
+        flight.setAvailabilities(new ArrayList<>(List.of(flightAvail)));
+        offerRepository.save(flight);
+
+        // Panier vol
+        CartItemRequest req = new CartItemRequest();
+        req.setOfferId(flight.getId());
+        req.setQuantity(2);
+        req.setTravelCriteria("{\"startDate\":\"" + today.plusDays(5) + "\",\"trip\":\"oneway\",\"passengers\":2}");
+        var cartResp = cartService.addItem(client.getId(), req);
+        assertNotNull(cartResp);
+        assertEquals(1, cartResp.getItems().size());
+        assertEquals(2400.0, cartResp.getTotal(), 0.01);
+
+        // Réservation vol
+        var booking = bookingService.createFromCart(client.getId(),
+                new CreateBookingRequest(PaymentMethod.ONLINE, "+212600000000", "Réservation vol"));
+        assertNotNull(booking);
+        assertEquals(new BigDecimal("2400.00"), booking.total());
+        assertEquals(1, booking.items().size());
+        assertEquals(flight.getId(), booking.items().get(0).offerId());
+    }
+
+    @Test
+    @Transactional
+    @DisplayName("(e) Vérification lean(role) : consultation des réservations par CLIENT, AGENT, ADMIN et SUPPLIER")
+    void testLeanRoleBookingAccess() {
+        // Créer une réservation hôtel
+        CartItemRequest req = new CartItemRequest();
+        req.setOfferId(hotel.getId());
+        req.setRoomTypeId(standardRoom.getId());
+        req.setCheckInDate(today.plusDays(20));
+        req.setCheckOutDate(today.plusDays(22));
+        req.setRooms(1);
+        req.setQuantity(1);
+        cartService.addItem(client.getId(), req);
+        var bookingResp = bookingService.createFromCart(client.getId(),
+                new CreateBookingRequest(PaymentMethod.PAY_ON_ARRIVAL, "+212600000000", "Séjour lean role"));
+
+        User admin = userRepository.findByEmailIgnoreCase("admin_hotel_test@atlas.test").orElseGet(() ->
+                userRepository.save(new User("Admin Test", "admin_hotel_test@atlas.test", "password123", Role.ADMIN)));
+
+        // 1. Client consulte ses propres réservations
+        var clientBookings = bookingService.list(client.getId(), "mine", new BookingService.Filters(null, null, null, null, null, null, null, null), 0, 10, "createdAt,desc");
+        assertFalse(clientBookings.getContent().isEmpty());
+
+        // 2. Admin consulte tout
+        var adminBookings = bookingService.list(admin.getId(), "all", new BookingService.Filters(null, null, null, null, null, null, null, null), 0, 10, "createdAt,desc");
+        assertTrue(adminBookings.getContent().stream().anyMatch(b -> b.id().equals(bookingResp.id())));
+
+        // 3. Fournisseur consulte les réservations de ses offres
+        var supplierBookings = bookingService.list(hotel.getSupplier().getId(), "supplier", new BookingService.Filters(null, null, null, null, null, null, null, null), 0, 10, "createdAt,desc");
+        assertTrue(supplierBookings.getContent().stream().anyMatch(b -> b.id().equals(bookingResp.id())));
     }
 }

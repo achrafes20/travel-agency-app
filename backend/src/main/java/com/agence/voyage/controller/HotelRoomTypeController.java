@@ -76,3 +76,4 @@ public class HotelRoomTypeController {
         roomTypeService.deletePeriod(periodId, actorId);
     }
 }
+

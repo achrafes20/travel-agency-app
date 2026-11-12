@@ -33,11 +33,27 @@ public class OfferResponse {
     private Integer availableCapacity;
 
     public static class AvailabilityView {
-        private LocalDateTime startAt; private LocalDateTime endAt; private Integer capacity;
-        public static AvailabilityView from(OfferAvailability a) { AvailabilityView v = new AvailabilityView(); v.startAt=a.getStartAt(); v.endAt=a.getEndAt(); v.capacity=a.getCapacity(); return v; }
+        private LocalDateTime startAt;
+        private LocalDateTime endAt;
+        private Integer capacity;
+        private java.math.BigDecimal customPricePerNight;
+        private Integer minStayNights;
+
+        public static AvailabilityView from(OfferAvailability a) {
+            AvailabilityView v = new AvailabilityView();
+            v.startAt = a.getStartAt();
+            v.endAt = a.getEndAt();
+            v.capacity = a.getCapacity();
+            v.customPricePerNight = a.getCustomPricePerNight();
+            v.minStayNights = a.getMinStayNights();
+            return v;
+        }
+
         public LocalDateTime getStartAt() { return startAt; }
         public LocalDateTime getEndAt() { return endAt; }
         public Integer getCapacity() { return capacity; }
+        public java.math.BigDecimal getCustomPricePerNight() { return customPricePerNight; }
+        public Integer getMinStayNights() { return minStayNights; }
     }
 
     private Boolean allowsPayOnArrival;
