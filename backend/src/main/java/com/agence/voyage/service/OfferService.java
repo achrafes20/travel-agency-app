@@ -153,6 +153,10 @@ public class OfferService {
                     .filter(r -> Boolean.TRUE.equals(r.getActive()))
                     .toList();
             if (activeRooms.isEmpty()) return false;
+            boolean hasAnyAvailabilities = activeRooms.stream().anyMatch(rt -> rt.getAvailabilities() != null && !rt.getAvailabilities().isEmpty());
+            if (!hasAnyAvailabilities) {
+                return activeRooms.stream().anyMatch(rt -> (rt.getTotalRooms() != null ? rt.getTotalRooms() : 0) >= quantity);
+            }
             if (startAt == null && endAt == null) {
                 LocalDateTime now = LocalDateTime.now();
                 return activeRooms.stream().anyMatch(rt -> rt.getAvailabilities() != null && rt.getAvailabilities().stream()
@@ -437,21 +441,23 @@ public class OfferService {
                     }
                 }
             } else if (h.getRoomTypes().isEmpty()) {
-                HotelRoomType defaultRt = new HotelRoomType();
-                defaultRt.setHotel(h);
-                defaultRt.setName(rtName);
-                defaultRt.setMaxAdults(2);
-                defaultRt.setMaxChildren(0);
-                defaultRt.setTotalRooms(r.getStock() != null ? r.getStock() : 5);
-                defaultRt.setPricePerNight(r.getBasePrice() != null ? java.math.BigDecimal.valueOf(r.getBasePrice()) : java.math.BigDecimal.ZERO);
-                defaultRt.setMealPlan(MealPlan.ROOM_ONLY);
-                defaultRt.setActive(true);
-                h.getRoomTypes().add(defaultRt);
-                if (h.getAvailabilities() != null) {
-                    for (OfferAvailability av : h.getAvailabilities()) {
-                        if (av.getRoomType() == null) {
-                            av.setRoomType(defaultRt);
-                            defaultRt.getAvailabilities().add(av);
+                if (r.getStock() == null || r.getStock() > 0) {
+                    HotelRoomType defaultRt = new HotelRoomType();
+                    defaultRt.setHotel(h);
+                    defaultRt.setName(rtName);
+                    defaultRt.setMaxAdults(2);
+                    defaultRt.setMaxChildren(0);
+                    defaultRt.setTotalRooms(r.getStock() != null ? r.getStock() : 1);
+                    defaultRt.setPricePerNight(r.getBasePrice() != null ? java.math.BigDecimal.valueOf(r.getBasePrice()) : java.math.BigDecimal.ZERO);
+                    defaultRt.setMealPlan(MealPlan.ROOM_ONLY);
+                    defaultRt.setActive(true);
+                    h.getRoomTypes().add(defaultRt);
+                    if (h.getAvailabilities() != null) {
+                        for (OfferAvailability av : h.getAvailabilities()) {
+                            if (av.getRoomType() == null) {
+                                av.setRoomType(defaultRt);
+                                defaultRt.getAvailabilities().add(av);
+                            }
                         }
                     }
                 }

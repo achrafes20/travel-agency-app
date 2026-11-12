@@ -71,7 +71,13 @@ public class CartService {
             Offer offer = offerRepository.findById(request.getOfferId()).orElseThrow(() ->
                     new ResourceNotFoundException("Offre introuvable : id=" + request.getOfferId()));
 
-            if (offer instanceof Hotel hotel && (!hotel.getRoomTypes().isEmpty() || request.getRoomTypeId() != null)) {
+            boolean hasExplicitHotelParams = request.getRoomTypeId() != null
+                    || request.getCheckInDate() != null
+                    || request.getCheckOutDate() != null
+                    || request.getRooms() != null
+                    || hasHotelDatesInJson(request.getTravelCriteria());
+
+            if (offer instanceof Hotel hotel && (!hotel.getRoomTypes().isEmpty() || request.getRoomTypeId() != null) && hasExplicitHotelParams) {
                 return addHotelItem(clientId, hotel, request);
             }
         }
@@ -150,6 +156,19 @@ public class CartService {
         }
 
         return save(cart);
+    }
+
+    private boolean hasHotelDatesInJson(String json) {
+        if (json == null || json.isBlank() || objectMapper == null) return false;
+        try {
+            JsonNode n = objectMapper.readTree(json);
+            return (n.has("hotelArrival") && n.has("hotelDeparture"))
+                    || (n.has("checkIn") && n.has("checkOut"))
+                    || (n.has("checkInDate") && n.has("checkOutDate"))
+                    || (n.has("startDate") && n.has("endDate"));
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     private HotelRoomType resolveRoomType(Hotel hotel, CartItemRequest request) {

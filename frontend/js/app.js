@@ -1416,9 +1416,15 @@ function toast(msg) {
   document.body.append(div);
   setTimeout(() => div.remove(), 3500);
 }
-async function addItem(d, dates) {
+async function addItem(d, dates, extraPayload = {}) {
   const user = loggedUser();
   if (user?.role === "CLIENT") {
+    const payload = {
+      offerId: d.id,
+      quantity: extraPayload.quantity || 1,
+      travelCriteria: JSON.stringify(dates || {}),
+      ...extraPayload
+    };
     const response = await fetch(`${apiBase()}/api/cart/items`, {
       method: "POST",
       headers: {
@@ -1426,7 +1432,7 @@ async function addItem(d, dates) {
         "Content-Type": "application/json",
         Authorization: `Bearer ${Auth.getToken()}`,
       },
-      body: JSON.stringify({ offerId: d.id, quantity: 1, travelCriteria: JSON.stringify(dates || {}) }),
+      body: JSON.stringify(payload),
     });
     if (!response.ok) {
       let message = "Impossible d’ajouter cette offre au panier.";
@@ -1458,10 +1464,44 @@ function detail() {
       footer();
     return;
   }
+  const isHotel = d.type === "Hôtels & Riads";
+  const hotelRoomTypes = isHotel && d.roomTypes && d.roomTypes.length ? d.roomTypes.filter(r => r.active !== false) : [];
+
+  let hotelRoomsMarkup = "";
+  if (isHotel && hotelRoomTypes.length) {
+    hotelRoomsMarkup = `<div class="hotel-rooms-section" style="margin-top:24px;">
+      <h2>Types de chambres disponibles</h2>
+      <div class="hotel-rooms-list" style="display:grid;gap:16px;margin-top:12px;">
+        ${hotelRoomTypes.map((rt, idx) => `
+          <div class="card hotel-room-card" style="padding:16px;border:1px solid var(--line);border-radius:8px;" data-room-id="${rt.id}">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;">
+              <div>
+                <h3 style="margin:0 0 6px;">${esc(rt.name)}</h3>
+                <p style="margin:0 0 8px;font-size:13px;color:var(--muted);">${esc(rt.description || "")}</p>
+                <div style="display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--ink);">
+                  <span>Capacité : max <strong>${rt.maxAdults || 2}</strong> adulte(s), <strong>${rt.maxChildren || 0}</strong> enfant(s)</span>
+                  ${rt.roomSizeSqm ? `<span>Surface : <strong>${rt.roomSizeSqm} m²</strong></span>` : ""}
+                  ${rt.bedType ? `<span>Literie : <strong>${esc(rt.bedType)}</strong></span>` : ""}
+                  ${rt.mealPlan ? `<span>Régime : <strong>${esc(rt.mealPlan)}</strong></span>` : ""}
+                </div>
+              </div>
+              <div style="text-align:right;min-width:140px;">
+                <div style="font-size:12px;color:var(--muted);">Prix par nuit</div>
+                <div style="font-size:18px;font-weight:700;color:var(--navy);">${money(rt.pricePerNight)}</div>
+                <div class="stay-total-price" data-room-id="${rt.id}" style="font-size:13px;color:var(--accent);font-weight:600;margin-top:4px;"></div>
+                <button type="button" class="btn btn-outline btn-select-room" data-room-id="${rt.id}" style="margin-top:8px;width:100%;font-size:13px;padding:6px 10px;">Choisir cette chambre</button>
+              </div>
+            </div>
+          </div>
+        `).join("")}
+      </div>
+    </div>`;
+  }
+
   document.title = d.title + " | Atlas Voyage";
   document.getElementById("app").innerHTML =
     header(d.type) +
-    `<main id="main-content"><div class="container"><div class="page-intro"><div class="breadcrumb"><a href="${root}accueil.html">Accueil</a> / <a href="${root}catalogue.html">Offres</a> / ${esc(d.city)}</div><h1>${esc(d.title)}</h1><p>${icon("pin")} ${esc(d.city)}${d.district ? `, ${esc(d.district)}` : ""}${d.stars ? ` · ${"★".repeat(d.stars)}` : ""}</p>${detailFavButton(d.id)}</div><div class="detail-grid"><div><div class="gallery" id="offer-gallery"><img src="${esc(d.img)}" alt="${esc(d.title)}" class="gallery-thumb"><img src="images/fes.jpg" alt="Architecture marocaine" class="gallery-thumb"><img src="images/chefchaouen.jpg" alt="Paysage marocain" class="gallery-thumb"></div><div class="detail-copy"><h2>Votre séjour, notre attention</h2><p>${esc(d.desc)}</p><div class="amenities"><span>✓ Disponibilités vérifiées selon vos dates</span><span>✓ Assistance locale</span>${d.allowsPayOnArrival ? "<span>✓ Paiement à l’arrivée</span>" : ""}<span>✓ Fournisseur : ${esc(d.supplierName)}</span></div><h2>Localisation</h2><p>${d.district ? `${esc(d.district)}, ` : ""}${esc(d.city)}, Maroc.</p><div id="offer-map-container" class="av-map-container" style="margin-top:16px;"><div id="offer-map" class="av-map"></div></div></div></div><aside class="panel booking-box">${d.allowsPayOnArrival ? '<span class="badge">✓ Paiement à l’arrivée disponible</span>' : ""}<p style="margin:21px 0 4px;color:var(--muted)">À partir de</p><div class="result-price">${money(d.price)}</div><p class="price-note">${d.nextAvailabilityStart ? `Prochaine disponibilité : ${new Date(d.nextAvailabilityStart).toLocaleDateString("fr-MA")} au ${new Date(d.nextAvailabilityEnd).toLocaleDateString("fr-MA")}` : "Aucune période disponible"}</p><label for="start-date">Date de début</label><input id="start-date" type="date"><label for="end-date">Date de fin</label><input id="end-date" type="date"><label for="booking-travelers">Voyageurs / participants</label><input id="booking-travelers" type="number" min="1" max="100" value="1">${d.type === "Location de voiture" ? `<label for="booking-driver-age">Âge du conducteur</label><input id="booking-driver-age" type="number" min="${d.minimumDriverAge}" max="${d.maximumDriverAge}" value="35"><label>Prise en charge<input id="booking-pickup" value="${esc(d.pickupLocation)}" readonly></label><label>Restitution<select id="booking-dropoff"><option value="">Même lieu</option>${d.allowsDifferentDropoff ? d.dropoffLocations.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join("") : ""}</select></label>` : ""}<button class="btn btn-outline" id="add-cart">${icon("cart")} Ajouter au panier</button><button class="btn btn-yellow" id="book-now">Réserver maintenant ${icon("arrow")}</button></aside></div><div id="offer-reviews-section" style="margin-top:48px;"></div></div></main>` +
+    `<main id="main-content"><div class="container"><div class="page-intro"><div class="breadcrumb"><a href="${root}accueil.html">Accueil</a> / <a href="${root}catalogue.html">Offres</a> / ${esc(d.city)}</div><h1>${esc(d.title)}</h1><p>${icon("pin")} ${esc(d.city)}${d.district ? `, ${esc(d.district)}` : ""}${d.stars ? ` · ${"★".repeat(d.stars)}` : ""}</p>${detailFavButton(d.id)}</div><div class="detail-grid"><div><div class="gallery" id="offer-gallery"><img src="${esc(d.img)}" alt="${esc(d.title)}" class="gallery-thumb"><img src="images/fes.jpg" alt="Architecture marocaine" class="gallery-thumb"><img src="images/chefchaouen.jpg" alt="Paysage marocain" class="gallery-thumb"></div><div class="detail-copy"><h2>Votre séjour, notre attention</h2><p>${esc(d.desc)}</p><div class="amenities"><span>✓ Disponibilités vérifiées selon vos dates</span><span>✓ Assistance locale</span>${d.allowsPayOnArrival ? "<span>✓ Paiement à l’arrivée</span>" : ""}<span>✓ Fournisseur : ${esc(d.supplierName)}</span></div>${hotelRoomsMarkup}<h2>Localisation</h2><p>${d.district ? `${esc(d.district)}, ` : ""}${esc(d.city)}, Maroc.</p><div id="offer-map-container" class="av-map-container" style="margin-top:16px;"><div id="offer-map" class="av-map"></div></div></div></div><aside class="panel booking-box">${d.allowsPayOnArrival ? '<span class="badge">✓ Paiement à l’arrivée disponible</span>' : ""}<p style="margin:21px 0 4px;color:var(--muted)">À partir de</p><div class="result-price" id="box-total-price">${money(d.price)}${isHotel ? " / nuit" : ""}</div><p class="price-note">${d.nextAvailabilityStart ? `Prochaine disponibilité : ${new Date(d.nextAvailabilityStart).toLocaleDateString("fr-MA")} au ${new Date(d.nextAvailabilityEnd).toLocaleDateString("fr-MA")}` : "Aucune période disponible"}</p>${isHotel && hotelRoomTypes.length ? `<label for="hotel-room-select">Type de chambre</label><select id="hotel-room-select">${hotelRoomTypes.map(rt => `<option value="${rt.id}">${esc(rt.name)} (${money(rt.pricePerNight)} / nuit)</option>`).join("")}</select><label for="booking-rooms">Nombre de chambres</label><input id="booking-rooms" type="number" min="1" max="10" value="1">` : ""}<label for="start-date">${isHotel ? "Date d’arrivée" : "Date de début"}</label><input id="start-date" type="date"><label for="end-date">${isHotel ? "Date de départ" : "Date de fin"}</label><input id="end-date" type="date"><label for="booking-travelers">${isHotel ? "Adultes" : "Voyageurs / participants"}</label><input id="booking-travelers" type="number" min="1" max="100" value="1">${isHotel ? `<label for="booking-children">Enfants</label><input id="booking-children" type="number" min="0" max="20" value="0">` : ""}${d.type === "Location de voiture" ? `<label for="booking-driver-age">Âge du conducteur</label><input id="booking-driver-age" type="number" min="${d.minimumDriverAge}" max="${d.maximumDriverAge}" value="35"><label>Prise en charge<input id="booking-pickup" value="${esc(d.pickupLocation)}" readonly></label><label>Restitution<select id="booking-dropoff"><option value="">Même lieu</option>${d.allowsDifferentDropoff ? d.dropoffLocations.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join("") : ""}</select></label>` : ""}<button class="btn btn-outline" id="add-cart">${icon("cart")} Ajouter au panier</button><button class="btn btn-yellow" id="book-now">Réserver maintenant ${icon("arrow")}</button></aside></div><div id="offer-reviews-section" style="margin-top:48px;"></div></div></main>` +
     footer();
   const suggestedStart = detailParams.get("start") || detailParams.get("hotelArrival") || detailParams.get("flightDepart") ||
     detailParams.get("pickupDate") || detailParams.get("taxiDeparture")?.slice(0, 10) ||
@@ -1516,7 +1556,28 @@ function detail() {
       if (d.type === "Vols") { criteria.trip = d.roundTrip ? "round" : "oneway"; criteria.cabinClass = d.cabinClass; }
       const travelers = Number(document.getElementById("booking-travelers").value);
       if (!Number.isInteger(travelers) || travelers < 1) { toast("Indiquez un nombre de voyageurs positif."); return; }
-      await addItem(d, { ...criteria, travelers, startDate, endDate, start, end });
+
+      let extraPayload = {};
+      if (isHotel && hotelRoomTypes.length) {
+        const roomSelect = document.getElementById("hotel-room-select");
+        const selectedRoomId = roomSelect ? Number(roomSelect.value) : null;
+        const roomsCount = Number(document.getElementById("booking-rooms")?.value || 1);
+        const childrenCount = Number(document.getElementById("booking-children")?.value || 0);
+        extraPayload = {
+          roomTypeId: selectedRoomId,
+          checkInDate: start,
+          checkOutDate: end,
+          rooms: roomsCount,
+          quantity: roomsCount,
+        };
+        criteria.rooms = roomsCount;
+        criteria.adults = travelers;
+        criteria.children = childrenCount;
+        criteria.hotelArrival = start;
+        criteria.hotelDeparture = end;
+      }
+
+      await addItem(d, { ...criteria, travelers, startDate, endDate, start, end }, extraPayload);
       if (go) location.href = cartUrl();
     } catch (error) {
       toast(error.message);
@@ -1524,6 +1585,43 @@ function detail() {
   }
   document.getElementById("add-cart").onclick = () => add(false);
   document.getElementById("book-now").onclick = () => add(true);
+
+  if (isHotel && hotelRoomTypes.length) {
+    const updateHotelStayPrices = () => {
+      const s = document.getElementById("start-date").value;
+      const e = document.getElementById("end-date").value;
+      const rooms = Number(document.getElementById("booking-rooms")?.value || 1);
+      const selectedRtId = Number(document.getElementById("hotel-room-select")?.value);
+      if (s && e && e > s) {
+        const nights = Math.max(1, Math.round((new Date(e) - new Date(s)) / 86400000));
+        hotelRoomTypes.forEach(rt => {
+          const totalStay = (rt.pricePerNight || 0) * nights * rooms;
+          const labelEl = document.querySelector(`.stay-total-price[data-room-id="${rt.id}"]`);
+          if (labelEl) labelEl.textContent = `Total séjour (${nights} nuit${nights > 1 ? "s" : ""}) : ${money(totalStay)}`;
+          if (rt.id === selectedRtId) {
+            const boxPrice = document.getElementById("box-total-price");
+            if (boxPrice) boxPrice.textContent = `${money(totalStay)} (${nights} nuit${nights > 1 ? "s" : ""})`;
+          }
+        });
+      }
+    };
+    document.getElementById("start-date").addEventListener("change", updateHotelStayPrices);
+    document.getElementById("end-date").addEventListener("change", updateHotelStayPrices);
+    document.getElementById("booking-rooms")?.addEventListener("input", updateHotelStayPrices);
+    document.getElementById("hotel-room-select")?.addEventListener("change", updateHotelStayPrices);
+    document.querySelectorAll(".btn-select-room").forEach(btn => {
+      btn.onclick = () => {
+        const rid = btn.dataset.roomId;
+        const select = document.getElementById("hotel-room-select");
+        if (select) {
+          select.value = rid;
+          select.dispatchEvent(new Event("change"));
+          select.scrollIntoView({ behavior: "smooth", block: "center" });
+        }
+      };
+    });
+    updateHotelStayPrices();
+  }
 
   // 1. Galerie Lightbox Accessible
   const galleryImages = [
