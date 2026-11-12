@@ -1,0 +1,78 @@
+package com.agence.voyage.controller;
+
+import com.agence.voyage.dto.OfferRequest;
+import com.agence.voyage.dto.OfferResponse;
+import com.agence.voyage.security.AppUserDetails;
+import com.agence.voyage.service.HotelRoomTypeService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+
+@RestController
+@Tag(name = "Types de chambre", description = "Gestion des types de chambre et disponibilités par nuit d'un hôtel")
+@RequestMapping("/api")
+public class HotelRoomTypeController {
+
+    private final HotelRoomTypeService roomTypeService;
+
+    public HotelRoomTypeController(HotelRoomTypeService roomTypeService) {
+        this.roomTypeService = roomTypeService;
+    }
+
+    @GetMapping("/offers/{hotelId}/room-types")
+    @Operation(summary = "Lister les types de chambre d'un hôtel")
+    public List<OfferResponse.RoomTypeView> listRoomTypes(@PathVariable Long hotelId) {
+        return roomTypeService.findRoomTypesByHotel(hotelId);
+    }
+
+    @PostMapping("/offers/{hotelId}/room-types")
+    @ResponseStatus(HttpStatus.CREATED)
+    @Operation(summary = "Créer un type de chambre pour un hôtel")
+    public OfferResponse.RoomTypeView createRoomType(@PathVariable Long hotelId,
+                                                    @Valid @RequestBody OfferRequest.RoomTypeInput input,
+                                                    @AuthenticationPrincipal AppUserDetails principal) {
+        Long actorId = principal != null ? principal.getId() : null;
+        return roomTypeService.createRoomType(hotelId, input, actorId);
+    }
+
+    @PutMapping("/room-types/{roomTypeId}")
+    @Operation(summary = "Modifier un type de chambre")
+    public OfferResponse.RoomTypeView updateRoomType(@PathVariable Long roomTypeId,
+                                                    @Valid @RequestBody OfferRequest.RoomTypeInput input,
+                                                    @AuthenticationPrincipal AppUserDetails principal) {
+        Long actorId = principal != null ? principal.getId() : null;
+        return roomTypeService.updateRoomType(roomTypeId, input, actorId);
+    }
+
+    @PatchMapping("/room-types/{roomTypeId}/toggle")
+    @Operation(summary = "Activer ou désactiver un type de chambre")
+    public OfferResponse.RoomTypeView toggleActive(@PathVariable Long roomTypeId,
+                                                  @AuthenticationPrincipal AppUserDetails principal) {
+        Long actorId = principal != null ? principal.getId() : null;
+        return roomTypeService.toggleActive(roomTypeId, actorId);
+    }
+
+    @PostMapping("/room-types/{roomTypeId}/periods")
+    @ResponseStatus(HttpStatus.CREATED)
+    @Operation(summary = "Ajouter une période de disponibilité pour un type de chambre")
+    public OfferResponse.AvailabilityView addPeriod(@PathVariable Long roomTypeId,
+                                                    @Valid @RequestBody OfferRequest.AvailabilityInput input,
+                                                    @AuthenticationPrincipal AppUserDetails principal) {
+        Long actorId = principal != null ? principal.getId() : null;
+        return roomTypeService.addPeriod(roomTypeId, input, actorId);
+    }
+
+    @DeleteMapping("/room-types/periods/{periodId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operation(summary = "Supprimer une période de disponibilité")
+    public void deletePeriod(@PathVariable Long periodId,
+                             @AuthenticationPrincipal AppUserDetails principal) {
+        Long actorId = principal != null ? principal.getId() : null;
+        roomTypeService.deletePeriod(periodId, actorId);
+    }
+}
