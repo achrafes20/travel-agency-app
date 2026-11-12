@@ -242,6 +242,7 @@ public class OfferService {
         apply(offer, request);
         Offer saved=offerRepository.saveAndFlush(offer);
         assets.replaceOfferImages(saved.getSupplier().getId(),saved.getId(),saved.getImages(),java.util.Set.of());
+        initializeHotelIfPresent(saved);
         return saved;
     }
 
@@ -254,7 +255,9 @@ public class OfferService {
         }
         apply(offer, request);
         assets.replaceOfferImages(offer.getSupplier().getId(),offer.getId(),offer.getImages(),previousImages);
-        return offerRepository.save(offer);
+        Offer saved = offerRepository.save(offer);
+        initializeHotelIfPresent(saved);
+        return saved;
     }
 
     /** Modification par un fournisseur : refusée (403) si l'offre appartient à un autre fournisseur. */
@@ -657,7 +660,22 @@ public class OfferService {
         }
     }
 
+    private void initializeHotelIfPresent(Offer offer) {
+        if (offer instanceof Hotel h) {
+            org.hibernate.Hibernate.initialize(h.getAmenities());
+            org.hibernate.Hibernate.initialize(h.getRoomTypes());
+            if (h.getRoomTypes() != null) {
+                for (var rt : h.getRoomTypes()) {
+                    org.hibernate.Hibernate.initialize(rt.getAmenities());
+                    org.hibernate.Hibernate.initialize(rt.getImages());
+                    org.hibernate.Hibernate.initialize(rt.getAvailabilities());
+                }
+            }
+        }
+    }
+
     public OfferResponse toLocalizedResponse(Offer offer, String locale) {
+        initializeHotelIfPresent(offer);
         OfferResponse resp = OfferResponse.from(offer);
         if (offerTranslationRepository != null && offer != null) {
             List<OfferTranslation> translations = offerTranslationRepository.findByOfferId(offer.getId());

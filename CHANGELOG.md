@@ -5,9 +5,44 @@ Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 
 ---
 
+## [Non publié] - 2026-11-12 (Refonte Hôtels : Établissement parent, Types de chambres & Inventaire par nuit)
+
+### Ajouté
+- **Architecture Hôtels Parent/Enfants (Étapes B & C) :**
+  - Entité `HotelRoomType` liée à `Hotel` (`@OneToMany`) avec champs `name`, `description`, `maxAdults`, `maxChildren`, `totalRooms`, `pricePerNight`, `mealPlan`, `roomSizeSqm`, `bedType`, `amenities`, `images`, `availabilities`, `active`.
+  - Équipements enum typés : `HotelAmenity` (`WIFI`, `SWIMMING_POOL`, `SPA`, etc.) et `RoomAmenity` (`AIR_CONDITIONING`, `SEA_VIEW`, `BALCONY`, etc.).
+  - Endpoints REST de gestion fournisseur :
+    - `POST /api/offers/{hotelId}/room-types` : création de type de chambre.
+    - `PUT /api/room-types/{id}` : mise à jour d'un type de chambre.
+    - `PATCH /api/room-types/{id}/toggle` : activation / désactivation.
+    - `POST /api/room-types/{id}/periods` : ajout d'une période de disponibilité avec prix personnalisé (`custom_price_per_night`) et séjour minimum (`min_stay_nights`).
+    - `DELETE /api/room-types/periods/{id}` : suppression d'une période.
+  - Synchronisation automatique du prix d'appel `hotel.basePrice` avec le minimum des prix par nuit des types de chambres actifs (`hotel.syncBasePrice()`).
+- **Inventaire par nuit et calcul de tarification unifié (Étapes B & D) :**
+  - Méthode `BookingPricing.calculateHotelStay(...)` : tarification séjour exacte par somme des nuits `[checkIn, checkOut[` sur le fuseau horaire `Africa/Casablanca`, validation de capacité adultes/enfants par chambre, validation du séjour minimum et plafond de séjour (`hotel.max.stay.nights` = 30 nuits).
+  - Verrouillage pessimiste atomique `PESSIMISTIC_WRITE` (`FOR UPDATE`) sur `HotelRoomType` lors de la réservation avec comptage d'occupation par chevauchement sur `BookingItemRepository.findOverlappingBookings(...)` (statuts `PENDING` et `CONFIRMED`).
+  - Filtrage des hôtels complets dans la recherche catalogue pour les dates et critères demandés.
+- **Expérience Client et Réservation (Étape E) :**
+  - Fiche de détail hôtel (`frontend/offre.html` / `frontend/js/app.js`) : affichage structuré des types de chambres disponibles avec caractéristiques complètes (surface, literie, repas, capacité), calcul dynamique du total du séjour en temps réel lors du changement de dates ou de nombre de chambres, et bouton « Choisir cette chambre ».
+  - Panier et Réservation par nuit : transfert précis de `roomTypeId`, `checkInDate`, `checkOutDate`, `rooms` et `travelCriteria` normalisé au panier et à la commande.
+
+### Modifié
+- **Script de migration idempotent V16** (`scripts/migrations/V16__hotel_rooms_and_pricing.sql`) et script de rollback `U16`.
+- Configuration JPA `spring.jpa.hibernate.ddl-auto` passée à `validate` en environnement de développement (`application-dev.properties`).
+- Formulaire fournisseur hôtel (`frontend/supplier/js/app.js`) enrichi pour saisir l'heure d'arrivée/départ, politiques, équipements et gestion dynamique des types de chambres.
+
+---
+
 ## [Non publié] - 2026-11-10 (Revue des interfaces invité, client, fournisseur, agent et administrateur)
 
 ### Ajouté
+- **Enrichissements et ergonomie du catalogue public :**
+  - **Sélecteur de densité / taille de page :** ajout d'un menu déroulant `#page-size` proposant 8 (valeur par défaut ergonomique), 12 et 24 résultats par page (au lieu des 4 résultats fixes initiaux), avec recalcul instantané de la pagination intelligente.
+  - **Bascule Vue Grille / Vue Liste :** boutons d'affichage `#view-switcher` dans la barre supérieure des résultats, basculant dynamiquement entre la vue liste classique et une vue en grille multi-colonnes (`.view-grid`) responsive (cartes réorganisées verticalement avec hauteur uniforme et boutons alignés) ; persistance du choix utilisateur dans `localStorage` (`atlas-catalog-view`).
+  - **Badges de catégorie avec icônes sur chaque carte de résultat :** affichage d'une pastille visuelle stylée (`.category-badge`) portant l'icône SVG du service (lit pour hôtel, avion pour vol, voiture pour location, taxi pour transfert, boussole pour excursion) et son nom pour identifier immédiatement le type d'offre.
+  - **Chips de filtres actifs amovibles :** bandeau `#active-filters` au-dessus de la liste de résultats affichant chaque filtre actif sous forme de pastille interactive avec bouton de suppression individuelle (`✕`) ou bouton global « Effacer tout ».
+  - **Compteurs dynamiques par catégorie :** mise à jour en temps réel des badges de comptage dans la barre latérale pour chaque catégorie en fonction des autres filtres actifs (ville, budget maximum, disponibilité).
+  - **Deep linking et synchronisation d'URL :** synchronisation bidirectionnelle sans rechargement (`history.replaceState`) de la page courante, de la taille de page, du mode d'affichage, du tri et des filtres (ville, prix max, types), avec prise en charge complète de la navigation historique du navigateur via l'événement `popstate`.
 - **Lien « Toutes les offres »** dans la barre de navigation de toutes les pages publiques (premier élément, icône grille) : il ouvre `catalogue.html` sans filtre de type, alors que les cinq entrées de catégories ouvraient chacune un catalogue filtré et que rien ne menait au catalogue complet. Mis en surbrillance sur le catalogue non filtré ; la barre défile déjà horizontalement sur mobile.
 - **Retour sur l'offre après connexion :** un invité qui clique sur « Ajouter au panier » ou « Réserver maintenant » est envoyé vers `connexion.html?redirect=…` avec un message d'invitation ; après connexion ou inscription, il retrouve la même offre avec ses dates et son nombre de voyageurs. Le paramètre `redirect` n'accepte qu'un nom de page du site.
 - **Aide à la saisie du mot de passe compacte** (inscription, changement et réinitialisation) : 5 règles visibles, barre à 0/5 au départ, règles rares affichées seulement en cas de violation, texte pour lecteurs d'écran et `aria-describedby`.
@@ -16,6 +51,8 @@ Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 - Registre des anomalies : `ANO-07` à `ANO-19` ; exigence `REQ-TRA-17` (consentement) retirée et tracée.
 
 ### Modifié
+- **Positionnement du bouton favori sur les cartes de résultat :** le bouton favori `.fav-heart-btn` a été déplacé dans un conteneur dédié `.result-media` superposé en haut à droite de l'image de l'offre (comme sur Airbnb/Booking), éliminant tout chevauchement avec la colonne tarifaire (« À partir de » et prix) qui était masquée auparavant.
+- **Panneau latéral de filtres fixe (sticky) & persistance d'affichage :** le panneau gauche de filtres `.filter-panel` est désormais fixé en défilement (`position: sticky; top: 20px; max-height: calc(100vh - 40px); overflow-y: auto;`) pour rester en permanence visible à l'écran lors du défilement des résultats de recherche, avec ascenseur discret. Suppression du masquage intempestif (`hidden = true`) lors de l'accès direct aux catégories via le menu (Vols, Hôtels, etc.) : le catalogue, les filtres latéraux et les résultats restent continuellement visibles sous le bandeau de recherche rapide.
 - **Accueil :** bandeau d'avis et de médias, bandeau de réassurance, bandeau d'appel à l'action et séparateur décoratif retirés.
 - **Pied de page :** réduit au logo et au lien de connexion (ou d'espace), aligné verticalement, sur toutes les pages ; slogan et mention « © 2026 … Conforme WCAG 2.1 AA » retirés ; pied de page des pages 404 et 500 retiré.
 - **Page de connexion :** bandeau « Connexion sécurisée et chiffrée », ligne « Connectez-vous pour accéder à votre espace » et crédit photo retirés ; « Mot de passe oublié ? » placé sur la ligne de « Se souvenir de moi » ; champ mot de passe de l'inscription : placeholder simplifié.
@@ -60,6 +97,7 @@ Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 - **Documentation :** manuel Visiteur réécrit avec de nouvelles captures, règles métier (§3.1, §6), matrice de traçabilité, cahiers de recette, registre des anomalies, rapport et décision de recette (addendums), état des traductions, accessibilité, README, data dictionary (régénéré), manuel Administrateur (tableau de bord, navigation, réservations, paiements, tickets, paramètres), collection Postman (paramètres). Les corrections d'erreurs antérieures de la documentation figurent ci-dessous.
 
 ### Supprimé
+- **Case « Je voyage pour le travail » dans la recherche Hôtels & Riads :** retrait de la case à cocher `workTrip` dans le bandeau de recherche d'hôtels et suppression des règles CSS mortes associées (`.hotel-work-trip`).
 - Pages `a-propos.html`, `contact.html`, `faq.html`, `cgu.html`, `confidentialite.html`, leurs liens et leurs dictionnaires i18n (`faq`, `contact`, `legal` ; 19 → 16 namespaces), ainsi que les clés devenues inutiles (`common.footer`, `home.socialProof`).
 - **Consentement à l'inscription :** case à cocher, champ `consent` (et son `@AssertTrue`), `consentAt` / `consentVersion` (entité, inscription, export RGPD) et leurs colonnes. L'endpoint `/api/contact` est conservé mais n'a plus d'écran.
 - Panier invité stocké dans `localStorage` (`atlas-cart`).
@@ -88,6 +126,7 @@ Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 - Erreurs de la documentation : politique de mot de passe (4 classes obligatoires, et non « 3 sur 4 » ; liste noire de quelques dizaines d'entrées, et non 10 000), fonction `CartService.mergeCart()` citée mais inexistante, lien d'audit pointant vers un disque local, compteurs de traductions.
 - **Paramètres globaux vides et non enregistrables** (`ANO-20`) : la page de l'administrateur lisait `key` / `value` alors que `/api/settings` renvoie `settingKey` / `settingValue`, et elle utilisait huit clés dont six n'existent pas côté serveur (`booking.cancellation.deadline.hours`, `payment.currency.default`, `platform.maintenance.*`…) : tous les champs s'affichaient vides et rien ne pouvait être enregistré. « Enregistrer tout » envoyait un tableau au lieu de `{ "settings": { clé: valeur } }`. La page lit désormais les champs et les clés du serveur (`booking.cancellation.hours`, `payment.cash.enabled`, `currency.default`, `offers.images.max`, `maintenance.enabled`, `maintenance.message`) ; vérifié dans Chrome (valeurs affichées, enregistrement et retour à la valeur d'origine). Aucun changement côté serveur.
 - **Notifications (toasts) de l'espace administrateur en erreur** (`ANO-21`) : `showToast` écrivait dans `#toast-container`, absent de la page (qui contenait `#toast-root`) ; chaque confirmation ou message d'erreur levait une exception, et l'enregistrement d'un paramètre ne rafraîchissait plus la page. Le conteneur de `admin/index.html` est corrigé.
+- **Tri et pagination intelligente du catalogue public** : l'attachement d'événement de pagination utilisait `document.querySelectorAll("[data-page]")`, qui incluait `<body data-page="catalogue">` et interceptait tout clic sur la page pour définir `page` à `NaN`, vidant instantanément la liste des résultats. Le sélecteur est désormais restreint à `#pagination button[data-page]` avec navigation complète : boutons « Précédent » (‹) et « Suivant » (›) avec désactivation aux bornes, gestion intelligente des points de suspension (`…`) dès que le nombre de pages dépasse 7, et mémorisation de la page. Le tri par pertinence restaure fidèlement l'ordre d'origine de la recherche, le changement de tri réinitialise la page à 1, la fiche résultat affiche la note moyenne (`averageRating`) et le nombre d'avis, les dates de l'accueil (`depart`, `retour`) sont prises en compte, et les boutons disposent d'états de survol et de focus accessibles.
 
 ### Connu / ouvert
 - `ANO-10` : la langue est forcée en français et le thème en clair ; aucun sélecteur n'est affiché. Les fonctionnalités trilingue (FR/EN/AR, RTL) et thème sombre annoncées par la documentation ne sont donc pas accessibles dans l'interface (annotées dans le README et les guides).
