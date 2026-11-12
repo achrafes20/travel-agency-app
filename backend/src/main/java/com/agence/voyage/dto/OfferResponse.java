@@ -139,10 +139,20 @@ public class OfferResponse {
             v.roomSizeSqm = rt.getRoomSizeSqm();
             v.bedType = rt.getBedType();
             v.active = rt.getActive();
-            v.amenities = rt.getAmenities();
-            v.images = rt.getImages() != null ? new ArrayList<>(rt.getImages()) : new ArrayList<>();
-            if (rt.getAvailabilities() != null) {
+            if (org.hibernate.Hibernate.isInitialized(rt.getAmenities()) && rt.getAmenities() != null) {
+                v.amenities = new java.util.HashSet<>(rt.getAmenities());
+            } else {
+                v.amenities = new java.util.HashSet<>();
+            }
+            if (org.hibernate.Hibernate.isInitialized(rt.getImages()) && rt.getImages() != null) {
+                v.images = new java.util.ArrayList<>(rt.getImages());
+            } else {
+                v.images = new java.util.ArrayList<>();
+            }
+            if (org.hibernate.Hibernate.isInitialized(rt.getAvailabilities()) && rt.getAvailabilities() != null) {
                 v.availabilities = rt.getAvailabilities().stream().map(AvailabilityView::from).toList();
+            } else {
+                v.availabilities = new java.util.ArrayList<>();
             }
             return v;
         }
@@ -249,9 +259,15 @@ public class OfferResponse {
             r.checkOutTime = h.getCheckOutTime() != null ? h.getCheckOutTime().toString() : "12:00";
             r.cancellationPolicy = h.getCancellationNotes();
             r.childPolicy = h.getChildrenPolicy();
-            r.hotelAmenities = h.getAmenities();
-            if (h.getRoomTypes() != null) {
+            if (org.hibernate.Hibernate.isInitialized(h.getAmenities()) && h.getAmenities() != null) {
+                r.hotelAmenities = new java.util.HashSet<>(h.getAmenities());
+            } else {
+                r.hotelAmenities = new java.util.HashSet<>();
+            }
+            if (org.hibernate.Hibernate.isInitialized(h.getRoomTypes()) && h.getRoomTypes() != null) {
                 r.roomTypes = h.getRoomTypes().stream().map(RoomTypeView::from).toList();
+            } else {
+                r.roomTypes = new java.util.ArrayList<>();
             }
         } else if (offer instanceof Car c) {
             r.type = OfferType.CAR;

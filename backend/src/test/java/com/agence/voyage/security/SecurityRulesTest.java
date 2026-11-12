@@ -42,6 +42,9 @@ class SecurityRulesTest {
     @Autowired
     private JwtService jwtService;
 
+    @Autowired
+    private com.fasterxml.jackson.databind.ObjectMapper objectMapper;
+
     private User admin;
     private User client;
     private User supplier;
@@ -87,7 +90,7 @@ class SecurityRulesTest {
                         .contentType(MediaType.APPLICATION_JSON).content(hotelJson()))
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
-        String id = response.replaceAll(".*\"id\":(\\d+).*", "$1");
+        String id = objectMapper.readTree(response).get("id").asText();
 
         mvc.perform(get("/api/offers/search")).andExpect(status().isOk());
         mvc.perform(get("/api/offers")).andExpect(status().isOk());
@@ -135,7 +138,7 @@ class SecurityRulesTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.supplierId").value(supplier.getId()))
                 .andReturn().getResponse().getContentAsString();
-        String id = response.replaceAll(".*\"id\":(\\d+).*", "$1");
+        String id = objectMapper.readTree(response).get("id").asText();
 
         mvc.perform(put("/api/offers/" + id).header("Authorization", bearer(otherSupplier))
                         .contentType(MediaType.APPLICATION_JSON).content(hotelJson()))
@@ -180,7 +183,7 @@ class SecurityRulesTest {
                 .andExpect(jsonPath("$.code").value("RULES10"))
                 .andExpect(jsonPath("$.active").value(true))
                 .andReturn().getResponse().getContentAsString();
-        String id = response.replaceAll(".*\"id\":(\\d+).*", "$1");
+        String id = objectMapper.readTree(response).get("id").asText();
         mvc.perform(post("/api/promo-codes").header("Authorization", bearer(admin))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"code\":\"RULES10\",\"discountType\":\"PERCENTAGE\",\"value\":10}"))
