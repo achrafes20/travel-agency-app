@@ -91,12 +91,18 @@ public class OfferRequest {
         @NotNull private LocalDateTime startAt;
         @NotNull private LocalDateTime endAt;
         @NotNull @jakarta.validation.constraints.PositiveOrZero private Integer capacity;
+        private java.math.BigDecimal customPricePerNight;
+        private Integer minStayNights;
         public LocalDateTime getStartAt() { return startAt; }
         public void setStartAt(LocalDateTime startAt) { this.startAt = startAt; }
         public LocalDateTime getEndAt() { return endAt; }
         public void setEndAt(LocalDateTime endAt) { this.endAt = endAt; }
         public Integer getCapacity() { return capacity; }
         public void setCapacity(Integer capacity) { this.capacity = capacity; }
+        public java.math.BigDecimal getCustomPricePerNight() { return customPricePerNight; }
+        public void setCustomPricePerNight(java.math.BigDecimal customPricePerNight) { this.customPricePerNight = customPricePerNight; }
+        public Integer getMinStayNights() { return minStayNights; }
+        public void setMinStayNights(Integer minStayNights) { this.minStayNights = minStayNights; }
     }
 
     private Boolean allowsPayOnArrival;

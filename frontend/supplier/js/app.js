@@ -578,7 +578,15 @@ function offerStepContent() {
 }
 
 function availabilityFields() {
-  return state.offerDraft.availabilities.map((p,i)=>`<div class="grid grid-cols-[1fr_1fr_110px_36px] items-end gap-3 rounded-lg border border-atlas-border p-3"><div class="field"><label>Disponible du</label><input type="datetime-local" data-availability-index="${i}" data-availability-key="startAt" value="${esc(p.startAt)}"></div><div class="field"><label>Jusqu’au</label><input type="datetime-local" data-availability-index="${i}" data-availability-key="endAt" value="${esc(p.endAt)}"></div><div class="field"><label>Capacité</label><input type="number" min="0" step="1" data-availability-index="${i}" data-availability-key="capacity" value="${esc(p.capacity)}"></div><button type="button" class="icon-button" data-remove-availability="${i}" title="Supprimer">${icon("trash-2")}</button></div>`).join("");
+  const isHotel = state.offerDraft.type === "HOTEL";
+  return state.offerDraft.availabilities.map((p,i)=>`<div class="grid ${isHotel ? "grid-cols-[1fr_1fr_90px_100px_80px_36px]" : "grid-cols-[1fr_1fr_110px_36px]"} items-end gap-3 rounded-lg border border-atlas-border p-3">
+    <div class="field"><label>Disponible du</label><input type="datetime-local" data-availability-index="${i}" data-availability-key="startAt" value="${esc(p.startAt)}"></div>
+    <div class="field"><label>Jusqu’au</label><input type="datetime-local" data-availability-index="${i}" data-availability-key="endAt" value="${esc(p.endAt)}"></div>
+    <div class="field"><label>Capacité</label><input type="number" min="0" step="1" data-availability-index="${i}" data-availability-key="capacity" value="${esc(p.capacity)}"></div>
+    ${isHotel ? `<div class="field"><label>Prix saison (MAD)</label><input type="number" min="0" step="10" placeholder="Par défaut" data-availability-index="${i}" data-availability-key="customPricePerNight" value="${esc(p.customPricePerNight || "")}"></div>` : ""}
+    ${isHotel ? `<div class="field"><label>Séjour min</label><input type="number" min="1" max="30" step="1" placeholder="1" data-availability-index="${i}" data-availability-key="minStayNights" value="${esc(p.minStayNights || 1)}"></div>` : ""}
+    <button type="button" class="icon-button" data-remove-availability="${i}" title="Supprimer">${icon("trash-2")}</button>
+  </div>`).join("");
 }
 
 function imageThumbs() {
@@ -593,7 +601,13 @@ function hotelRoomTypeFields() {
   return list.map((rt, i) => `
     <div class="rounded-lg border border-atlas-border bg-gray-50/50 p-4 space-y-3">
       <div class="flex items-center justify-between border-b border-atlas-border pb-2">
-        <strong class="text-xs font-semibold text-atlas-navy">Type de chambre #${i + 1}</strong>
+        <div class="flex items-center gap-2">
+          <strong class="text-xs font-semibold text-atlas-navy">Type de chambre #${i + 1}</strong>
+          <label class="flex items-center gap-1 text-[8px] text-atlas-muted cursor-pointer">
+            <input type="checkbox" data-room-type-index="${i}" data-room-type-key="active" ${rt.active !== false ? "checked" : ""}>
+            <span>Actif à la vente</span>
+          </label>
+        </div>
         <button type="button" class="icon-button text-red-500 hover:text-red-700" data-remove-room-type="${i}" title="Supprimer">${icon("trash-2")}</button>
       </div>
       <div class="grid grid-cols-3 gap-3">
@@ -881,7 +895,7 @@ function onDraftInput(event) {
     const idx = Number(roomTypeInput.dataset.roomTypeIndex);
     const key = roomTypeInput.dataset.roomTypeKey;
     if (state.offerDraft.roomTypes && state.offerDraft.roomTypes[idx]) {
-      state.offerDraft.roomTypes[idx][key] = roomTypeInput.value;
+      state.offerDraft.roomTypes[idx][key] = roomTypeInput.type === "checkbox" ? roomTypeInput.checked : roomTypeInput.value;
       if (key === "pricePerNight") {
         const prices = state.offerDraft.roomTypes.map(r => Number(r.pricePerNight) || 0).filter(p => p > 0);
         if (prices.length) {

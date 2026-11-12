@@ -244,7 +244,9 @@ public class HotelRoomTypeService {
         }
 
         OfferAvailability availability = new OfferAvailability(roomType, input.getStartAt(), input.getEndAt(),
-                capacity, roomType.getPricePerNight(), 1);
+                capacity,
+                input.getCustomPricePerNight() != null ? input.getCustomPricePerNight() : roomType.getPricePerNight(),
+                input.getMinStayNights() != null ? input.getMinStayNights() : 1);
         hotel.getAvailabilities().add(availability);
         roomType.getAvailabilities().add(availability);
         OfferAvailability saved = availabilityRepository.save(availability);

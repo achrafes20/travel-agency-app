@@ -23,8 +23,14 @@ Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
   - Verrouillage pessimiste atomique `PESSIMISTIC_WRITE` (`FOR UPDATE`) sur `HotelRoomType` lors de la réservation avec comptage d'occupation par chevauchement sur `BookingItemRepository.findOverlappingBookings(...)` (statuts `PENDING` et `CONFIRMED`).
   - Filtrage des hôtels complets dans la recherche catalogue pour les dates et critères demandés.
 - **Expérience Client et Réservation (Étape E) :**
+  - Autocomplétion mixte dynamique (villes et noms d'établissements hôteliers) avec suggestions enrichies.
+  - Dates par défaut intuitives : arrivée = demain, départ = surlendemain (+2 nuits).
+  - Validation stricte de la durée maximale de séjour (30 nuits) côté client et serveur.
+  - Gestion des enfants avec sélecteurs dynamiques d'âge par enfant et règle stricte de $\ge 1$ adulte par chambre.
   - Fiche de détail hôtel (`frontend/offre.html` / `frontend/js/app.js`) : affichage structuré des types de chambres disponibles avec caractéristiques complètes (surface, literie, repas, capacité), calcul dynamique du total du séjour en temps réel lors du changement de dates ou de nombre de chambres, et bouton « Choisir cette chambre ».
+  - Filtres catalogue avancés : classement par étoiles, formules de repas (`ROOM_ONLY`, `BREAKFAST`, `HALF_BOARD`, etc.), équipements hôteliers (`WIFI`, `SWIMMING_POOL`, etc.) et puces de filtres actifs synchronisées.
   - Panier et Réservation par nuit : transfert précis de `roomTypeId`, `checkInDate`, `checkOutDate`, `rooms` et `travelCriteria` normalisé au panier et à la commande.
+  - Formulaire Fournisseur : gestion de l'activation/désactivation des chambres sans suppression et saisie des prix de saison et séjour minimum par période.
 
 ### Modifié
 - **Script de migration idempotent V16** (`scripts/migrations/V16__hotel_rooms_and_pricing.sql`) et script de rollback `U16`.
