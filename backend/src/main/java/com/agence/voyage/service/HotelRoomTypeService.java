@@ -14,6 +14,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 
 @Service
@@ -283,5 +284,40 @@ public class HotelRoomTypeService {
                 .orElseThrow(() -> new ResourceNotFoundException("Hôtel introuvable : " + hotelId));
         hotel.syncBasePrice();
         offerRepository.save(hotel);
+    }
+
+    public record StayQuote(
+            Long roomTypeId,
+            String roomTypeName,
+            LocalDate checkInDate,
+            LocalDate checkOutDate,
+            int nights,
+            int rooms,
+            int adults,
+            int children,
+            BigDecimal pricePerRoom,
+            BigDecimal totalPrice,
+            List<BookingPricing.HotelNightPricing> nightBreakdown
+    ) {}
+
+    public StayQuote quoteStay(Long roomTypeId, LocalDate checkIn, LocalDate checkOut, int rooms, int adults, int children) {
+        HotelRoomType roomType = roomTypeRepository.findById(roomTypeId)
+                .orElseThrow(() -> new ResourceNotFoundException("Type de chambre introuvable : " + roomTypeId));
+        LocalDate today = LocalDate.now(BookingPricing.CASABLANCA_ZONE);
+        BookingPricing.HotelStayPricing pricing = BookingPricing.calculateHotelStay(
+                roomType, checkIn, checkOut, rooms, adults, children, 30, today);
+        return new StayQuote(
+                roomType.getId(),
+                roomType.getName(),
+                checkIn,
+                checkOut,
+                pricing.nights(),
+                pricing.rooms(),
+                pricing.adults(),
+                pricing.children(),
+                pricing.pricePerRoom(),
+                pricing.totalPrice(),
+                pricing.nightBreakdown()
+        );
     }
 }

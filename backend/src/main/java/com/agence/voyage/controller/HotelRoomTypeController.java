@@ -30,6 +30,18 @@ public class HotelRoomTypeController {
         return roomTypeService.findRoomTypesByHotel(hotelId);
     }
 
+    @GetMapping("/room-types/{roomTypeId}/quote")
+    @Operation(summary = "Devis dynamique d'un séjour calculé par nuit selon BookingPricing")
+    public HotelRoomTypeService.StayQuote quoteStay(
+            @PathVariable Long roomTypeId,
+            @RequestParam @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) java.time.LocalDate checkIn,
+            @RequestParam @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) java.time.LocalDate checkOut,
+            @RequestParam(defaultValue = "1") int rooms,
+            @RequestParam(defaultValue = "1") int adults,
+            @RequestParam(defaultValue = "0") int children) {
+        return roomTypeService.quoteStay(roomTypeId, checkIn, checkOut, rooms, adults, children);
+    }
+
     @PostMapping("/offers/{hotelId}/room-types")
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "Créer un type de chambre pour un hôtel")

@@ -1,19 +1,19 @@
 {
-  "executionDate": "2026-11-02T08:21:27.703Z",
+  "executionDate": "2026-11-12T15:17:05.120Z",
   "environment": "Local Chrome 128 / Spring Boot 3.3.4 / MySQL 8.0",
-  "total": 39,
-  "passed": 39,
+  "total": 38,
+  "passed": 38,
   "failed": 0,
   "successRate": "100.0",
   "cases": [
     {
       "id": "REC-INV-01",
-      "title": "Affichage de l accueil neutre et sélecteurs de langue/thème",
+      "title": "Affichage de l accueil neutre et sélecteur de devise",
       "role": "INVITE",
       "status": "✅ Réussi",
       "proof": "REC-INV-01-accueil.png",
       "notes": "",
-      "timestamp": "2026-11-02T08:20:32.336Z"
+      "timestamp": "2026-11-12T15:16:07.496Z"
     },
     {
       "id": "REC-INV-02",
@@ -22,7 +22,7 @@
       "status": "✅ Réussi",
       "proof": "REC-INV-02-catalogue-hotels.png",
       "notes": "",
-      "timestamp": "2026-11-02T08:20:33.393Z"
+      "timestamp": "2026-11-12T15:16:08.608Z"
     },
     {
       "id": "REC-INV-03",
@@ -31,16 +31,16 @@
       "status": "✅ Réussi",
       "proof": "REC-INV-03-detail-offre.png",
       "notes": "",
-      "timestamp": "2026-11-02T08:20:34.368Z"
+      "timestamp": "2026-11-12T15:16:09.663Z"
     },
     {
       "id": "REC-INV-04",
-      "title": "Panier d achats invité et calcul TTC en MAD",
+      "title": "Panier réservé aux clients : l invité est invité à se connecter avant de réserver",
       "role": "INVITE",
       "status": "✅ Réussi",
       "proof": "REC-INV-04-panier.png",
       "notes": "",
-      "timestamp": "2026-11-02T08:20:35.057Z"
+      "timestamp": "2026-11-12T15:16:11.546Z"
     },
     {
       "id": "REC-INV-05",
@@ -49,7 +49,7 @@
       "status": "✅ Réussi",
       "proof": "REC-INV-05-langue-arabe-rtl.png",
       "notes": "",
-      "timestamp": "2026-11-02T08:20:35.906Z"
+      "timestamp": "2026-11-12T15:16:12.455Z"
     },
     {
       "id": "REC-INV-06",
@@ -58,16 +58,7 @@
       "status": "✅ Réussi",
       "proof": "REC-INV-06-acces-interdit.png",
       "notes": "",
-      "timestamp": "2026-11-02T08:20:37.271Z"
-    },
-    {
-      "id": "REC-INV-07",
-      "title": "Affichage des pages institutionnelles et légales (A propos, FAQ, CGU)",
-      "role": "INVITE",
-      "status": "✅ Réussi",
-      "proof": "REC-INV-07-pages-institutionnelles.png",
-      "notes": "",
-      "timestamp": "2026-11-02T08:20:38.024Z"
+      "timestamp": "2026-11-12T15:16:13.577Z"
     },
     {
       "id": "REC-INV-08",
@@ -76,16 +67,16 @@
       "status": "✅ Réussi",
       "proof": "REC-INV-08-erreur-404.png",
       "notes": "",
-      "timestamp": "2026-11-02T08:20:38.622Z"
+      "timestamp": "2026-11-12T15:16:14.170Z"
     },
     {
       "id": "REC-AUT-01",
-      "title": "Formulaire d inscription avec indicateur de robustesse et consentement RGPD",
+      "title": "Formulaire d inscription avec aide à la saisie du mot de passe (12 caractères minimum)",
       "role": "AUTH",
       "status": "✅ Réussi",
       "proof": "REC-AUT-01-inscription-form.png",
       "notes": "",
-      "timestamp": "2026-11-02T08:20:39.367Z"
+      "timestamp": "2026-11-12T15:16:15.096Z"
     },
     {
       "id": "REC-AUT-02",
@@ -94,7 +85,7 @@
       "status": "✅ Réussi",
       "proof": "REC-AUT-02-login-client-succes.png",
       "notes": "",
-      "timestamp": "2026-11-02T08:20:41.175Z"
+      "timestamp": "2026-11-12T15:16:17.021Z"
     },
     {
       "id": "REC-AUT-03",
@@ -103,7 +94,7 @@
       "status": "✅ Réussi",
       "proof": "REC-AUT-03-login-echec.png",
       "notes": "Accès refusé : droits insuffisants",
-      "timestamp": "2026-11-02T08:20:43.276Z"
+      "timestamp": "2026-11-12T15:16:19.308Z"
     },
     {
       "id": "REC-AUT-04",
@@ -112,7 +103,7 @@
       "status": "✅ Réussi",
       "proof": "REC-AUT-04-deconnexion.png",
       "notes": "",
-      "timestamp": "2026-11-02T08:20:47.212Z"
+      "timestamp": "2026-11-12T15:16:23.566Z"
     },
     {
       "id": "REC-AUT-05",
@@ -121,7 +112,7 @@
       "status": "✅ Réussi",
       "proof": "REC-AUT-05-mot-de-passe-oublie.png",
       "notes": "",
-      "timestamp": "2026-11-02T08:20:47.785Z"
+      "timestamp": "2026-11-12T15:16:24.148Z"
     },
     {
       "id": "REC-CLI-01",
@@ -130,7 +121,7 @@
       "status": "✅ Réussi",
       "proof": "REC-CLI-01-dashboard.png",
       "notes": "",
-      "timestamp": "2026-11-02T08:20:51.697Z"
+      "timestamp": "2026-11-12T15:16:28.235Z"
     },
     {
       "id": "REC-CLI-02",
@@ -139,7 +130,7 @@
       "status": "✅ Réussi",
       "proof": "REC-CLI-02-reservations.png",
       "notes": "",
-      "timestamp": "2026-11-02T08:20:52.797Z"
+      "timestamp": "2026-11-12T15:16:29.359Z"
     },
     {
       "id": "REC-CLI-03",
@@ -148,7 +139,7 @@
       "status": "✅ Réussi",
       "proof": "REC-CLI-03-checkout.png",
       "notes": "",
-      "timestamp": "2026-11-02T08:20:53.728Z"
+      "timestamp": "2026-11-12T15:16:30.280Z"
     },
     {
       "id": "REC-CLI-04",
@@ -157,7 +148,7 @@
       "status": "✅ Réussi",
       "proof": "REC-CLI-04-tickets.png",
       "notes": "",
-      "timestamp": "2026-11-02T08:20:54.875Z"
+      "timestamp": "2026-11-12T15:16:31.395Z"
     },
     {
       "id": "REC-CLI-05",
@@ -166,7 +157,7 @@
       "status": "✅ Réussi",
       "proof": "REC-CLI-05-profil.png",
       "notes": "",
-      "timestamp": "2026-11-02T08:20:55.947Z"
+      "timestamp": "2026-11-12T15:16:32.547Z"
     },
     {
       "id": "REC-CLI-06",
@@ -175,7 +166,7 @@
       "status": "✅ Réussi",
       "proof": "REC-CLI-06-favoris.png",
       "notes": "",
-      "timestamp": "2026-11-02T08:20:56.996Z"
+      "timestamp": "2026-11-12T15:16:33.685Z"
     },
     {
       "id": "REC-FOU-01",
@@ -184,7 +175,7 @@
       "status": "✅ Réussi",
       "proof": "REC-FOU-01-dashboard.png",
       "notes": "",
-      "timestamp": "2026-11-02T08:21:01.183Z"
+      "timestamp": "2026-11-12T15:16:37.939Z"
     },
     {
       "id": "REC-FOU-02",
@@ -193,7 +184,7 @@
       "status": "✅ Réussi",
       "proof": "REC-FOU-02-wizard-offre.png",
       "notes": "",
-      "timestamp": "2026-11-02T08:21:02.262Z"
+      "timestamp": "2026-11-12T15:16:39.073Z"
     },
     {
       "id": "REC-FOU-03",
@@ -202,7 +193,7 @@
       "status": "✅ Réussi",
       "proof": "REC-FOU-03-mes-offres.png",
       "notes": "",
-      "timestamp": "2026-11-02T08:21:03.341Z"
+      "timestamp": "2026-11-12T15:16:40.161Z"
     },
     {
       "id": "REC-FOU-04",
@@ -211,7 +202,7 @@
       "status": "✅ Réussi",
       "proof": "REC-FOU-04-disponibilites.png",
       "notes": "",
-      "timestamp": "2026-11-02T08:21:04.454Z"
+      "timestamp": "2026-11-12T15:16:41.319Z"
     },
     {
       "id": "REC-FOU-05",
@@ -220,7 +211,7 @@
       "status": "✅ Réussi",
       "proof": "REC-FOU-05-reservations-fournisseur.png",
       "notes": "",
-      "timestamp": "2026-11-02T08:21:05.558Z"
+      "timestamp": "2026-11-12T15:16:42.480Z"
     },
     {
       "id": "REC-FOU-06",
@@ -229,7 +220,7 @@
       "status": "✅ Réussi",
       "proof": "REC-FOU-06-stats-fournisseur.png",
       "notes": "",
-      "timestamp": "2026-11-02T08:21:06.650Z"
+      "timestamp": "2026-11-12T15:16:43.611Z"
     },
     {
       "id": "REC-AGE-01",
@@ -238,7 +229,7 @@
       "status": "✅ Réussi",
       "proof": "REC-AGE-01-dashboard.png",
       "notes": "",
-      "timestamp": "2026-11-02T08:21:10.808Z"
+      "timestamp": "2026-11-12T15:16:48.028Z"
     },
     {
       "id": "REC-AGE-02",
@@ -247,7 +238,7 @@
       "status": "✅ Réussi",
       "proof": "REC-AGE-02-encaissement.png",
       "notes": "",
-      "timestamp": "2026-11-02T08:21:11.867Z"
+      "timestamp": "2026-11-12T15:16:49.191Z"
     },
     {
       "id": "REC-AGE-03",
@@ -256,7 +247,7 @@
       "status": "✅ Réussi",
       "proof": "REC-AGE-03-bundles.png",
       "notes": "",
-      "timestamp": "2026-11-02T08:21:12.948Z"
+      "timestamp": "2026-11-12T15:16:50.290Z"
     },
     {
       "id": "REC-AGE-04",
@@ -265,7 +256,7 @@
       "status": "✅ Réussi",
       "proof": "REC-AGE-04-reservations-agence.png",
       "notes": "",
-      "timestamp": "2026-11-02T08:21:14.026Z"
+      "timestamp": "2026-11-12T15:16:51.388Z"
     },
     {
       "id": "REC-AGE-05",
@@ -274,7 +265,7 @@
       "status": "✅ Réussi",
       "proof": "REC-AGE-05-tickets-agent.png",
       "notes": "",
-      "timestamp": "2026-11-02T08:21:15.135Z"
+      "timestamp": "2026-11-12T15:16:52.507Z"
     },
     {
       "id": "REC-ADM-01",
@@ -283,7 +274,7 @@
       "status": "✅ Réussi",
       "proof": "REC-ADM-01-dashboard.png",
       "notes": "",
-      "timestamp": "2026-11-02T08:21:19.367Z"
+      "timestamp": "2026-11-12T15:16:56.702Z"
     },
     {
       "id": "REC-ADM-02",
@@ -292,7 +283,7 @@
       "status": "✅ Réussi",
       "proof": "REC-ADM-02-utilisateurs.png",
       "notes": "",
-      "timestamp": "2026-11-02T08:21:20.500Z"
+      "timestamp": "2026-11-12T15:16:57.837Z"
     },
     {
       "id": "REC-ADM-03",
@@ -301,7 +292,7 @@
       "status": "✅ Réussi",
       "proof": "REC-ADM-03-moderation.png",
       "notes": "",
-      "timestamp": "2026-11-02T08:21:21.585Z"
+      "timestamp": "2026-11-12T15:16:58.945Z"
     },
     {
       "id": "REC-ADM-04",
@@ -310,7 +301,7 @@
       "status": "✅ Réussi",
       "proof": "REC-ADM-04-audit.png",
       "notes": "",
-      "timestamp": "2026-11-02T08:21:22.651Z"
+      "timestamp": "2026-11-12T15:17:00.068Z"
     },
     {
       "id": "REC-ADM-05",
@@ -319,7 +310,7 @@
       "status": "✅ Réussi",
       "proof": "REC-ADM-05-parametres.png",
       "notes": "",
-      "timestamp": "2026-11-02T08:21:23.722Z"
+      "timestamp": "2026-11-12T15:17:01.164Z"
     },
     {
       "id": "REC-ADM-06",
@@ -328,7 +319,7 @@
       "status": "✅ Réussi",
       "proof": "REC-ADM-06-reservations-admin.png",
       "notes": "",
-      "timestamp": "2026-11-02T08:21:24.808Z"
+      "timestamp": "2026-11-12T15:17:02.283Z"
     },
     {
       "id": "REC-ADM-07",
@@ -337,7 +328,7 @@
       "status": "✅ Réussi",
       "proof": "REC-ADM-07-paiements-admin.png",
       "notes": "",
-      "timestamp": "2026-11-02T08:21:25.890Z"
+      "timestamp": "2026-11-12T15:17:03.471Z"
     },
     {
       "id": "REC-TRA-03",
@@ -346,7 +337,7 @@
       "status": "✅ Réussi",
       "proof": "REC-TRA-03-headers-securite.png",
       "notes": "Content-Type: application/json",
-      "timestamp": "2026-11-02T08:21:26.792Z"
+      "timestamp": "2026-11-12T15:17:04.121Z"
     },
     {
       "id": "REC-TRA-07",
@@ -355,7 +346,7 @@
       "status": "✅ Réussi",
       "proof": "REC-TRA-07-responsive-mobile.png",
       "notes": "",
-      "timestamp": "2026-11-02T08:21:27.541Z"
+      "timestamp": "2026-11-12T15:17:04.905Z"
     }
   ]
 }

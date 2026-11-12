@@ -1689,23 +1689,47 @@ function detail() {
   document.getElementById("book-now").onclick = () => add(true);
 
   if (isHotel && hotelRoomTypes.length) {
+    let quoteDebounceTimer = null;
     const updateHotelStayPrices = () => {
-      const s = document.getElementById("start-date").value;
-      const e = document.getElementById("end-date").value;
-      const rooms = Number(document.getElementById("booking-rooms")?.value || 1);
-      const selectedRtId = Number(document.getElementById("hotel-room-select")?.value);
-      if (s && e && e > s) {
-        const nights = Math.max(1, Math.round((new Date(e) - new Date(s)) / 86400000));
-        hotelRoomTypes.forEach(rt => {
-          const totalStay = (rt.pricePerNight || 0) * nights * rooms;
-          const labelEl = document.querySelector(`.stay-total-price[data-room-id="${rt.id}"]`);
-          if (labelEl) labelEl.textContent = `Total séjour (${nights} nuit${nights > 1 ? "s" : ""}) : ${money(totalStay)}`;
-          if (rt.id === selectedRtId) {
-            const boxPrice = document.getElementById("box-total-price");
-            if (boxPrice) boxPrice.textContent = `${money(totalStay)} (${nights} nuit${nights > 1 ? "s" : ""})`;
+      clearTimeout(quoteDebounceTimer);
+      quoteDebounceTimer = setTimeout(async () => {
+        const s = document.getElementById("start-date").value;
+        const e = document.getElementById("end-date").value;
+        const rooms = Number(document.getElementById("booking-rooms")?.value || 1);
+        const adults = Number(document.getElementById("booking-travelers")?.value || rooms);
+        const children = Number(document.getElementById("booking-children")?.value || 0);
+        const selectedRtId = Number(document.getElementById("hotel-room-select")?.value);
+        if (s && e && e > s) {
+          const nights = Math.max(1, Math.round((new Date(e) - new Date(s)) / 86400000));
+          // Calcul local immédiat (fallback instantané)
+          hotelRoomTypes.forEach(rt => {
+            const totalStay = (rt.pricePerNight || 0) * nights * rooms;
+            const labelEl = document.querySelector(`.stay-total-price[data-room-id="${rt.id}"]`);
+            if (labelEl) labelEl.textContent = `Total séjour (${nights} nuit${nights > 1 ? "s" : ""}) : ${money(totalStay)}`;
+            if (rt.id === selectedRtId) {
+              const boxPrice = document.getElementById("box-total-price");
+              if (boxPrice) boxPrice.textContent = `${money(totalStay)} (${nights} nuit${nights > 1 ? "s" : ""})`;
+            }
+          });
+          // Appel du devis serveur pour tarification exacte par nuit (multi-saisons, etc.)
+          for (const rt of hotelRoomTypes) {
+            try {
+              const res = await fetch(`${apiBase()}/api/room-types/${rt.id}/quote?checkIn=${encodeURIComponent(s)}&checkOut=${encodeURIComponent(e)}&rooms=${rooms}&adults=${adults}&children=${children}`);
+              if (res.ok) {
+                const quote = await res.json();
+                const labelEl = document.querySelector(`.stay-total-price[data-room-id="${rt.id}"]`);
+                if (labelEl) labelEl.textContent = `Total séjour (${quote.nights} nuit${quote.nights > 1 ? "s" : ""}) : ${money(quote.totalPrice)}`;
+                if (rt.id === selectedRtId) {
+                  const boxPrice = document.getElementById("box-total-price");
+                  if (boxPrice) boxPrice.textContent = `${money(quote.totalPrice)} (${quote.nights} nuit${quote.nights > 1 ? "s" : ""})`;
+                }
+              }
+            } catch (err) {
+              console.warn("Devis serveur indisponible, repli local appliqué :", err);
+            }
           }
-        });
-      }
+        }
+      }, 150);
     };
     document.getElementById("start-date").addEventListener("change", updateHotelStayPrices);
     document.getElementById("end-date").addEventListener("change", updateHotelStayPrices);

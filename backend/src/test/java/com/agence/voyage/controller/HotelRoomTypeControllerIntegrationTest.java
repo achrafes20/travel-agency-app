@@ -221,5 +221,41 @@ class HotelRoomTypeControllerIntegrationTest {
                         new com.agence.voyage.security.AppUserDetails(supplier)
                 )))
                 .andExpect(status().isCreated());
+
+        // 6. Point 4 : Devis de séjour via GET /api/room-types/{id}/quote et comparaison avec total réservation
+        java.time.LocalDate checkIn = java.time.LocalDate.now().plusDays(2);
+        java.time.LocalDate checkOut = java.time.LocalDate.now().plusDays(5); // 3 nuits
+        // Réactiver Chambre Confort pour test devis (prix: 1000 MAD / nuit)
+        HotelRoomType confort = reloaded.getRoomTypes().stream().filter(r -> r.getName().equals("Chambre Confort")).findFirst().orElseThrow();
+
+        // Ajouter une période couvrant ces dates
+        OfferRequest.AvailabilityInput pConfort = new OfferRequest.AvailabilityInput();
+        pConfort.setStartAt(checkIn.atTime(14, 0));
+        pConfort.setEndAt(checkOut.atTime(12, 0));
+        pConfort.setCapacity(5);
+        pConfort.setCustomPricePerNight(BigDecimal.valueOf(1000.0));
+        pConfort.setMinStayNights(1);
+        mockMvc.perform(post("/api/room-types/" + confort.getId() + "/periods")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(pConfort))
+                .with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user(
+                        new com.agence.voyage.security.AppUserDetails(supplier)
+                )))
+                .andExpect(status().isCreated());
+
+        String quoteRes = mockMvc.perform(get("/api/room-types/" + confort.getId() + "/quote")
+                .param("checkIn", checkIn.toString())
+                .param("checkOut", checkOut.toString())
+                .param("rooms", "2")
+                .param("adults", "3")
+                .param("children", "0"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        var quoteNode = objectMapper.readTree(quoteRes);
+        assertEquals(3, quoteNode.get("nights").asInt());
+        assertEquals(2, quoteNode.get("rooms").asInt());
+        // 3 nuits x 1000 MAD x 2 chambres = 6000.00 MAD
+        assertEquals(6000.0, quoteNode.get("totalPrice").asDouble(), 0.01);
     }
 }
