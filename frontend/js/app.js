@@ -177,6 +177,9 @@ function normalizeOffer(offer) {
     availableCapacity: Number(offer.availableCapacity) || 0,
     allowsPayOnArrival: Boolean(offer.allowsPayOnArrival),
     supplierName: offer.supplierName || "Atlas Voyage",
+    averageRating: Number(offer.averageRating) || 0,
+    reviewCount: Number(offer.reviewCount) || 0,
+    airline: offer.airline || "",
     departureAirport: offer.departureAirport || "",
     arrivalAirport: offer.arrivalAirport || "",
     departureDateTime: offer.departureDateTime || "",
@@ -185,6 +188,8 @@ function normalizeOffer(offer) {
     returnDepartureDateTime: offer.returnDepartureDateTime || "",
     returnArrivalDateTime: offer.returnArrivalDateTime || "",
     cabinClass: offer.cabinClass || "ECONOMY",
+    roomType: offer.roomType || "",
+    roomTypes: offer.roomTypes || [],
     brand: offer.brand || "",
     model: offer.model || "",
     transmission: offer.transmission || "",
@@ -204,6 +209,30 @@ function normalizeOffer(offer) {
 }
 
 function availableFor(offer, start, end) {
+  if (offer.type === "Hôtels & Riads") {
+    const rts = (offer.roomTypes && offer.roomTypes.length) ? offer.roomTypes : [{ availabilities: offer.availabilities, active: true }];
+    const activeRts = rts.filter(r => r.active !== false);
+    if (!activeRts.length) return false;
+    if (!start) {
+      const now = new Date();
+      return activeRts.some(rt => (rt.availabilities || []).some(p => new Date(p.endAt) > now && (p.capacity == null || p.capacity > 0)));
+    }
+    const checkIn = new Date(start.includes("T") ? start.slice(0, 10) : start);
+    const checkOut = end ? new Date(end.includes("T") ? end.slice(0, 10) : end) : new Date(checkIn.getTime() + 86400000);
+    if (checkOut <= checkIn) return false;
+    const nights = Math.round((checkOut - checkIn) / 86400000);
+    if (nights < 1) return false;
+
+    return activeRts.some(rt => {
+      const avs = rt.availabilities || [];
+      for (let i = 0; i < nights; i++) {
+        const cur = new Date(checkIn.getTime() + i * 86400000).toISOString().slice(0, 10);
+        const match = avs.find(p => p.startAt.slice(0, 10) <= cur && p.endAt.slice(0, 10) > cur && (p.capacity == null || p.capacity > 0));
+        if (!match) return false;
+      }
+      return true;
+    });
+  }
   if (!start) return offer.availabilities.some(p => new Date(p.endAt) > new Date());
   if (offer.type === "Vol") {
     const coversDay = day => offer.availabilities.some(p => p.startAt.slice(0,10) <= day && p.endAt.slice(0,10) >= day && p.capacity > 0);
@@ -223,7 +252,11 @@ async function loadPublicOffers() {
     });
     if (!response.ok) throw new Error(`Erreur HTTP ${response.status}`);
     const payload = await response.json();
-    data = (payload.content || []).map(normalizeOffer);
+    data = (payload.content || []).map((offer, idx) => {
+      const norm = normalizeOffer(offer);
+      norm._originalIndex = idx;
+      return norm;
+    });
   } catch (error) {
     data = [];
     offersLoadError = "Impossible de charger les offres. Vérifiez que le backend est démarré sur le port 8080.";
@@ -379,7 +412,8 @@ function card(d) {
        </div>`
     : '';
 
-  return `<a class="dest-card" href="${root}offre.html?id=${encodeURIComponent(d.id)}">${favHeart(d.id)}<img src="${esc(d.img)}" alt="${esc(d.title)}" loading="lazy"><div class="dest-card-body"><h3>${esc(d.title)}</h3><p>${esc(d.city)}${d.district ? ` · ${esc(d.district)}` : ""}</p>${ratingHtml}<div class="price">À partir de <strong>${money(d.price)}</strong></div></div></a>`;
+  const priceSuffix = d.type === "Hôtels & Riads" ? " / nuit" : "";
+  return `<a class="dest-card" href="${root}offre.html?id=${encodeURIComponent(d.id)}">${favHeart(d.id)}<img src="${esc(d.img)}" alt="${esc(d.title)}" loading="lazy"><div class="dest-card-body"><h3>${esc(d.title)}</h3><p>${esc(d.city)}${d.district ? ` · ${esc(d.district)}` : ""}</p>${ratingHtml}<div class="price">À partir de <strong>${money(d.price)}${priceSuffix}</strong></div></div></a>`;
 }
 
 function homeOffersByCategory() {
@@ -557,7 +591,26 @@ function bindSearch() {
 function resultCard(d) {
   const criteria = new URLSearchParams(location.search);
   criteria.delete("id");
-  return `<article class="result-card">${favHeart(d.id)}<img src="${esc(d.img)}" alt="${esc(d.title)}" loading="lazy"><div class="result-main"><h3>${esc(d.title)}</h3><p>${icon("pin")} ${esc(d.city)}${d.district ? ` · ${esc(d.district)}` : ""} ${d.stars ? `&nbsp;·&nbsp; ${"★".repeat(d.stars)}` : ""}</p>${d.allowsPayOnArrival ? '<span class="badge">✓ Paiement à l’arrivée</span>' : ""}<p class="description">${esc(d.desc)}</p></div><div class="result-side"><div><small>À partir de</small><div class="result-price">${money(d.price)}</div></div><a class="btn btn-blue" href="${root}offre.html?id=${encodeURIComponent(d.id)}&${criteria.toString()}">Voir détails</a></div></article>`;
+  const ratingHtml = d.averageRating && d.averageRating > 0
+    ? `<div class="av-stars-card" style="display:flex;align-items:center;gap:4px;font-size:12px;color:var(--av-color-accent);font-weight:600;margin-top:4px;">
+         <svg width="14" height="14" viewBox="0 0 24 24" fill="#B45309" stroke="#B45309" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+         <span>${d.averageRating.toFixed(1)}</span>
+         <span style="color:var(--av-color-text-subtle);font-weight:400;">(${d.reviewCount || 0})</span>
+       </div>`
+    : "";
+  const catIcons = {
+    "Hôtels & Riads": "bed",
+    "Vols": "plane",
+    "Location de voiture": "car",
+    "Taxi/Transferts": "taxi",
+    "Excursions": "compass",
+  };
+  const catIcon = catIcons[d.type] || "compass";
+  const catBadge = `<span class="category-badge">${icon(catIcon)}<span>${esc(d.type)}</span></span>`;
+  const payBadge = d.allowsPayOnArrival ? '<span class="badge">✓ Paiement à l’arrivée</span>' : "";
+
+  const priceSuffix = d.type === "Hôtels & Riads" ? " / nuit" : "";
+  return `<article class="result-card" data-id="${encodeURIComponent(d.id)}"><div class="result-media">${favHeart(d.id)}<img src="${esc(d.img)}" alt="${esc(d.title)}" loading="lazy"></div><div class="result-main"><div class="result-badges">${catBadge}${payBadge}</div><h3>${esc(d.title)}</h3><p>${icon("pin")} ${esc(d.city)}${d.district ? ` · ${esc(d.district)}` : ""} ${d.stars ? `&nbsp;·&nbsp; ${"★".repeat(d.stars)}` : ""}</p>${ratingHtml}<p class="description">${esc(d.desc)}</p></div><div class="result-side"><div><small>À partir de</small><div class="result-price">${money(d.price)}${priceSuffix}</div></div><a class="btn btn-blue" href="${root}offre.html?id=${encodeURIComponent(d.id)}&${criteria.toString()}">Voir détails</a></div></article>`;
 }
 
 function flightSearchPanel(params) {
@@ -669,7 +722,7 @@ function hotelSearchPanel(params) {
   const today = new Date().toISOString().slice(0, 10);
   const hotelCities = [...new Set(data.filter((offer) => offer.type === "Hôtels & Riads").map((offer) => offer.city).filter(Boolean))]
     .sort((a, b) => a.localeCompare(b, "fr"));
-  return `<section class="hotel-search-hero"><div class="hotel-search-inner"><span class="eyebrow">HÔTELS & RIADS</span><h1>Trouvez votre prochain séjour</h1><p>Recherchez des hôtels, des riads authentiques et des hébergements sélectionnés.</p><form id="hotel-search-form" action="${root}catalogue.html" method="GET"><input type="hidden" name="type" value="Hôtels & Riads"><input type="hidden" name="hotelSearch" value="1"><div class="hotel-search-row"><label class="hotel-destination"><span>Destination</span><input name="hotelDestination" value="${esc(params.get("hotelDestination") || "")}" list="hotel-cities" placeholder="Où allez-vous ?" autocomplete="off" required><datalist id="hotel-cities">${hotelCities.map((city) => `<option value="${esc(city)}"></option>`).join("")}</datalist></label><label><span>Date d’arrivée</span><input id="hotel-arrival" name="hotelArrival" type="date" min="${today}" value="${esc(params.get("hotelArrival") || "")}" required></label><label><span>Date de départ</span><input id="hotel-departure" name="hotelDeparture" type="date" min="${today}" value="${esc(params.get("hotelDeparture") || "")}" required></label><label><span>Voyageurs & chambres</span><select name="hotelGuests"><option value="1" ${params.get("hotelGuests") === "1" ? "selected" : ""}>1 adulte · 1 chambre</option><option value="2" ${!params.get("hotelGuests") || params.get("hotelGuests") === "2" ? "selected" : ""}>2 adultes · 1 chambre</option><option value="3" ${params.get("hotelGuests") === "3" ? "selected" : ""}>2 adultes · 1 enfant · 1 chambre</option><option value="4" ${params.get("hotelGuests") === "4" ? "selected" : ""}>4 adultes · 2 chambres</option></select></label><button class="btn btn-yellow" type="submit">${icon("search")} Rechercher</button></div><label class="hotel-work-trip"><input name="workTrip" type="checkbox" value="1" ${params.has("workTrip") ? "checked" : ""}> Je voyage pour le travail</label></form></div></section>`;
+  return `<section class="hotel-search-hero"><div class="hotel-search-inner"><span class="eyebrow">HÔTELS & RIADS</span><h1>Trouvez votre prochain séjour</h1><p>Recherchez des hôtels, des riads authentiques et des hébergements sélectionnés.</p><form id="hotel-search-form" action="${root}catalogue.html" method="GET"><input type="hidden" name="type" value="Hôtels & Riads"><input type="hidden" name="hotelSearch" value="1"><div class="hotel-search-row"><label class="hotel-destination"><span>Destination</span><input name="hotelDestination" value="${esc(params.get("hotelDestination") || "")}" list="hotel-cities" placeholder="Où allez-vous ?" autocomplete="off" required><datalist id="hotel-cities">${hotelCities.map((city) => `<option value="${esc(city)}"></option>`).join("")}</datalist></label><label><span>Date d’arrivée</span><input id="hotel-arrival" name="hotelArrival" type="date" min="${today}" value="${esc(params.get("hotelArrival") || "")}" required></label><label><span>Date de départ</span><input id="hotel-departure" name="hotelDeparture" type="date" min="${today}" value="${esc(params.get("hotelDeparture") || "")}" required></label><label><span>Voyageurs & chambres</span><select name="hotelGuests"><option value="1" ${params.get("hotelGuests") === "1" ? "selected" : ""}>1 adulte · 1 chambre</option><option value="2" ${!params.get("hotelGuests") || params.get("hotelGuests") === "2" ? "selected" : ""}>2 adultes · 1 chambre</option><option value="3" ${params.get("hotelGuests") === "3" ? "selected" : ""}>2 adultes · 1 enfant · 1 chambre</option><option value="4" ${params.get("hotelGuests") === "4" ? "selected" : ""}>4 adultes · 2 chambres</option></select></label><button class="btn btn-yellow" type="submit">${icon("search")} Rechercher</button></div></form></div></section>`;
 }
 
 function bindHotelSearch() {
@@ -697,103 +750,443 @@ function excursionSearchPanel(params) {
   return `<section class="excursion-search-hero"><div class="excursion-search-inner"><span class="eyebrow">ACTIVITÉS & EXPÉRIENCES</span><h1>Découvrez le Maroc autrement</h1><p>Réservez des excursions, visites guidées et expériences sélectionnées pour votre voyage.</p><form id="excursion-search-form" action="${root}catalogue.html" method="GET"><input type="hidden" name="type" value="Excursions"><input type="hidden" name="excursionSearch" value="1"><div class="excursion-search-row"><label class="excursion-destination"><span>Destination</span><input name="excursionDestination" value="${esc(params.get("excursionDestination") || "")}" list="excursion-cities" placeholder="Où allez-vous ?" autocomplete="off"><datalist id="excursion-cities">${excursionCities.map((city) => `<option value="${esc(city)}"></option>`).join("")}</datalist></label><label><span>Date de l’activité</span><input name="excursionDate" type="date" min="${today}" value="${esc(params.get("excursionDate") || "")}" required></label><label><span>Participants</span><select name="excursionGuests">${[1, 2, 3, 4, 5, 6, 7, 8].map((number) => `<option value="${number}" ${Number(params.get("excursionGuests") || 2) === number ? "selected" : ""}>${number} personne${number > 1 ? "s" : ""}</option>`).join("")}</select></label><button class="btn btn-yellow" type="submit">${icon("search")} Rechercher</button></div><div class="excursion-options"><label><input name="withGuide" type="checkbox" value="1" ${params.has("withGuide") ? "checked" : ""}> Avec guide</label><label><input name="withTransport" type="checkbox" value="1" ${params.has("withTransport") ? "checked" : ""}> Transport inclus</label></div></form><div class="excursion-highlights"><div>${icon("compass")}<span><strong>Expériences locales</strong><small>Des activités choisies pour découvrir chaque destination.</small></span></div><div>${icon("shield")}<span><strong>Réservation sécurisée</strong><small>Des prestataires vérifiés et des places confirmées.</small></span></div><div>${icon("headset")}<span><strong>Assistance 7j/7</strong><small>Une équipe disponible avant et pendant votre activité.</small></span></div></div></div></section>`;
 }
 
+function catalogueFacets(activeType, selectedCity) {
+  const isTypeActive = (name) => Array.isArray(activeType) ? activeType.includes(name) : activeType === name;
+  const values = (offerType, property) => [...new Set(data
+    .filter((offer) => offer.type === offerType)
+    .map((offer) => offer[property])
+    .filter((value) => value !== "" && value !== null && value !== undefined))]
+    .sort((a, b) => String(a).localeCompare(String(b), "fr", { numeric: true }));
+  const checks = (name, items, label = (value) => value) => items
+    .map((value) => `<label><input type="checkbox" name="${name}" value="${esc(value)}"> <span>${esc(label(value))}</span></label>`)
+    .join("");
+  const prices = data.map((offer) => offer.price).filter((price) => Number.isFinite(price) && price >= 0);
+  const minPrice = prices.length ? Math.floor(Math.min(...prices) / 50) * 50 : 0;
+  const maxPrice = prices.length ? Math.max(minPrice + 50, Math.ceil(Math.max(...prices) / 50) * 50) : 2000;
+  const hotelStars = values("Hôtels & Riads", "stars").filter(Number).sort((a, b) => b - a);
+  const maxSeats = Math.max(0, ...values("Location de voiture", "seats").map(Number));
+
+  return `<h3>Filtrer les résultats</h3>
+    <div class="filter-block"><h4>Prix maximum</h4><input id="price-filter" type="range" min="${minPrice}" max="${maxPrice}" step="50" value="${maxPrice}" data-default-value="${maxPrice}" aria-label="Prix maximum"><div class="range-values"><span>${money(minPrice)}</span><span id="price-value">${money(maxPrice)}</span></div></div>
+    <div class="filter-block"><h4>Type d'offre</h4>${nav.map(([name]) => {
+      const count = data.filter((offer) => offer.type === name).length;
+      return `<label><input type="checkbox" name="type" value="${name}" ${isTypeActive(name) ? "checked" : ""}><span>${name}</span><small class="filter-count">${count}</small></label>`;
+    }).join("")}</div>
+    <div class="filter-block"><h4>Ville</h4><div class="filter-city-api"><input id="city-filter" type="text" value="${esc(selectedCity)}" placeholder="Rechercher une ville…" aria-label="Ville" autocomplete="off"><div id="filter-city-suggestions" class="filter-city-suggestions hidden"></div></div></div>
+    <div class="filter-block"><h4>Options</h4><label><input type="checkbox" name="payOnArrival" value="1"> <span>Paiement à l'arrivée</span></label></div>
+
+    <div class="filter-specific" data-filter-type="Hôtels & Riads" hidden>
+      ${hotelStars.length ? `<div class="filter-block"><h4>Classement</h4>${checks("hotelStars", hotelStars, (value) => `${value} étoile${Number(value) > 1 ? "s" : ""}`)}</div>` : ""}
+      ${values("Hôtels & Riads", "roomType").length ? `<div class="filter-block"><h4>Type de chambre</h4>${checks("roomType", values("Hôtels & Riads", "roomType"))}</div>` : ""}
+    </div>
+
+    <div class="filter-specific" data-filter-type="Vols" hidden>
+      ${values("Vols", "airline").length ? `<div class="filter-block"><h4>Compagnie aérienne</h4>${checks("airline", values("Vols", "airline"))}</div>` : ""}
+      ${values("Vols", "cabinClass").length ? `<div class="filter-block"><h4>Classe</h4>${checks("cabinClass", values("Vols", "cabinClass"), (value) => ({ ECONOMY: "Économique", BUSINESS: "Affaires", FIRST: "Première" })[value] || value)}</div>` : ""}
+      <div class="filter-block"><h4>Trajet</h4><select id="flight-trip-filter" aria-label="Type de trajet"><option value="">Tous les trajets</option><option value="oneway">Aller simple</option><option value="round">Aller-retour</option></select></div>
+    </div>
+
+    <div class="filter-specific" data-filter-type="Location de voiture" hidden>
+      ${values("Location de voiture", "brand").length ? `<div class="filter-block"><h4>Marque</h4>${checks("carBrand", values("Location de voiture", "brand"))}</div>` : ""}
+      ${values("Location de voiture", "transmission").length ? `<div class="filter-block"><h4>Transmission</h4>${checks("transmission", values("Location de voiture", "transmission"), (value) => ({ AUTOMATIC: "Automatique", MANUAL: "Manuelle" })[value] || value)}</div>` : ""}
+      ${maxSeats ? `<div class="filter-block"><h4>Nombre de places</h4><select id="car-seats-filter" aria-label="Nombre minimum de places"><option value="">Toutes</option>${Array.from({ length: Math.max(0, maxSeats - 1) }, (_, index) => index + 2).map((count) => `<option value="${count}">${count} places ou plus</option>`).join("")}</select></div>` : ""}
+      <div class="filter-block"><h4>Restitution</h4><label><input type="checkbox" name="differentDropoff" value="1"> <span>Restitution dans une autre ville</span></label></div>
+    </div>
+
+    <div class="filter-specific" data-filter-type="Taxi/Transferts" hidden>
+      ${values("Taxi/Transferts", "vehicleType").length ? `<div class="filter-block"><h4>Type de véhicule</h4>${checks("vehicleType", values("Taxi/Transferts", "vehicleType"))}</div>` : ""}
+    </div>
+
+    <div class="filter-specific" data-filter-type="Excursions" hidden>
+      <div class="filter-block"><h4>Durée</h4><select id="excursion-duration-filter" aria-label="Durée de l'excursion"><option value="">Toutes les durées</option><option value="short">Jusqu'à 4 h</option><option value="day">De 5 à 8 h</option><option value="long">Plus de 8 h</option></select></div>
+      <div class="filter-block"><h4>Services inclus</h4><label><input type="checkbox" name="includesGuide" value="1"> <span>Guide inclus</span></label><label><input type="checkbox" name="includesTransport" value="1"> <span>Transport inclus</span></label></div>
+    </div>
+    <button class="btn btn-light" id="clear-filters" style="width:100%">Effacer les filtres</button>`;
+}
+
 function catalogue() {
   const p = new URLSearchParams(location.search);
-  let dest = p.get("ville") || "",
-    type = p.get("type") || "",
-    page = 1;
+  let dest = p.get("ville") || "";
+  const urlTypes = p.getAll("type");
+  let type = urlTypes.length === 1 ? urlTypes[0] : (p.get("type") || "");
+  let page = Math.max(1, Number(p.get("page")) || 1);
+  let pageSize = [8, 12, 24].includes(Number(p.get("pageSize"))) ? Number(p.get("pageSize")) : 8;
+  let currentView = p.get("view") || localStorage.getItem("atlas-catalog-view") || "list";
+  if (currentView !== "grid" && currentView !== "list") currentView = "list";
+
+  data.forEach((d, idx) => {
+    if (d._originalIndex === undefined) d._originalIndex = idx;
+  });
   const isFlightSearch = type === "Vols";
-  const flightSearchSubmitted = p.has("flightSearch");
   const isCarSearch = type === "Location de voiture";
-  const carSearchSubmitted = p.has("carSearch");
   const isTaxiSearch = type === "Taxi/Transferts";
-  const taxiSearchSubmitted = p.has("taxiSearch");
   const isExcursionSearch = type === "Excursions";
-  const excursionSearchSubmitted = p.has("excursionSearch");
   const isHotelSearch = type === "Hôtels & Riads";
-  const hotelSearchSubmitted = p.has("hotelSearch");
-  const showResults = (!isHotelSearch || hotelSearchSubmitted) && (!isFlightSearch || flightSearchSubmitted) &&
-    (!isCarSearch || carSearchSubmitted) && (!isTaxiSearch || taxiSearchSubmitted) &&
-    (!isExcursionSearch || excursionSearchSubmitted);
   const hasSearch = p.has("search") || p.has("hotelSearch") || p.has("flightSearch") || p.has("carSearch") || p.has("taxiSearch") || p.has("excursionSearch") || !!dest || p.has("depart") || p.has("retour");
   const titleText = hasSearch
     ? `Résultats de recherche${dest ? " à " + dest : ""}`
     : `Explorez nos offres${dest ? " à " + dest : ""}`;
-  const availableCities = [...new Set(data.map((offer) => offer.city).filter(Boolean))].sort((a, b) =>
-    a.localeCompare(b, "fr"),
-  );
+  const facetMarkup = catalogueFacets(urlTypes.length ? urlTypes : type, dest);
   document.getElementById("app").innerHTML =
     header(type) +
-    `<main id="main-content"><div class="container"><div class="page-intro"><div class="breadcrumb"><a href="${root}accueil.html">Accueil</a> / Résultats de recherche</div><h1>${esc(titleText)}</h1><p>Votre prochaine aventure au Maroc commence ici.</p></div><div class="results-layout"><aside class="filter-panel"><h3>Filtrer les résultats</h3><div class="filter-block"><h4>Prix maximum</h4><input id="price-filter" type="range" min="300" max="2000" step="50" value="2000" aria-label="Prix maximum"><div class="range-values"><span>300 MAD</span><span id="price-value">2 000 MAD</span></div></div><div class="filter-block"><h4>Type d’offre</h4>${nav.map(([n]) => `<label><input type="checkbox" name="type" value="${n}" ${type === n ? "checked" : ""}>${n}</label>`).join("")}</div><div class="filter-block"><h4>Étoiles</h4><label><input type="checkbox" name="stars" value="5"> 5 étoiles</label><label><input type="checkbox" name="stars" value="4"> 4 étoiles</label></div><div class="filter-block"><h4>Ville / quartier</h4><select id="city-filter" aria-label="Ville ou quartier"><option value="">Toutes les villes</option>${availableCities.map((c) => `<option value="${esc(c)}" ${dest === c ? "selected" : ""}>${esc(c)}</option>`).join("")}</select></div><button class="btn btn-light" id="clear-filters" style="width:100%">Effacer les filtres</button></aside><div><div class="result-top"><h2 id="result-count" role="status" aria-live="polite"></h2><select id="sort" aria-label="Trier les résultats"><option value="relevant">Trier : Pertinence</option><option value="price">Prix croissant</option><option value="price_desc">Prix décroissant</option><option value="rating_desc">Mieux notés</option></select></div><div class="result-list" id="result-list"></div><div class="pagination" id="pagination" aria-label="Pagination"></div></div></div></div></main>` +
+    `<main id="main-content"><div class="container"><div class="page-intro"><div class="breadcrumb"><a href="${root}accueil.html">Accueil</a> / Résultats de recherche</div><h1>${esc(titleText)}</h1><p>Votre prochaine aventure au Maroc commence ici.</p></div><div class="results-layout"><aside class="filter-panel">${facetMarkup}</aside><div><div class="result-top"><h2 id="result-count" role="status" aria-live="polite"></h2><div class="result-actions"><div class="view-switcher" role="group" aria-label="Mode d'affichage"><button type="button" class="view-btn view-btn-list ${currentView === "list" ? "active" : ""}" data-view="list" aria-label="Vue liste" title="Vue liste" ${currentView === "list" ? 'aria-pressed="true"' : 'aria-pressed="false"'}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg></button><button type="button" class="view-btn view-btn-grid ${currentView === "grid" ? "active" : ""}" data-view="grid" aria-label="Vue grille" title="Vue grille" ${currentView === "grid" ? 'aria-pressed="true"' : 'aria-pressed="false"'}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg></button></div><select id="page-size" aria-label="Nombre d'offres par page"><option value="8" ${pageSize === 8 ? "selected" : ""}>8 par page</option><option value="12" ${pageSize === 12 ? "selected" : ""}>12 par page</option><option value="24" ${pageSize === 24 ? "selected" : ""}>24 par page</option></select><select id="sort" aria-label="Trier les résultats"><option value="relevant">Trier : Pertinence</option><option value="price">Prix croissant</option><option value="price_desc">Prix décroissant</option><option value="rating_desc">Mieux notés</option></select></div></div><div id="active-filters" class="active-filters" aria-label="Filtres actifs"></div><div class="result-list ${currentView === "grid" ? "view-grid" : ""}" id="result-list"></div><div class="pagination" id="pagination" aria-label="Pagination"></div></div></div></div></main>` +
     footer();
   if (isHotelSearch) {
     const main = document.querySelector("main");
     main.insertAdjacentHTML("afterbegin", hotelSearchPanel(p));
     bindHotelSearch();
-    if (!showResults) {
-      main.querySelector(":scope > .container").hidden = true;
-      return;
-    }
   }
   if (isFlightSearch) {
     const main = document.querySelector("main");
     main.insertAdjacentHTML("afterbegin", flightSearchPanel(p));
     bindFlightSearch();
-    if (!showResults) {
-      main.querySelector(":scope > .container").hidden = true;
-      return;
-    }
   }
   if (isCarSearch) {
     const main = document.querySelector("main");
     main.insertAdjacentHTML("afterbegin", carSearchPanel(p));
     bindCarSearch();
-    if (!showResults) {
-      main.querySelector(":scope > .container").hidden = true;
-      return;
-    }
   }
   if (isTaxiSearch) {
     const main = document.querySelector("main");
     main.insertAdjacentHTML("afterbegin", taxiSearchPanel(p));
     bindTaxiSearch();
-    if (!showResults) {
-      main.querySelector(":scope > .container").hidden = true;
-      return;
-    }
   }
   if (isExcursionSearch) {
     const main = document.querySelector("main");
     main.insertAdjacentHTML("afterbegin", excursionSearchPanel(p));
     bindPlaceApiInputs(main.querySelector("#excursion-search-form"));
-    if (!showResults) {
-      main.querySelector(":scope > .container").hidden = true;
-      return;
-    }
   }
   const filters = document.querySelector(".filter-panel");
+  const cityFilter = document.getElementById("city-filter");
+  const citySuggestions = document.getElementById("filter-city-suggestions");
+  if (window.GeocodingClient) {
+    window.GeocodingClient.bindAutocomplete(cityFilter, {
+      suggestionsBox: citySuggestions,
+      onSelect(city) {
+        cityFilter.value = city.name;
+        cityFilter.dispatchEvent(new Event("input", { bubbles: true }));
+      },
+    });
+  }
+  const checkedValues = (name) => [...filters.querySelectorAll(`[name="${name}"]:checked`)].map((input) => input.value);
+  const updateSpecificFilters = (types) => {
+    const selectedType = types.length === 1 ? types[0] : "";
+    filters.querySelectorAll("[data-filter-type]").forEach((group) => {
+      group.hidden = group.dataset.filterType !== selectedType;
+    });
+  };
+
+  const resultList = document.getElementById("result-list");
+  const viewButtons = document.querySelectorAll(".view-btn");
+  function setView(view) {
+    currentView = view;
+    localStorage.setItem("atlas-catalog-view", currentView);
+    resultList.classList.toggle("view-grid", currentView === "grid");
+    viewButtons.forEach((btn) => {
+      const active = btn.dataset.view === currentView;
+      btn.classList.toggle("active", active);
+      btn.setAttribute("aria-pressed", active ? "true" : "false");
+    });
+  }
+  viewButtons.forEach((btn) => {
+    btn.onclick = () => {
+      setView(btn.dataset.view);
+      render();
+    };
+  });
+
+  const pageSizeSelect = document.getElementById("page-size");
+  if (pageSizeSelect) {
+    pageSizeSelect.value = String(pageSize);
+    pageSizeSelect.onchange = () => {
+      pageSize = Number(pageSizeSelect.value) || 8;
+      page = 1;
+      render();
+    };
+  }
+
+  const priceFilterEl = document.getElementById("price-filter");
+  if (p.has("maxPrice") && priceFilterEl) {
+    const initMaxPrice = Number(p.get("maxPrice"));
+    if (initMaxPrice && initMaxPrice >= Number(priceFilterEl.min) && initMaxPrice <= Number(priceFilterEl.max)) {
+      priceFilterEl.value = initMaxPrice;
+    }
+  }
+
+  function renderActiveFilterChips(types, city, max, defaultMax, selectedType) {
+    const chipsContainer = document.getElementById("active-filters");
+    if (!chipsContainer) return;
+    const chips = [];
+
+    types.forEach((t) => {
+      chips.push({
+        label: t,
+        action: () => {
+          const input = filters.querySelector(`input[name="type"][value="${t}"]`);
+          if (input) {
+            input.checked = false;
+            input.dispatchEvent(new Event("change", { bubbles: true }));
+          }
+        },
+      });
+    });
+
+    if (city) {
+      chips.push({
+        label: `Ville : ${city}`,
+        action: () => {
+          cityFilter.value = "";
+          cityFilter.dispatchEvent(new Event("input", { bubbles: true }));
+        },
+      });
+    }
+
+    if (max < defaultMax) {
+      chips.push({
+        label: `Max : ${money(max)}`,
+        action: () => {
+          priceFilterEl.value = priceFilterEl.dataset.defaultValue;
+          priceFilterEl.dispatchEvent(new Event("input", { bubbles: true }));
+        },
+      });
+    }
+
+    if (filters.querySelector('[name="payOnArrival"]')?.checked) {
+      chips.push({
+        label: "Paiement à l’arrivée",
+        action: () => {
+          const input = filters.querySelector('[name="payOnArrival"]');
+          if (input) {
+            input.checked = false;
+            input.dispatchEvent(new Event("change", { bubbles: true }));
+          }
+        },
+      });
+    }
+
+    if (selectedType === "Hôtels & Riads") {
+      checkedValues("hotelStars").forEach((star) => {
+        chips.push({
+          label: `${star} ★`,
+          action: () => {
+            const input = filters.querySelector(`input[name="hotelStars"][value="${star}"]`);
+            if (input) { input.checked = false; input.dispatchEvent(new Event("change", { bubbles: true })); }
+          },
+        });
+      });
+      checkedValues("roomType").forEach((room) => {
+        chips.push({
+          label: room,
+          action: () => {
+            const input = filters.querySelector(`input[name="roomType"][value="${room}"]`);
+            if (input) { input.checked = false; input.dispatchEvent(new Event("change", { bubbles: true })); }
+          },
+        });
+      });
+    } else if (selectedType === "Vols") {
+      checkedValues("airline").forEach((airline) => {
+        chips.push({
+          label: airline,
+          action: () => {
+            const input = filters.querySelector(`input[name="airline"][value="${airline}"]`);
+            if (input) { input.checked = false; input.dispatchEvent(new Event("change", { bubbles: true })); }
+          },
+        });
+      });
+      checkedValues("cabinClass").forEach((cabin) => {
+        const label = ({ ECONOMY: "Économique", BUSINESS: "Affaires", FIRST: "Première" })[cabin] || cabin;
+        chips.push({
+          label: label,
+          action: () => {
+            const input = filters.querySelector(`input[name="cabinClass"][value="${cabin}"]`);
+            if (input) { input.checked = false; input.dispatchEvent(new Event("change", { bubbles: true })); }
+          },
+        });
+      });
+      const tripSelect = document.getElementById("flight-trip-filter");
+      if (tripSelect?.value) {
+        chips.push({
+          label: tripSelect.value === "round" ? "Aller-retour" : "Aller simple",
+          action: () => {
+            tripSelect.value = "";
+            tripSelect.dispatchEvent(new Event("change", { bubbles: true }));
+          },
+        });
+      }
+    } else if (selectedType === "Location de voiture") {
+      checkedValues("carBrand").forEach((brand) => {
+        chips.push({
+          label: brand,
+          action: () => {
+            const input = filters.querySelector(`input[name="carBrand"][value="${brand}"]`);
+            if (input) { input.checked = false; input.dispatchEvent(new Event("change", { bubbles: true })); }
+          },
+        });
+      });
+      checkedValues("transmission").forEach((trans) => {
+        const label = ({ AUTOMATIC: "Automatique", MANUAL: "Manuelle" })[trans] || trans;
+        chips.push({
+          label: label,
+          action: () => {
+            const input = filters.querySelector(`input[name="transmission"][value="${trans}"]`);
+            if (input) { input.checked = false; input.dispatchEvent(new Event("change", { bubbles: true })); }
+          },
+        });
+      });
+      const seatsSelect = document.getElementById("car-seats-filter");
+      if (seatsSelect?.value) {
+        chips.push({
+          label: `${seatsSelect.value}+ places`,
+          action: () => {
+            seatsSelect.value = "";
+            seatsSelect.dispatchEvent(new Event("change", { bubbles: true }));
+          },
+        });
+      }
+      if (filters.querySelector('[name="differentDropoff"]')?.checked) {
+        chips.push({
+          label: "Autre ville de restitution",
+          action: () => {
+            const input = filters.querySelector('[name="differentDropoff"]');
+            if (input) { input.checked = false; input.dispatchEvent(new Event("change", { bubbles: true })); }
+          },
+        });
+      }
+    } else if (selectedType === "Taxi/Transferts") {
+      checkedValues("vehicleType").forEach((v) => {
+        chips.push({
+          label: v,
+          action: () => {
+            const input = filters.querySelector(`input[name="vehicleType"][value="${v}"]`);
+            if (input) { input.checked = false; input.dispatchEvent(new Event("change", { bubbles: true })); }
+          },
+        });
+      });
+    } else if (selectedType === "Excursions") {
+      const durationSelect = document.getElementById("excursion-duration-filter");
+      if (durationSelect?.value) {
+        const durLabels = { short: "≤ 4h", day: "5 à 8h", long: "> 8h" };
+        chips.push({
+          label: `Durée : ${durLabels[durationSelect.value] || durationSelect.value}`,
+          action: () => {
+            durationSelect.value = "";
+            durationSelect.dispatchEvent(new Event("change", { bubbles: true }));
+          },
+        });
+      }
+      if (filters.querySelector('[name="includesGuide"]')?.checked) {
+        chips.push({
+          label: "Guide inclus",
+          action: () => {
+            const input = filters.querySelector('[name="includesGuide"]');
+            if (input) { input.checked = false; input.dispatchEvent(new Event("change", { bubbles: true })); }
+          },
+        });
+      }
+      if (filters.querySelector('[name="includesTransport"]')?.checked) {
+        chips.push({
+          label: "Transport inclus",
+          action: () => {
+            const input = filters.querySelector('[name="includesTransport"]');
+            if (input) { input.checked = false; input.dispatchEvent(new Event("change", { bubbles: true })); }
+          },
+        });
+      }
+    }
+
+    if (!chips.length) {
+      chipsContainer.innerHTML = "";
+      return;
+    }
+
+    chipsContainer.innerHTML = chips
+      .map((c, i) => `<button type="button" class="filter-chip" data-chip-idx="${i}" aria-label="Supprimer le filtre ${esc(c.label)}"><span>${esc(c.label)}</span><span class="filter-chip-remove" aria-hidden="true">&times;</span></button>`)
+      .join("") + (chips.length > 1 ? '<button type="button" class="filter-chip-clear" id="chip-clear-all">Effacer tout</button>' : "");
+
+    chipsContainer.querySelectorAll(".filter-chip").forEach((btn) => {
+      btn.onclick = () => {
+        const idx = Number(btn.dataset.chipIdx);
+        if (chips[idx]) chips[idx].action();
+      };
+    });
+
+    const clearAll = document.getElementById("chip-clear-all");
+    if (clearAll) {
+      clearAll.onclick = () => {
+        document.getElementById("clear-filters")?.click();
+      };
+    }
+  }
+
   function render() {
     let types = [...filters.querySelectorAll("[name=type]:checked")].map(
         (x) => x.value,
       ),
-      stars = [...filters.querySelectorAll("[name=stars]:checked")].map(
-        (x) => +x.value,
-      ),
-      city = document.getElementById("city-filter").value,
+      city = cityFilter.value.trim(),
       max = +document.getElementById("price-filter").value;
+    updateSpecificFilters(types);
     document.getElementById("price-value").textContent = money(max);
     let list = data.filter(
       (d) =>
         d.price <= max &&
-        (!city || d.city === city) &&
+        (!city || d.city.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().includes(city.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase())) &&
         (!types.length || types.includes(d.type)) &&
-        (!stars.length || stars.includes(d.stars)),
+        (!filters.querySelector('[name="payOnArrival"]').checked || d.allowsPayOnArrival),
     );
+    const selectedType = types.length === 1 ? types[0] : "";
+    if (selectedType === "Hôtels & Riads") {
+      const stars = checkedValues("hotelStars").map(Number);
+      const roomTypes = checkedValues("roomType");
+      list = list.filter((d) => (!stars.length || stars.includes(d.stars)) &&
+        (!roomTypes.length || roomTypes.includes(d.roomType)));
+    } else if (selectedType === "Vols") {
+      const airlines = checkedValues("airline");
+      const cabinClasses = checkedValues("cabinClass");
+      const trip = document.getElementById("flight-trip-filter")?.value || "";
+      list = list.filter((d) => (!airlines.length || airlines.includes(d.airline)) &&
+        (!cabinClasses.length || cabinClasses.includes(d.cabinClass)) &&
+        (!trip || (trip === "round" ? d.roundTrip : !d.roundTrip)));
+    } else if (selectedType === "Location de voiture") {
+      const brands = checkedValues("carBrand");
+      const transmissions = checkedValues("transmission");
+      const minSeats = Number(document.getElementById("car-seats-filter")?.value || 0);
+      const differentDropoff = filters.querySelector('[name="differentDropoff"]')?.checked;
+      list = list.filter((d) => (!brands.length || brands.includes(d.brand)) &&
+        (!transmissions.length || transmissions.includes(d.transmission)) &&
+        (!minSeats || d.seats >= minSeats) &&
+        (!differentDropoff || d.allowsDifferentDropoff));
+    } else if (selectedType === "Taxi/Transferts") {
+      const vehicleTypes = checkedValues("vehicleType");
+      list = list.filter((d) => !vehicleTypes.length || vehicleTypes.includes(d.vehicleType));
+    } else if (selectedType === "Excursions") {
+      const duration = document.getElementById("excursion-duration-filter")?.value || "";
+      const guide = filters.querySelector('[name="includesGuide"]')?.checked;
+      const transport = filters.querySelector('[name="includesTransport"]')?.checked;
+      list = list.filter((d) => (!duration || (duration === "short" ? d.durationHours <= 4 : duration === "day" ? d.durationHours >= 5 && d.durationHours <= 8 : d.durationHours > 8)) &&
+        (!guide || d.includesGuide) && (!transport || d.includesTransport));
+    }
     const carStart = p.get("pickupDate") ? `${p.get("pickupDate")}T${p.get("pickupTime") || "10:00"}` : "";
     const carEnd = p.get("returnDate") ? `${p.get("returnDate")}T${p.get("returnTime") || "10:00"}` : "";
-    const requestedStart = p.get("hotelArrival") || p.get("flightDepart") || carStart || p.get("taxiDeparture")?.slice(0,10) || p.get("excursionDate") || "";
-    const requestedEnd = p.get("hotelDeparture") || p.get("flightReturn") || carEnd || p.get("taxiReturn")?.slice(0,10) || requestedStart;
+    const requestedStart = p.get("depart") || p.get("hotelArrival") || p.get("flightDepart") || carStart || p.get("taxiDeparture")?.slice(0,10) || p.get("excursionDate") || "";
+    const requestedEnd = p.get("retour") || p.get("hotelDeparture") || p.get("flightReturn") || carEnd || p.get("taxiReturn")?.slice(0,10) || requestedStart;
     list = list.filter(d => availableFor(d, requestedStart, requestedEnd));
+
+    // Compteurs dynamiques par catégorie dans le panneau de gauche
+    nav.forEach(([name]) => {
+      const matchCount = data.filter((d) =>
+        d.type === name &&
+        d.price <= max &&
+        (!city || d.city.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().includes(city.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase())) &&
+        (!filters.querySelector('[name="payOnArrival"]')?.checked || d.allowsPayOnArrival) &&
+        availableFor(d, requestedStart, requestedEnd)
+      ).length;
+      const countEl = filters.querySelector(`input[name="type"][value="${name}"]`)?.closest("label")?.querySelector(".filter-count");
+      if (countEl) countEl.textContent = matchCount;
+    });
+
+    const defaultMax = Number(priceFilterEl?.dataset.defaultValue || 2000);
+    renderActiveFilterChips(types, city, max, defaultMax, selectedType);
+
     if (isFlightSearch) {
       const from = (p.get("from") || "").toLowerCase();
       const to = (p.get("to") || "").toLowerCase();
@@ -855,22 +1248,53 @@ function catalogue() {
         (!withTransport || d.includesTransport),
       );
     }
-    const sortVal = document.getElementById("sort").value;
+    const sortVal = document.getElementById("sort")?.value || "relevant";
     if (sortVal === "price") {
       list.sort((a, b) => a.price - b.price);
     } else if (sortVal === "price_desc") {
       list.sort((a, b) => b.price - a.price);
     } else if (sortVal === "rating_desc") {
-      list.sort((a, b) => (b.averageRating || 0) - (a.averageRating || 0));
+      list.sort((a, b) => {
+        const diff = (b.averageRating || 0) - (a.averageRating || 0);
+        if (diff !== 0) return diff;
+        const reviewDiff = (b.reviewCount || 0) - (a.reviewCount || 0);
+        if (reviewDiff !== 0) return reviewDiff;
+        return (b.stars || 0) - (a.stars || 0);
+      });
     } else {
-      list.sort(
-        (a, b) =>
-          parseFloat(String(b.rating || "0").replace(",", ".")) -
-          parseFloat(String(a.rating || "0").replace(",", ".")),
-      );
+      list.sort((a, b) => (a._originalIndex ?? 0) - (b._originalIndex ?? 0));
     }
-    const pages = Math.max(1, Math.ceil(list.length / 4));
-    page = Math.min(page, pages);
+    const pages = Math.max(1, Math.ceil(list.length / pageSize));
+    page = Math.min(Math.max(1, Number(page) || 1), pages);
+
+    // Synchronisation URL avec replaceState
+    const currentParams = new URLSearchParams(location.search);
+    currentParams.delete("type");
+    types.forEach((t) => currentParams.append("type", t));
+    if (city) currentParams.set("ville", city);
+    else currentParams.delete("ville");
+
+    if (max < defaultMax) currentParams.set("maxPrice", max);
+    else currentParams.delete("maxPrice");
+
+    if (sortVal && sortVal !== "relevant") currentParams.set("sort", sortVal);
+    else currentParams.delete("sort");
+
+    if (page > 1) currentParams.set("page", page);
+    else currentParams.delete("page");
+
+    if (pageSize !== 8) currentParams.set("pageSize", pageSize);
+    else currentParams.delete("pageSize");
+
+    if (currentView === "grid") currentParams.set("view", "grid");
+    else currentParams.delete("view");
+
+    const newQuery = currentParams.toString();
+    const newUrl = `${location.pathname}${newQuery ? "?" + newQuery : ""}${location.hash}`;
+    if (location.search !== (newQuery ? "?" + newQuery : "")) {
+      history.replaceState({ page, sortVal, currentView, pageSize }, "", newUrl);
+    }
+
     document.getElementById("result-count").textContent =
       list.length +
       " offre" +
@@ -879,24 +1303,40 @@ function catalogue() {
       (list.length !== 1 ? "s" : "");
     document.getElementById("result-list").innerHTML = list.length
       ? list
-          .slice((page - 1) * 4, page * 4)
+          .slice((page - 1) * pageSize, page * pageSize)
           .map(resultCard)
           .join("")
       : '<div class="empty-state"><h3>Aucune offre trouvée</h3><p>Essayez d’élargir vos critères de recherche.</p></div>';
-    document.getElementById("pagination").innerHTML =
-      pages > 1
-        ? Array.from(
-            { length: pages },
-            (_, i) =>
-              `<button class="${page === i + 1 ? "active" : ""}" data-page="${i + 1}">${i + 1}</button>`,
-          ).join("")
-        : "";
-    document.querySelectorAll("[data-page]").forEach(
+    const paginationEl = document.getElementById("pagination");
+    if (pages > 1) {
+      const pageNumbers = (() => {
+        if (pages <= 7) return Array.from({ length: pages }, (_, i) => i + 1);
+        const set = new Set([1, pages, page - 1, page, page + 1]);
+        return [...set].filter((n) => n >= 1 && n <= pages).sort((a, b) => a - b);
+      })();
+
+      let prevNum = 0;
+      const buttonsHtml = pageNumbers.map((num) => {
+        const dots = prevNum > 0 && num - prevNum > 1 ? '<span class="pagination-dots" aria-hidden="true">…</span>' : '';
+        prevNum = num;
+        return `${dots}<button type="button" class="${page === num ? "active" : ""}" data-page="${num}" ${page === num ? 'aria-current="page"' : ''} aria-label="Page ${num}">${num}</button>`;
+      }).join("");
+
+      paginationEl.innerHTML = `<button type="button" class="pagination-prev" data-page="${page - 1}" ${page <= 1 ? "disabled" : ""} aria-label="Page précédente">‹</button>${buttonsHtml}<button type="button" class="pagination-next" data-page="${page + 1}" ${page >= pages ? "disabled" : ""} aria-label="Page suivante">›</button>`;
+    } else {
+      paginationEl.innerHTML = "";
+    }
+    paginationEl.querySelectorAll("button[data-page]:not([disabled])").forEach(
       (b) =>
-        (b.onclick = () => {
-          page = +b.dataset.page;
-          render();
-          window.scrollTo({ top: 230, behavior: "smooth" });
+        (b.onclick = (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          const target = Number(b.dataset.page);
+          if (target && target >= 1 && target <= pages && target !== page) {
+            page = target;
+            render();
+            window.scrollTo({ top: 230, behavior: "smooth" });
+          }
         }),
     );
   }
@@ -908,16 +1348,48 @@ function catalogue() {
     page = 1;
     render();
   });
-  document.getElementById("sort").onchange = render;
+  const sortSelect = document.getElementById("sort");
+  if (sortSelect) {
+    if (p.has("sort")) sortSelect.value = p.get("sort");
+    sortSelect.onchange = () => {
+      page = 1;
+      render();
+    };
+  }
   document.getElementById("clear-filters").onclick = () => {
     filters
       .querySelectorAll("input[type=checkbox]")
       .forEach((i) => (i.checked = false));
-    document.getElementById("city-filter").value = "";
-    document.getElementById("price-filter").value = "2000";
+    filters.querySelectorAll("select").forEach((select) => { select.value = ""; });
+    filters.querySelectorAll('input[type="text"]').forEach((input) => { input.value = ""; });
+    citySuggestions.innerHTML = "";
+    citySuggestions.classList.add("hidden");
+    const priceFilter = document.getElementById("price-filter");
+    priceFilter.value = priceFilter.dataset.defaultValue;
+    if (sortSelect) sortSelect.value = "relevant";
     page = 1;
     render();
   };
+
+  window.addEventListener("popstate", () => {
+    const newP = new URLSearchParams(location.search);
+    page = Math.max(1, Number(newP.get("page")) || 1);
+    pageSize = [8, 12, 24].includes(Number(newP.get("pageSize"))) ? Number(newP.get("pageSize")) : 8;
+    if (pageSizeSelect) pageSizeSelect.value = String(pageSize);
+    if (sortSelect) sortSelect.value = newP.get("sort") || "relevant";
+    const popView = newP.get("view") || localStorage.getItem("atlas-catalog-view") || "list";
+    setView(popView);
+    const popTypes = newP.getAll("type");
+    filters.querySelectorAll('input[name="type"]').forEach((input) => {
+      input.checked = popTypes.includes(input.value);
+    });
+    if (cityFilter) cityFilter.value = newP.get("ville") || "";
+    const priceVal = Number(newP.get("maxPrice"));
+    if (priceVal && priceFilterEl) priceFilterEl.value = priceVal;
+    else if (priceFilterEl) priceFilterEl.value = priceFilterEl.dataset.defaultValue;
+    render();
+  });
+
   render();
 }
 async function refreshCart() {

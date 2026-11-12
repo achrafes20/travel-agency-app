@@ -148,6 +148,32 @@ public class OfferService {
 
     public static boolean isAvailable(Offer offer, LocalDateTime startAt, LocalDateTime endAt, int quantity) {
         if (!Boolean.TRUE.equals(offer.getActive())) return false;
+        if (offer instanceof Hotel hotel && hotel.getRoomTypes() != null && !hotel.getRoomTypes().isEmpty()) {
+            List<HotelRoomType> activeRooms = hotel.getRoomTypes().stream()
+                    .filter(r -> Boolean.TRUE.equals(r.getActive()))
+                    .toList();
+            if (activeRooms.isEmpty()) return false;
+            if (startAt == null && endAt == null) {
+                LocalDateTime now = LocalDateTime.now();
+                return activeRooms.stream().anyMatch(rt -> rt.getAvailabilities() != null && rt.getAvailabilities().stream()
+                        .anyMatch(a -> a.getCapacity() != null && a.getCapacity() >= quantity && a.getEndAt().isAfter(now)));
+            }
+            java.time.LocalDate checkIn = startAt.toLocalDate();
+            java.time.LocalDate checkOut = endAt != null && !endAt.toLocalDate().equals(checkIn)
+                    ? endAt.toLocalDate()
+                    : checkIn.plusDays(1);
+            if (!checkOut.isAfter(checkIn)) return false;
+            long nights = java.time.temporal.ChronoUnit.DAYS.between(checkIn, checkOut);
+            return activeRooms.stream().anyMatch(rt -> {
+                List<OfferAvailability> avs = rt.getAvailabilities() != null ? rt.getAvailabilities() : List.of();
+                for (int i = 0; i < nights; i++) {
+                    java.time.LocalDate night = checkIn.plusDays(i);
+                    boolean covered = avs.stream().anyMatch(a -> BookingPricing.coversNight(a, night) && a.getCapacity() != null && a.getCapacity() >= quantity);
+                    if (!covered) return false;
+                }
+                return true;
+            });
+        }
         if (offer.getAvailabilities() == null || offer.getAvailabilities().isEmpty()) {
             return offer.getStock() != null && offer.getStock() >= quantity;
         }
@@ -423,7 +449,10 @@ public class OfferService {
                 h.getRoomTypes().add(defaultRt);
                 if (h.getAvailabilities() != null) {
                     for (OfferAvailability av : h.getAvailabilities()) {
-                        if (av.getRoomType() == null) av.setRoomType(defaultRt);
+                        if (av.getRoomType() == null) {
+                            av.setRoomType(defaultRt);
+                            defaultRt.getAvailabilities().add(av);
+                        }
                     }
                 }
             }

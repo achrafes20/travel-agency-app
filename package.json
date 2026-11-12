@@ -8,6 +8,8 @@
     "docs:check": "node scripts/docs/check_all.mjs",
     "docs:screenshots": "node scripts/docs/capture_manual_screenshots.mjs",
     "i18n:check": "node scripts/i18n/check.mjs",
+    "test:catalogue-filters": "node scripts/catalogue_filter_check.mjs",
+    "test:catalogue-features": "node scripts/catalogue_features_test.mjs",
     "recette:all": "node scripts/recette/run_all.mjs",
     "serve": "node scripts/serve_frontend.mjs"
   },
