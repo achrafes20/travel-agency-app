@@ -8,6 +8,8 @@ import com.agence.voyage.entity.City;
 import com.agence.voyage.entity.Excursion;
 import com.agence.voyage.entity.Flight;
 import com.agence.voyage.entity.Hotel;
+import com.agence.voyage.entity.HotelRoomType;
+import com.agence.voyage.entity.MealPlan;
 import com.agence.voyage.entity.Offer;
 import com.agence.voyage.entity.OfferAvailability;
 import com.agence.voyage.entity.OfferType;
@@ -362,8 +364,69 @@ public class OfferService {
                 throw new BusinessException("Le classement doit être compris entre 1 et 5 étoiles");
             }
             h.setStars(r.getStars());
-            h.setRoomType(required(r.getRoomType(), "Le type de chambre est obligatoire"));
+            String rtName = r.getRoomType() != null && !r.getRoomType().isBlank() ? r.getRoomType() : (r.getRoomTypes() != null && !r.getRoomTypes().isEmpty() ? r.getRoomTypes().get(0).getName() : "Chambre Standard");
+            h.setRoomType(rtName);
             h.setAddress(blankToNull(r.getAddress()));
+            if (r.getCheckInTime() != null && !r.getCheckInTime().isBlank()) {
+                h.setCheckInTime(java.time.LocalTime.parse(r.getCheckInTime().length() == 5 ? r.getCheckInTime() + ":00" : r.getCheckInTime()));
+            }
+            if (r.getCheckOutTime() != null && !r.getCheckOutTime().isBlank()) {
+                h.setCheckOutTime(java.time.LocalTime.parse(r.getCheckOutTime().length() == 5 ? r.getCheckOutTime() + ":00" : r.getCheckOutTime()));
+            }
+            if (r.getCancellationPolicy() != null) h.setCancellationNotes(r.getCancellationPolicy());
+            if (r.getChildPolicy() != null) h.setChildrenPolicy(r.getChildPolicy());
+            if (r.getHotelAmenities() != null) h.setAmenities(r.getHotelAmenities());
+
+            if (r.getRoomTypes() != null && !r.getRoomTypes().isEmpty()) {
+                for (OfferRequest.RoomTypeInput rtIn : r.getRoomTypes()) {
+                    HotelRoomType target = null;
+                    if (rtIn.getId() != null) {
+                        target = h.getRoomTypes().stream().filter(x -> x.getId() != null && x.getId().equals(rtIn.getId())).findFirst().orElse(null);
+                    }
+                    if (target == null) {
+                        target = new HotelRoomType();
+                        target.setHotel(h);
+                        h.getRoomTypes().add(target);
+                    }
+                    target.setName(rtIn.getName() != null ? rtIn.getName() : "Chambre Standard");
+                    target.setDescription(rtIn.getDescription());
+                    target.setMaxAdults(rtIn.getMaxAdults() != null ? rtIn.getMaxAdults() : 2);
+                    target.setMaxChildren(rtIn.getMaxChildren() != null ? rtIn.getMaxChildren() : 0);
+                    target.setTotalRooms(rtIn.getTotalRooms() != null ? rtIn.getTotalRooms() : 1);
+                    target.setPricePerNight(rtIn.getPricePerNight() != null ? rtIn.getPricePerNight() : (r.getBasePrice() != null ? java.math.BigDecimal.valueOf(r.getBasePrice()) : java.math.BigDecimal.ZERO));
+                    target.setMealPlan(rtIn.getMealPlan() != null ? rtIn.getMealPlan() : MealPlan.ROOM_ONLY);
+                    target.setRoomSizeSqm(rtIn.getRoomSizeSqm());
+                    target.setBedType(rtIn.getBedType());
+                    target.setActive(rtIn.getActive() != null ? rtIn.getActive() : true);
+                    if (rtIn.getAmenities() != null) target.setAmenities(rtIn.getAmenities());
+                    if (rtIn.getImages() != null) target.setImages(rtIn.getImages());
+                    if (rtIn.getAvailabilities() != null) {
+                        for (OfferRequest.AvailabilityInput avIn : rtIn.getAvailabilities()) {
+                            OfferAvailability av = new OfferAvailability(target, avIn.getStartAt(), avIn.getEndAt(),
+                                    avIn.getCapacity() != null ? avIn.getCapacity() : target.getTotalRooms(),
+                                    target.getPricePerNight(), 1);
+                            h.getAvailabilities().add(av);
+                            target.getAvailabilities().add(av);
+                        }
+                    }
+                }
+            } else if (h.getRoomTypes().isEmpty()) {
+                HotelRoomType defaultRt = new HotelRoomType();
+                defaultRt.setHotel(h);
+                defaultRt.setName(rtName);
+                defaultRt.setMaxAdults(2);
+                defaultRt.setMaxChildren(0);
+                defaultRt.setTotalRooms(r.getStock() != null ? r.getStock() : 5);
+                defaultRt.setPricePerNight(r.getBasePrice() != null ? java.math.BigDecimal.valueOf(r.getBasePrice()) : java.math.BigDecimal.ZERO);
+                defaultRt.setMealPlan(MealPlan.ROOM_ONLY);
+                defaultRt.setActive(true);
+                h.getRoomTypes().add(defaultRt);
+                if (h.getAvailabilities() != null) {
+                    for (OfferAvailability av : h.getAvailabilities()) {
+                        if (av.getRoomType() == null) av.setRoomType(defaultRt);
+                    }
+                }
+            }
             h.syncBasePrice();
         } else if (offer instanceof Car c) {
             if (r.getSeats() != null && r.getSeats() < 1) {

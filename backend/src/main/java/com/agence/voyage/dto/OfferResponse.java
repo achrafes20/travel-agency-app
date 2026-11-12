@@ -103,6 +103,66 @@ public class OfferResponse {
 
     private String address;
 
+    private String checkInTime;
+    private String checkOutTime;
+    private String cancellationPolicy;
+    private String childPolicy;
+    private java.util.Set<com.agence.voyage.entity.HotelAmenity> hotelAmenities;
+    private List<RoomTypeView> roomTypes;
+
+    public static class RoomTypeView {
+        private Long id;
+        private String name;
+        private String description;
+        private Integer maxAdults;
+        private Integer maxChildren;
+        private Integer totalRooms;
+        private java.math.BigDecimal pricePerNight;
+        private com.agence.voyage.entity.MealPlan mealPlan;
+        private Integer roomSizeSqm;
+        private String bedType;
+        private Boolean active;
+        private java.util.Set<com.agence.voyage.entity.RoomAmenity> amenities;
+        private List<String> images;
+        private List<AvailabilityView> availabilities;
+
+        public static RoomTypeView from(com.agence.voyage.entity.HotelRoomType rt) {
+            RoomTypeView v = new RoomTypeView();
+            v.id = rt.getId();
+            v.name = rt.getName();
+            v.description = rt.getDescription();
+            v.maxAdults = rt.getMaxAdults();
+            v.maxChildren = rt.getMaxChildren();
+            v.totalRooms = rt.getTotalRooms();
+            v.pricePerNight = rt.getPricePerNight();
+            v.mealPlan = rt.getMealPlan();
+            v.roomSizeSqm = rt.getRoomSizeSqm();
+            v.bedType = rt.getBedType();
+            v.active = rt.getActive();
+            v.amenities = rt.getAmenities();
+            v.images = rt.getImages() != null ? new ArrayList<>(rt.getImages()) : new ArrayList<>();
+            if (rt.getAvailabilities() != null) {
+                v.availabilities = rt.getAvailabilities().stream().map(AvailabilityView::from).toList();
+            }
+            return v;
+        }
+
+        public Long getId() { return id; }
+        public String getName() { return name; }
+        public String getDescription() { return description; }
+        public Integer getMaxAdults() { return maxAdults; }
+        public Integer getMaxChildren() { return maxChildren; }
+        public Integer getTotalRooms() { return totalRooms; }
+        public java.math.BigDecimal getPricePerNight() { return pricePerNight; }
+        public com.agence.voyage.entity.MealPlan getMealPlan() { return mealPlan; }
+        public Integer getRoomSizeSqm() { return roomSizeSqm; }
+        public String getBedType() { return bedType; }
+        public Boolean getActive() { return active; }
+        public java.util.Set<com.agence.voyage.entity.RoomAmenity> getAmenities() { return amenities; }
+        public List<String> getImages() { return images; }
+        public List<AvailabilityView> getAvailabilities() { return availabilities; }
+    }
+
     private String brand;
 
     private String model;
@@ -185,6 +245,14 @@ public class OfferResponse {
             r.stars = h.getStars();
             r.roomType = h.getRoomType();
             r.address = h.getAddress();
+            r.checkInTime = h.getCheckInTime() != null ? h.getCheckInTime().toString() : "14:00";
+            r.checkOutTime = h.getCheckOutTime() != null ? h.getCheckOutTime().toString() : "12:00";
+            r.cancellationPolicy = h.getCancellationNotes();
+            r.childPolicy = h.getChildrenPolicy();
+            r.hotelAmenities = h.getAmenities();
+            if (h.getRoomTypes() != null) {
+                r.roomTypes = h.getRoomTypes().stream().map(RoomTypeView::from).toList();
+            }
         } else if (offer instanceof Car c) {
             r.type = OfferType.CAR;
             r.brand = c.getBrand();
@@ -543,4 +611,22 @@ public class OfferResponse {
     public void setReviewCount(Integer reviewCount) {
         this.reviewCount = reviewCount;
     }
+
+    public String getCheckInTime() { return checkInTime; }
+    public void setCheckInTime(String checkInTime) { this.checkInTime = checkInTime; }
+
+    public String getCheckOutTime() { return checkOutTime; }
+    public void setCheckOutTime(String checkOutTime) { this.checkOutTime = checkOutTime; }
+
+    public String getCancellationPolicy() { return cancellationPolicy; }
+    public void setCancellationPolicy(String cancellationPolicy) { this.cancellationPolicy = cancellationPolicy; }
+
+    public String getChildPolicy() { return childPolicy; }
+    public void setChildPolicy(String childPolicy) { this.childPolicy = childPolicy; }
+
+    public java.util.Set<com.agence.voyage.entity.HotelAmenity> getHotelAmenities() { return hotelAmenities; }
+    public void setHotelAmenities(java.util.Set<com.agence.voyage.entity.HotelAmenity> hotelAmenities) { this.hotelAmenities = hotelAmenities; }
+
+    public List<RoomTypeView> getRoomTypes() { return roomTypes; }
+    public void setRoomTypes(List<RoomTypeView> roomTypes) { this.roomTypes = roomTypes; }
 }

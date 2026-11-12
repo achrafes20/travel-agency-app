@@ -19,7 +19,7 @@ const OFFER_TYPES = {
 
 const SPECIFIC_FIELDS = [
   "airline", "flightNumber", "departureAirport", "arrivalAirport", "departureDateTime", "arrivalDateTime", "roundTrip", "returnDepartureDateTime", "returnArrivalDateTime", "cabinClass",
-  "stars", "roomType", "address",
+  "stars", "roomType", "address", "checkInTime", "checkOutTime", "cancellationPolicy", "childPolicy", "hotelAmenities", "roomTypes",
   "brand", "model", "transmission", "seats", "allowsDifferentDropoff", "minimumDriverAge", "maximumDriverAge",
   "pickupLocation", "dropoffLocation", "dropoffLocations", "vehicleType",
   "durationHours", "includesGuide", "includesTransport", "itinerary",
@@ -197,7 +197,12 @@ const saveOffer = (offer, changes) => api.put(`/api/offers/${offer.id}`, { ...to
 
 function newDraft(type = "HOTEL") {
   type = state.supplier?.supplierCategory || type;
-  return { type, title: "", description: "", cityId: "", cityName: "", cityLatitude: "", cityLongitude: "", cityCountry: "Maroc", cityCountryCode: "MA", cityHasAirport: false, basePrice: "", availabilities: [{ startAt: "", endAt: "", capacity: 1 }], allowsPayOnArrival: false, active: true, images: Array(MAX_IMAGES).fill(""), stars: 3, roundTrip: false, cabinClass: "ECONOMY", departureSelected: false, pickupSelected: false, dropoffSelected: false, dropoffLocations: [""], dropoffSelections: [false], allowsDifferentDropoff: false, minimumDriverAge: 21, maximumDriverAge: 75, includesGuide: false, includesTransport: false };
+  return {
+    type, title: "", description: "", cityId: "", cityName: "", cityLatitude: "", cityLongitude: "", cityCountry: "Maroc", cityCountryCode: "MA", cityHasAirport: false,
+    basePrice: "", availabilities: [{ startAt: "", endAt: "", capacity: 1 }], allowsPayOnArrival: false, active: true, images: Array(MAX_IMAGES).fill(""),
+    stars: 3, roomType: "", address: "", checkInTime: "14:00", checkOutTime: "12:00", cancellationPolicy: "Annulation gratuite jusqu'à 48h avant l'arrivée.", childPolicy: "Enfants bienvenus.", hotelAmenities: [], roomTypes: [],
+    roundTrip: false, cabinClass: "ECONOMY", departureSelected: false, pickupSelected: false, dropoffSelected: false, dropoffLocations: [""], dropoffSelections: [false], allowsDifferentDropoff: false, minimumDriverAge: 21, maximumDriverAge: 75, includesGuide: false, includesTransport: false
+  };
 }
 function draftFromOffer(o) {
   const draft = newDraft(o.type);
@@ -211,6 +216,22 @@ function draftFromOffer(o) {
   draft.dropoffLocations = o.dropoffLocations?.length ? [...o.dropoffLocations] : (o.dropoffLocation ? [o.dropoffLocation] : [""]);
   draft.dropoffSelections = draft.dropoffLocations.map(Boolean);
   draft.availabilities = (o.availabilities?.length ? o.availabilities : [{ startAt: "", endAt: "", capacity: 1 }]).map(a => ({ startAt: a.startAt?.slice(0,16) || "", endAt: a.endAt?.slice(0,16) || "", capacity: a.capacity ?? 1 }));
+  if (o.roomTypes?.length) {
+    draft.roomTypes = o.roomTypes.map(rt => ({
+      id: rt.id,
+      name: rt.name || "",
+      description: rt.description || "",
+      maxAdults: rt.maxAdults ?? 2,
+      maxChildren: rt.maxChildren ?? 0,
+      totalRooms: rt.totalRooms ?? 1,
+      pricePerNight: rt.pricePerNight ?? 0,
+      mealPlan: rt.mealPlan || "ROOM_ONLY",
+      roomSizeSqm: rt.roomSizeSqm || "",
+      bedType: rt.bedType || "",
+      active: rt.active !== false,
+      amenities: rt.amenities ? [...rt.amenities] : []
+    }));
+  }
   return draft;
 }
 function startNewOffer() {
@@ -278,12 +299,25 @@ function validateStep(step) {
   if (step === 2) {
     const rules = {
       FLIGHT: [["airline", "La compagnie aérienne est obligatoire."], ["departureAirport", "Le départ est obligatoire."], ["arrivalAirport", "La destination est obligatoire."], ["departureDateTime", "La date et l’heure de départ sont obligatoires."], ["arrivalDateTime", "La date et l’heure d’arrivée sont obligatoires."], ["cabinClass", "La classe de voyage est obligatoire."]],
-      HOTEL: [["roomType", "Le type de chambre est obligatoire."]],
+      HOTEL: [],
       CAR: [["brand", "La marque est obligatoire."], ["pickupLocation", "Le lieu de prise en charge est obligatoire."]],
       TAXI_TRANSFER: [["pickupLocation", "Le lieu de prise en charge est obligatoire."], ["dropoffLocation", "Le lieu de dépose est obligatoire."]],
       EXCURSION: [["durationHours", "La durée de l’excursion est obligatoire."]],
     };
     for (const [key, message] of rules[d.type]) if (blank(key)) return message;
+    if (d.type === "HOTEL") {
+      if (d.roomTypes?.length) {
+        for (let i = 0; i < d.roomTypes.length; i++) {
+          const rt = d.roomTypes[i];
+          if (!String(rt.name || "").trim()) return `Renseignez le nom du type de chambre #${i + 1}.`;
+          if (!rt.pricePerNight || Number(rt.pricePerNight) <= 0) return `Indiquez un prix par nuit valide pour « ${rt.name || '#' + (i + 1)} ».`;
+          if (!rt.totalRooms || Number(rt.totalRooms) < 1) return `Indiquez le nombre de chambres pour « ${rt.name} ».`;
+        }
+        d.roomType = d.roomTypes[0].name;
+      } else if (blank("roomType")) {
+        return "Renseignez au moins un type de chambre pour cet établissement.";
+      }
+    }
     if (d.type === "FLIGHT" && !d.departureSelected) return "Sélectionnez le départ dans les suggestions proposées par l’API.";
     if (d.type === "FLIGHT" && (blank("cityName") || d.cityLatitude === "" || d.cityLongitude === "")) return "Sélectionnez la destination dans les suggestions proposées par l’API.";
     if (d.type === "FLIGHT" && d.departureDateTime && d.arrivalDateTime && d.arrivalDateTime <= d.departureDateTime) return "L’arrivée doit être postérieure au départ.";
@@ -299,6 +333,10 @@ function validateStep(step) {
     if (d.type === "CAR" && d.allowsDifferentDropoff && (!d.dropoffLocations.length || d.dropoffLocations.some((v,i) => !v || !d.dropoffSelections[i]))) return "Sélectionnez chaque lieu de restitution dans les suggestions de l’API.";
   }
   if (step === 4) {
+    if (d.type === "HOTEL" && d.roomTypes?.length) {
+      const prices = d.roomTypes.map(r => Number(r.pricePerNight) || 0).filter(p => p > 0);
+      if (prices.length) d.basePrice = Math.min(...prices);
+    }
     if (blank("basePrice") || Number(d.basePrice) < 0) return "Indiquez un prix de base valide.";
     if (!d.availabilities.length) return "Ajoutez au moins une période de disponibilité.";
     for (const p of d.availabilities) {
@@ -547,6 +585,37 @@ function imageThumbs() {
   return state.offerDraft.images.filter(s => s.trim()).map(url => `<img src="${esc(url)}" class="h-20 w-28 rounded-lg object-cover" alt="" onerror="this.style.display='none'">`).join("");
 }
 
+function hotelRoomTypeFields() {
+  const list = state.offerDraft.roomTypes || [];
+  if (!list.length) {
+    return `<div class="rounded-lg border border-dashed border-atlas-border p-4 text-center text-xs text-atlas-muted">Aucun type de chambre défini. Cliquez sur « Ajouter un type de chambre » ci-dessous pour ajouter les chambres de votre établissement.</div>`;
+  }
+  return list.map((rt, i) => `
+    <div class="rounded-lg border border-atlas-border bg-gray-50/50 p-4 space-y-3">
+      <div class="flex items-center justify-between border-b border-atlas-border pb-2">
+        <strong class="text-xs font-semibold text-atlas-navy">Type de chambre #${i + 1}</strong>
+        <button type="button" class="icon-button text-red-500 hover:text-red-700" data-remove-room-type="${i}" title="Supprimer">${icon("trash-2")}</button>
+      </div>
+      <div class="grid grid-cols-3 gap-3">
+        <div class="col-span-2 field"><label>Nom de la chambre</label><input data-room-type-index="${i}" data-room-type-key="name" value="${esc(rt.name || "")}" placeholder="Ex: Suite Deluxe Vue Mer"></div>
+        <div class="field"><label>Prix / nuit (MAD)</label><input type="number" min="0" step="10" data-room-type-index="${i}" data-room-type-key="pricePerNight" value="${esc(rt.pricePerNight || "")}"></div>
+        <div class="field"><label>Nb de chambres</label><input type="number" min="1" step="1" data-room-type-index="${i}" data-room-type-key="totalRooms" value="${esc(rt.totalRooms || 1)}"></div>
+        <div class="field"><label>Capacité adultes</label><input type="number" min="1" max="10" data-room-type-index="${i}" data-room-type-key="maxAdults" value="${esc(rt.maxAdults || 2)}"></div>
+        <div class="field"><label>Capacité enfants</label><input type="number" min="0" max="6" data-room-type-index="${i}" data-room-type-key="maxChildren" value="${esc(rt.maxChildren || 0)}"></div>
+        <div class="field"><label>Formule de repas</label><select data-room-type-index="${i}" data-room-type-key="mealPlan">
+          <option value="ROOM_ONLY" ${rt.mealPlan === "ROOM_ONLY" ? "selected" : ""}>Hébergement seul</option>
+          <option value="BREAKFAST" ${rt.mealPlan === "BREAKFAST" ? "selected" : ""}>Petit-déjeuner inclus</option>
+          <option value="HALF_BOARD" ${rt.mealPlan === "HALF_BOARD" ? "selected" : ""}>Demi-pension</option>
+          <option value="FULL_BOARD" ${rt.mealPlan === "FULL_BOARD" ? "selected" : ""}>Pension complète</option>
+          <option value="ALL_INCLUSIVE" ${rt.mealPlan === "ALL_INCLUSIVE" ? "selected" : ""}>Tout inclus (All inclusive)</option>
+        </select></div>
+        <div class="field"><label>Superficie (m²)</label><input type="number" min="5" max="500" data-room-type-index="${i}" data-room-type-key="roomSizeSqm" value="${esc(rt.roomSizeSqm || "")}" placeholder="Ex: 35"></div>
+        <div class="field"><label>Configuration des lits</label><input data-room-type-index="${i}" data-room-type-key="bedType" value="${esc(rt.bedType || "")}" placeholder="Ex: 1 grand lit King size"></div>
+      </div>
+    </div>
+  `).join("");
+}
+
 function specificFields(type) {
   const d = state.offerDraft;
   switch (type) {
@@ -563,8 +632,12 @@ function specificFields(type) {
     ].join("");
     case "HOTEL": return [
       bound("Classement", "stars", { kind: "select", options: [[5, "5 étoiles"], [4, "4 étoiles"], [3, "3 étoiles"], [2, "2 étoiles"], [1, "1 étoile"]] }),
-      bound("Type de chambre", "roomType", { placeholder: "Suite double supérieure" }),
-      bound("Adresse", "address", { placeholder: "12, rue Al Andalous", classes: "col-span-2" }),
+      bound("Adresse complète", "address", { placeholder: "12, rue Al Andalous, Médina", classes: "col-span-2" }),
+      bound("Heure d’arrivée (check-in)", "checkInTime", { placeholder: "14:00" }),
+      bound("Heure de départ (check-out)", "checkOutTime", { placeholder: "12:00" }),
+      bound("Politique d’annulation", "cancellationPolicy", { placeholder: "Annulation gratuite jusqu’à 48h avant l’arrivée.", classes: "col-span-2" }),
+      bound("Politique enfants", "childPolicy", { placeholder: "Enfants bienvenus.", classes: "col-span-2" }),
+      `<div class="col-span-2 mt-4"><div class="flex items-center justify-between mb-3"><div><h4 class="text-xs font-bold text-atlas-navy">Types de chambre de l’établissement</h4><p class="text-[9px] text-atlas-muted">Chambres proposées avec leurs capacités et tarifs par nuit.</p></div><button type="button" class="btn btn-secondary text-xs" id="add-room-type">${icon("plus")} Ajouter un type de chambre</button></div><div id="room-types-list" class="space-y-3">${hotelRoomTypeFields()}</div></div>`
     ].join("");
     case "CAR": return [
       bound("Marque", "brand", { placeholder: "Dacia" }),
@@ -803,6 +876,22 @@ function onDraftInput(event) {
     period[availabilityInput.dataset.availabilityKey] = availabilityInput.value;
     return;
   }
+  const roomTypeInput = event.target.closest("[data-room-type-index]");
+  if (roomTypeInput) {
+    const idx = Number(roomTypeInput.dataset.roomTypeIndex);
+    const key = roomTypeInput.dataset.roomTypeKey;
+    if (state.offerDraft.roomTypes && state.offerDraft.roomTypes[idx]) {
+      state.offerDraft.roomTypes[idx][key] = roomTypeInput.value;
+      if (key === "pricePerNight") {
+        const prices = state.offerDraft.roomTypes.map(r => Number(r.pricePerNight) || 0).filter(p => p > 0);
+        if (prices.length) {
+          state.offerDraft.basePrice = Math.min(...prices);
+          updateOfferPreview();
+        }
+      }
+    }
+    return;
+  }
   const el = event.target.closest("[data-f]");
   if (!el || el.classList.contains("switch")) return;
   const key = el.dataset.f;
@@ -884,6 +973,41 @@ document.addEventListener("click", async event => {
   if (removeAvailability) {
     state.offerDraft.availabilities.splice(Number(removeAvailability.dataset.removeAvailability), 1);
     $("#availability-list").innerHTML = availabilityFields(); lucide.createIcons(); return;
+  }
+
+  if (target.closest("#add-room-type")) {
+    state.offerDraft.roomTypes = state.offerDraft.roomTypes || [];
+    state.offerDraft.roomTypes.push({
+      name: "Chambre Standard",
+      description: "Chambre confortable avec salle de bain privée",
+      maxAdults: 2,
+      maxChildren: 0,
+      totalRooms: 3,
+      pricePerNight: 800,
+      mealPlan: "ROOM_ONLY",
+      roomSizeSqm: 25,
+      bedType: "1 lit Queen",
+      active: true
+    });
+    const rtList = $("#room-types-list");
+    if (rtList) rtList.innerHTML = hotelRoomTypeFields();
+    if (window.lucide) lucide.createIcons();
+    const prices = state.offerDraft.roomTypes.map(r => Number(r.pricePerNight) || 0).filter(p => p > 0);
+    if (prices.length) state.offerDraft.basePrice = Math.min(...prices);
+    updateOfferPreview();
+    return;
+  }
+  const removeRoomType = target.closest("[data-remove-room-type]");
+  if (removeRoomType) {
+    const idx = Number(removeRoomType.dataset.removeRoomType);
+    state.offerDraft.roomTypes.splice(idx, 1);
+    const rtList = $("#room-types-list");
+    if (rtList) rtList.innerHTML = hotelRoomTypeFields();
+    if (window.lucide) lucide.createIcons();
+    const prices = state.offerDraft.roomTypes.map(r => Number(r.pricePerNight) || 0).filter(p => p > 0);
+    if (prices.length) state.offerDraft.basePrice = Math.min(...prices);
+    updateOfferPreview();
+    return;
   }
 
   const cityChoice = target.closest("[data-city-choice]");

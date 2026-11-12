@@ -34,6 +34,59 @@ public class OfferRequest {
     @Valid
     private List<AvailabilityInput> availabilities;
 
+    private String checkInTime;
+    private String checkOutTime;
+    private String cancellationPolicy;
+    private String childPolicy;
+    private java.util.Set<com.agence.voyage.entity.HotelAmenity> hotelAmenities;
+    private List<RoomTypeInput> roomTypes;
+
+    public static class RoomTypeInput {
+        private Long id;
+        private String name;
+        private String description;
+        private Integer maxAdults = 2;
+        private Integer maxChildren = 0;
+        private Integer totalRooms = 1;
+        private java.math.BigDecimal pricePerNight;
+        private com.agence.voyage.entity.MealPlan mealPlan = com.agence.voyage.entity.MealPlan.ROOM_ONLY;
+        private Integer roomSizeSqm;
+        private String bedType;
+        private Boolean active = true;
+        private java.util.Set<com.agence.voyage.entity.RoomAmenity> amenities;
+        private List<String> images;
+        private List<AvailabilityInput> availabilities;
+
+        public Long getId() { return id; }
+        public void setId(Long id) { this.id = id; }
+        public String getName() { return name; }
+        public void setName(String name) { this.name = name; }
+        public String getDescription() { return description; }
+        public void setDescription(String description) { this.description = description; }
+        public Integer getMaxAdults() { return maxAdults; }
+        public void setMaxAdults(Integer maxAdults) { this.maxAdults = maxAdults; }
+        public Integer getMaxChildren() { return maxChildren; }
+        public void setMaxChildren(Integer maxChildren) { this.maxChildren = maxChildren; }
+        public Integer getTotalRooms() { return totalRooms; }
+        public void setTotalRooms(Integer totalRooms) { this.totalRooms = totalRooms; }
+        public java.math.BigDecimal getPricePerNight() { return pricePerNight; }
+        public void setPricePerNight(java.math.BigDecimal pricePerNight) { this.pricePerNight = pricePerNight; }
+        public com.agence.voyage.entity.MealPlan getMealPlan() { return mealPlan; }
+        public void setMealPlan(com.agence.voyage.entity.MealPlan mealPlan) { this.mealPlan = mealPlan; }
+        public Integer getRoomSizeSqm() { return roomSizeSqm; }
+        public void setRoomSizeSqm(Integer roomSizeSqm) { this.roomSizeSqm = roomSizeSqm; }
+        public String getBedType() { return bedType; }
+        public void setBedType(String bedType) { this.bedType = bedType; }
+        public Boolean getActive() { return active; }
+        public void setActive(Boolean active) { this.active = active; }
+        public java.util.Set<com.agence.voyage.entity.RoomAmenity> getAmenities() { return amenities; }
+        public void setAmenities(java.util.Set<com.agence.voyage.entity.RoomAmenity> amenities) { this.amenities = amenities; }
+        public List<String> getImages() { return images; }
+        public void setImages(List<String> images) { this.images = images; }
+        public List<AvailabilityInput> getAvailabilities() { return availabilities; }
+        public void setAvailabilities(List<AvailabilityInput> availabilities) { this.availabilities = availabilities; }
+    }
+
     public static class AvailabilityInput {
         @NotNull private LocalDateTime startAt;
         @NotNull private LocalDateTime endAt;
@@ -432,4 +485,22 @@ public class OfferRequest {
     public void setItinerary(String itinerary) {
         this.itinerary = itinerary;
     }
+
+    public String getCheckInTime() { return checkInTime; }
+    public void setCheckInTime(String checkInTime) { this.checkInTime = checkInTime; }
+
+    public String getCheckOutTime() { return checkOutTime; }
+    public void setCheckOutTime(String checkOutTime) { this.checkOutTime = checkOutTime; }
+
+    public String getCancellationPolicy() { return cancellationPolicy; }
+    public void setCancellationPolicy(String cancellationPolicy) { this.cancellationPolicy = cancellationPolicy; }
+
+    public String getChildPolicy() { return childPolicy; }
+    public void setChildPolicy(String childPolicy) { this.childPolicy = childPolicy; }
+
+    public java.util.Set<com.agence.voyage.entity.HotelAmenity> getHotelAmenities() { return hotelAmenities; }
+    public void setHotelAmenities(java.util.Set<com.agence.voyage.entity.HotelAmenity> hotelAmenities) { this.hotelAmenities = hotelAmenities; }
+
+    public List<RoomTypeInput> getRoomTypes() { return roomTypes; }
+    public void setRoomTypes(List<RoomTypeInput> roomTypes) { this.roomTypes = roomTypes; }
 }
