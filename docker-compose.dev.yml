@@ -1,0 +1,30 @@
+# Mode développement : le backend se recompile et redémarre à chaque sauvegarde.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d
+#   (ou : npm run docker:dev)
+#
+# Le frontend est déjà monté en direct dans docker-compose.yml.
+
+services:
+  backend:
+    build: !reset null
+    image: maven:3.9.9-eclipse-temurin-21
+    working_dir: /work
+    entrypoint: ["sh", "/docker/backend-dev.sh"]
+    environment:
+      SPRING_FLYWAY_LOCATIONS: classpath:db/migration,filesystem:/tmp/manual
+      UPLOAD_ROOT: /app/uploads
+      # Ne surveille que le classpath : redémarre ~2 s après la fin de la recompilation.
+      SPRING_DEVTOOLS_RESTART_POLL_INTERVAL: 2s
+      SPRING_DEVTOOLS_RESTART_QUIET_PERIOD: 1s
+    volumes:
+      # Code de l'hôte en lecture seule ; la compilation se fait dans /work (volume),
+      # bien plus rapide que sur le montage Windows et sans conflit avec l'IDE.
+      - ./backend:/backend:ro
+      - ./scripts/migrations:/migrations:ro
+      - ./docker:/docker:ro
+      - backend-work:/work
+      - maven-cache:/root/.m2
+
+volumes:
+  backend-work:

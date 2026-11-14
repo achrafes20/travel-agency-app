@@ -1,0 +1,13 @@
+**/node_modules
+**/target
+**/uploads
+.git
+.idea
+.vscode
+backend/.idea
+docs
+e2e
+frontend
+**/*.log
+.env
+.env.*
