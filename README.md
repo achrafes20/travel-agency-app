@@ -176,6 +176,54 @@ Le serveur statique écoute sur **`http://127.0.0.1:5500`**.
 
 ---
 
+### Alternative : tout lancer avec Docker
+
+Seul **Docker Desktop** est requis (ni JDK, ni MySQL/XAMPP, ni Node). Depuis la racine du dépôt :
+
+```bash
+docker compose up -d --build        # MariaDB + Mailpit + Backend + Frontend
+docker compose logs -f backend      # suivre le démarrage (~30 s, migrations + données de démo)
+```
+
+| Service | URL |
+|---|---|
+| Frontend (nginx) | [http://localhost:5500/frontend/accueil.html](http://localhost:5500/frontend/accueil.html) |
+| API / Swagger | [http://localhost:8080/api/status](http://localhost:8080/api/status) · [/swagger-ui.html](http://localhost:8080/swagger-ui.html) |
+| Mailpit (e-mails envoyés) | [http://localhost:8025](http://localhost:8025) |
+| MariaDB | `localhost:3307`, utilisateur `root` / mot de passe `root` |
+
+Autres commandes :
+
+```bash
+docker compose --profile tests run --rm tests   # tests backend Maven (H2), dans un conteneur
+node e2e/recette/runner.mjs                     # recette E2E Puppeteer contre la pile Docker (Chrome local requis)
+docker compose down                             # arrêt (données conservées)
+docker compose down -v                          # arrêt + suppression de la base et des uploads
+```
+
+**Mode développement (rechargement automatique du backend)** :
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d   # ou : npm run docker:dev
+docker compose logs -f backend                                         # lignes [dev] : recompilation / redémarrage
+```
+
+| Modification locale | Mode normal (`docker:up`) | Mode dev (`docker:dev`) |
+|---|---|---|
+| `frontend/` (HTML, JS, CSS, traductions) | Visible au rechargement de la page | Visible au rechargement de la page |
+| `backend/src/main` (Java, properties, templates) | `docker compose up -d --build backend` | Automatique : recompilation puis redémarrage DevTools |
+| `backend/pom.xml` (nouvelle dépendance) | `docker compose up -d --build backend` | `docker compose -f docker-compose.yml -f docker-compose.dev.yml restart backend` |
+
+En mode dev, le code est recopié dans un volume interne au conteneur avant compilation (Maven est environ 2,5 fois plus lent directement sur un montage Windows). Le premier démarrage télécharge les dépendances Maven. Pour revenir au mode normal : `docker compose up -d --build backend`.
+
+Notes :
+- Le frontend est monté en lecture seule : une modification dans `frontend/` est visible au rechargement.
+- La base est **MariaDB 10.11** : les migrations Flyway V4/V7 utilisent la colonne `last_value`, mot réservé de MySQL 8.
+- Base vide : l'image ajoute les scripts manuels de `scripts/migrations/` comme migrations Flyway `V103` à `V116` (dossier `/app/db/manual`, uniquement dans Docker), puis Hibernate `update` complète les colonnes restantes, comme le profil dev (voir [`docs/migrations.md`](docs/migrations.md)).
+- Fichiers : [`docker-compose.yml`](docker-compose.yml), [`docker/backend.Dockerfile`](docker/backend.Dockerfile), [`docker/nginx.conf`](docker/nginx.conf).
+
+---
+
 ## 6. Configuration & Variables d'Environnement
 
 Le fichier [`.env.example`](.env.example) liste l'intégralité des variables de configuration. En développement, les valeurs par défaut définies dans `backend/src/main/resources/application-dev.properties` permettent un fonctionnement immédiat sans modification.

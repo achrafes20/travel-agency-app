@@ -1,0 +1,90 @@
+# Atlas Voyage — environnement complet de développement sous Docker.
+#
+#   docker compose up -d --build          # base + mail + backend + frontend
+#   docker compose --profile tests run --rm tests   # suite de tests Maven (H2)
+#   docker compose down                   # arrêt (ajouter -v pour effacer la base)
+#
+# Frontend : http://localhost:5500/frontend/accueil.html
+# API      : http://localhost:8080/api/status   (Swagger : /swagger-ui.html)
+# Mailpit  : http://localhost:8025
+# MariaDB  : localhost:3307 (root / root) pour ne pas entrer en conflit avec XAMPP.
+
+name: atlas-voyage
+
+services:
+  db:
+    # MariaDB (comme XAMPP) : les migrations Flyway V4/V7 utilisent la colonne
+    # `last_value`, mot réservé de MySQL 8, qui y provoque une erreur de syntaxe.
+    image: mariadb:10.11
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    environment:
+      MARIADB_DATABASE: travel_agency_db
+      MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-root}
+      TZ: UTC
+    ports:
+      - "${DB_HOST_PORT:-3307}:3306"
+    volumes:
+      - db-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  mailpit:
+    image: axllent/mailpit:v1.21
+    ports:
+      - "8025:8025"
+
+  backend:
+    build:
+      context: .
+      dockerfile: docker/backend.Dockerfile
+    depends_on:
+      db:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+    environment:
+      SPRING_PROFILES_ACTIVE: dev
+      # Les scripts SQL du dépôt ne couvrent pas tout le schéma (ex. audit_logs.actor_email) :
+      # comme documenté dans docs/migrations.md, Hibernate « update » complète le dev après Flyway.
+      SPRING_JPA_HIBERNATE_DDL_AUTO: update
+      DB_URL: jdbc:mysql://db:3306/travel_agency_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      DB_USERNAME: root
+      DB_PASSWORD: ${DB_ROOT_PASSWORD:-root}
+      APP_BASE_URL: http://localhost:5500/frontend
+      API_BASE_URL: http://localhost:8080
+      SMTP_HOST: mailpit
+      SMTP_PORT: 1025
+      MAIL_ENABLED: "true"
+      DEMO_PASSWORD: ${DEMO_PASSWORD:-password123}
+    ports:
+      - "8080:8080"
+    volumes:
+      - uploads:/app/uploads
+
+  frontend:
+    image: nginx:1.27-alpine
+    depends_on:
+      - backend
+    ports:
+      - "5500:80"
+    volumes:
+      - ./frontend:/usr/share/nginx/html/frontend:ro
+      - ./docker/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+
+  # Suite de tests backend (H2 en mémoire, aucune base requise). Lancée à la demande.
+  tests:
+    profiles: ["tests"]
+    image: maven:3.9.9-eclipse-temurin-21
+    working_dir: /backend
+    command: mvn -B test
+    volumes:
+      - ./backend:/backend
+      - maven-cache:/root/.m2
+
+volumes:
+  db-data:
+  uploads:
+  maven-cache:

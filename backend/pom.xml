@@ -25,6 +25,13 @@
         <dependency>
             <groupId>com.drewnoakes</groupId><artifactId>metadata-extractor</artifactId><version>2.19.0</version>
         </dependency>
+        <!-- Redémarrage automatique en développement ; exclu du jar exécutable. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-devtools</artifactId>
+            <scope>runtime</scope>
+            <optional>true</optional>
+        </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-cache</artifactId>

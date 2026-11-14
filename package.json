@@ -11,7 +11,13 @@
     "test:catalogue-filters": "node scripts/catalogue_filter_check.mjs",
     "test:catalogue-features": "node scripts/catalogue_features_test.mjs",
     "recette:all": "node scripts/recette/run_all.mjs",
-    "serve": "node scripts/serve_frontend.mjs"
+    "serve": "node scripts/serve_frontend.mjs",
+    "docker:up": "docker compose up -d --build",
+    "docker:dev": "docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d",
+    "docker:down": "docker compose down",
+    "docker:logs": "docker compose logs -f backend",
+    "docker:test": "docker compose --profile tests run --rm tests",
+    "docker:reset": "docker compose down -v"
   },
   "devDependencies": {
     "axe-core": "^4.14.0",
