@@ -28,6 +28,9 @@ public class GlobalExceptionHandler {
     private String resolveMessage(ErrorCode code, String fallback) {
         if (messageSource != null && code != null) {
             java.util.Locale locale = org.springframework.context.i18n.LocaleContextHolder.getLocale();
+            // Les messages métier sont rédigés en français : en français, le message précis de l'exception
+            // (ex. « Le prix par nuit doit être supérieur à 0 ») est plus utile que le libellé générique du code.
+            if (fallback != null && !fallback.isBlank() && "fr".equals(locale.getLanguage())) return fallback;
             try {
                 return messageSource.getMessage("error." + code.name(), null, fallback, locale);
             } catch (Exception e) {

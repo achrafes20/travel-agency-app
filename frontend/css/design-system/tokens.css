@@ -53,8 +53,8 @@
   --av-slate-950: #0b1120;
 
   /* --- TYPOGRAPHIE --- */
-  --av-font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --av-font-display: "Montserrat", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --av-font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --av-font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
   --av-font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
   /* Échelle fluide (clamp) */

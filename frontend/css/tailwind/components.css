@@ -1,0 +1,479 @@
+/*
+ * Composants communs à toute l'application. Les différents espaces avaient chacun leur
+ * propre vocabulaire (.btn / .button, .badge-green / .badge-success / .status.success…) :
+ * tous les synonymes reçoivent ici exactement le même rendu.
+ */
+/* Hors @layer : règles toujours émises (classes parfois construites dynamiquement en JS). */
+
+  /* ---------- Boutons ---------- */
+  .btn, .button, .av-btn {
+    @apply inline-flex min-h-[2.5rem] cursor-pointer select-none items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-transparent px-4 py-2 text-sm font-semibold leading-none no-underline shadow-none transition duration-150 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-500/25 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn .av-icon, .button .av-icon, .av-btn .av-icon { @apply text-[0.95em]; }
+  /* Principal : ambre + texte bleu nuit (signature Atlas) */
+  .btn-primary, .button-primary, .btn-yellow, .av-btn--primary {
+    @apply border-accent-400 bg-accent-400 text-brand-900 shadow-[0_6px_16px_-6px_rgba(230,162,0,.55)] hover:border-accent-500 hover:bg-accent-500 hover:text-brand-950;
+  }
+  /* Bleu Majorelle */
+  .btn-blue, .btn-brand, .av-btn--brand {
+    @apply border-brand-700 bg-brand-700 text-white hover:border-brand-800 hover:bg-brand-800;
+  }
+  /* Secondaire : contour */
+  .btn-secondary, .btn-outline, .button-outline, .av-btn--outline, .av-btn--secondary {
+    @apply border-line-strong bg-white text-brand-700 hover:border-brand-300 hover:bg-brand-50;
+  }
+  .btn-light { @apply border-white/30 bg-white/10 text-white hover:bg-white/20; }
+  .btn-ghost, .button-ghost, .av-btn--ghost {
+    @apply border-transparent bg-transparent text-brand-700 hover:bg-brand-50;
+  }
+  .btn-danger, .button-danger, .av-btn--danger {
+    @apply border-red-600 bg-red-600 text-white hover:border-red-700 hover:bg-red-700;
+  }
+  .btn-danger-outline { @apply border-red-200 bg-white text-red-600 hover:border-red-300 hover:bg-red-50; }
+  .btn-success, .button-success {
+    @apply border-emerald-600 bg-emerald-600 text-white hover:border-emerald-700 hover:bg-emerald-700;
+  }
+  .btn-sm, .button-small, .av-btn--sm { @apply min-h-[2rem] rounded-lg px-3 py-1.5 text-[13px]; }
+  .btn-lg, .av-btn--lg { @apply min-h-[3rem] px-6 text-base; }
+
+  /* Boutons d'action dans les tableaux */
+  .action-btn {
+    @apply inline-grid h-9 w-9 place-items-center rounded-lg border border-line bg-white text-ink-muted transition hover:-translate-y-px hover:shadow-card;
+  }
+  .action-btn.action-view:hover { @apply border-brand-200 bg-brand-50 text-brand-700; }
+  .action-btn.action-edit:hover { @apply border-accent-200 bg-accent-50 text-accent-700; }
+  .action-btn.action-delete:hover { @apply border-red-200 bg-red-50 text-red-600; }
+  .row-actions-group { @apply inline-flex items-center gap-2; }
+
+  /* ---------- Cartes ---------- */
+  .card, .table-card, .form-card, .action-card, .chart-card, .kpi-card, .kpi, .offer-kpi, .av-card {
+    @apply rounded-2xl border border-line bg-white shadow-card;
+  }
+  .card-head, .card-heading, .section-head, .section-title {
+    @apply mb-4 flex items-start justify-between gap-4;
+  }
+  .card-head h2, .card-heading h2, .section-head h2, .section-title h2, .card > h2:first-child {
+    @apply m-0 text-lg font-bold tracking-tight text-ink;
+  }
+  .card-head p, .card-heading p, .section-head p, .section-title p {
+    @apply mb-0 mt-1 text-[13px] text-ink-muted;
+  }
+
+  /* ---------- En-têtes de page ---------- */
+  .eyebrow {
+    @apply mb-1 text-[11px] font-bold uppercase tracking-[0.16em] text-accent-600;
+  }
+  .page-head, .page-header {
+    @apply mb-6 flex flex-wrap items-end justify-between gap-4 p-0;
+  }
+  .page-head h1, .page-header h1, h1.page-title, .page-title h1 {
+    @apply m-0 text-[1.75rem] font-extrabold leading-tight tracking-tight text-ink;
+  }
+  .page-head p, .page-header p {
+    @apply mb-0 mt-1 text-sm text-ink-muted;
+  }
+
+  /* ---------- Badges & statuts ---------- */
+  .badge, .status {
+    @apply inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold leading-none ring-1 ring-inset;
+  }
+  .badge::before { content: ""; @apply h-1.5 w-1.5 shrink-0 rounded-full bg-current; }
+  .status i { @apply h-1.5 w-1.5 shrink-0 rounded-full bg-current; }
+  .badge, .badge-gray, .badge-neutral, .status.neutral { @apply bg-slate-100 text-slate-600 ring-slate-200; }
+  .badge-green, .badge-success, .status.success { @apply bg-emerald-50 text-emerald-700 ring-emerald-200; }
+  .badge-blue, .badge-info { @apply bg-brand-50 text-brand-700 ring-brand-100; }
+  .badge-amber, .badge-warning, .status.warning { @apply bg-amber-50 text-amber-700 ring-amber-200; }
+  .badge-red, .badge-danger, .status.danger { @apply bg-red-50 text-red-700 ring-red-200; }
+  .badge-purple, .badge-violet { @apply bg-violet-50 text-violet-700 ring-violet-200; }
+
+  /* Badges des modules partagés (réservations, paiements, tickets) : même rendu que .badge */
+  .bk-badge, .ticket-badge {
+    @apply inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold leading-none text-slate-600 ring-1 ring-inset ring-slate-200;
+  }
+  .bk-badge::before, .ticket-badge::before { content: ""; @apply h-1.5 w-1.5 shrink-0 rounded-full bg-current; }
+  .bk-CONFIRMED, .bk-PAID, .ticket-status-resolved { @apply bg-emerald-50 text-emerald-700 ring-emerald-200; }
+  .bk-COMPLETED, .ticket-status-open, .ticket-priority-medium { @apply bg-brand-50 text-brand-700 ring-brand-100; }
+  .bk-PENDING, .ticket-status-in_progress, .ticket-priority-high { @apply bg-amber-50 text-amber-700 ring-amber-200; }
+  .bk-CANCELLED, .bk-FAILED, .ticket-priority-urgent { @apply bg-red-50 text-red-700 ring-red-200; }
+  .bk-PROCESSING, .bk-PARTIALLY_REFUNDED { @apply bg-violet-50 text-violet-700 ring-violet-200; }
+  .bk-EXPIRED, .bk-REFUNDED, .ticket-status-closed, .ticket-priority-low { @apply bg-slate-100 text-slate-600 ring-slate-200; }
+
+  /* Niveau de disponibilité (fournisseur) : même pastille que les badges */
+  .level-pill {
+    @apply inline-flex w-fit items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold leading-none ring-1 ring-inset;
+  }
+  .level-pill::before { @apply h-1.5 w-1.5; }
+  .level-ok .level-pill { @apply bg-emerald-50 text-emerald-700 ring-emerald-200; }
+  .level-low .level-pill { @apply bg-amber-50 text-amber-700 ring-amber-200; }
+  .level-out .level-pill { @apply bg-red-50 text-red-700 ring-red-200; }
+
+  /* ---------- Indicateurs (KPI) ---------- */
+  .kpi-card, .kpi { @apply p-5; }
+  .kpi-icon, .icon-box, .round-icon {
+    @apply grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-brand-50 text-lg text-brand-700;
+  }
+  .kpi-icon.amber { @apply bg-accent-50 text-accent-700; }
+  .kpi-icon.green { @apply bg-emerald-50 text-emerald-600; }
+  .kpi-icon.violet { @apply bg-violet-50 text-violet-600; }
+  .kpi-icon.sky, .kpi-icon.blue { @apply bg-sky-50 text-sky-600; }
+  .kpi-number, .kpi-value, .kpi-card > strong, .kpi strong {
+    @apply text-2xl font-extrabold tracking-tight text-ink;
+  }
+
+  /* ---------- Tableaux : un seul style pour tous les tableaux de l'application ----------
+   * Conteneur : .table-card (ou ses équivalents historiques .bk-table-wrap, .ticket-table-wrapper).
+   * Pied : AtlasTablePagination (js/shared/pagination.js) -> .atlas-table-pagination.
+   * Un tableau de mise en page peut s'exclure avec la classe .av-table-plain. */
+  .table-card, .bk-table-wrap, .ticket-table-wrapper {
+    @apply overflow-hidden rounded-2xl border border-line bg-white shadow-card;
+  }
+  .table-wrap, .bk-table-wrap, .st-table-wrap { @apply overflow-x-auto; }
+  /* Conteneur suivi d'un pied de pagination séparé : les deux forment une seule carte */
+  :is(.table-card, .bk-table-wrap, .ticket-table-wrapper):has(+ .atlas-table-pagination) { @apply rounded-b-none border-b-0; }
+
+  :is(.av-main, .account-auth) table:not(.av-table-plain), table.data-table, table.ticket-table, table.st-table {
+    @apply w-full min-w-full border-collapse text-left text-[13px];
+  }
+  :is(.av-main, .account-auth) table:not(.av-table-plain) th,
+  :is(.av-main, .account-auth) table:not(.av-table-plain) thead td {
+    @apply whitespace-nowrap border-b border-line bg-slate-50 px-4 py-3 text-left text-[11px] font-bold uppercase tracking-wider text-ink-muted;
+  }
+  :is(.av-main, .account-auth) table:not(.av-table-plain) td {
+    @apply border-b border-line/70 px-4 py-3.5 align-middle text-[13px] text-ink-soft;
+    overflow-wrap: normal;
+  }
+  /* Première colonne (référence) toujours sur une ligne */
+  table.st-table td:first-child, .bk-table-wrap td:first-child { @apply whitespace-nowrap; }
+  :is(.av-main, .account-auth) table:not(.av-table-plain) tbody tr { @apply transition-colors; }
+  :is(.av-main, .account-auth) table:not(.av-table-plain) tbody tr:hover { @apply bg-brand-50/50; }
+  :is(.av-main, .account-auth) table:not(.av-table-plain) tbody tr:last-child td { @apply border-b-0; }
+  :is(.av-main, .account-auth) table:not(.av-table-plain) td strong { @apply font-semibold text-ink; }
+  :is(.av-main, .account-auth) table:not(.av-table-plain) td small { @apply mt-0.5 block text-xs text-ink-muted; }
+  :is(.av-main, .account-auth) table:not(.av-table-plain) :is(th, td).text-right { text-align: right; }
+  .th-center, .table-actions-cell { @apply text-center; }
+  /* Tickets : référence sur une ligne, sujet sur plusieurs lignes, aperçu tronqué */
+  table.ticket-table td:first-child { @apply whitespace-nowrap; }
+  table.ticket-table td:nth-child(2) { @apply min-w-[16rem] max-w-[26rem] whitespace-normal; }
+  table.ticket-table td:nth-child(2) small { @apply line-clamp-1; }
+  .booking-ref, .code { @apply font-mono text-[12.5px] font-bold text-brand-700; }
+
+  /* ---------- Pagination des tableaux (AtlasTablePagination) ---------- */
+  .atlas-table-pagination {
+    @apply flex flex-wrap items-center justify-between gap-3 rounded-b-2xl border border-line bg-white px-4 py-3 text-[13px] text-ink-muted shadow-card;
+  }
+  /* À l'intérieur d'une carte de tableau : simple séparateur */
+  :is(.table-card, .bk-table-wrap, .ticket-table-wrapper) .atlas-table-pagination {
+    @apply rounded-none border-0 border-t border-line shadow-none;
+  }
+  .atlas-pagination-info { @apply font-medium; }
+  /* Libellé et sélecteur toujours côte à côte, quel que soit le module (ex. .bk-module label en colonne) */
+  .atlas-table-pagination .atlas-pagination-controls label {
+    @apply m-0 flex flex-row items-center gap-2 whitespace-nowrap text-[13px] font-medium text-ink-muted;
+  }
+  .atlas-table-pagination .atlas-pagination-controls select {
+    @apply m-0 h-8 min-h-0 w-auto rounded-lg border border-line bg-white py-0 pl-2.5 pr-8 text-[13px] font-semibold text-ink shadow-none;
+  }
+  .atlas-pagination-controls, .atlas-pagination-controls label, .atlas-page-buttons { @apply flex items-center gap-2; }
+  .atlas-pagination-controls label { @apply whitespace-nowrap font-medium text-ink-muted; }
+  .atlas-pagination-controls select, .page-size-select {
+    @apply h-8 min-h-0 rounded-lg border border-line bg-white py-0 pl-2.5 pr-8 text-[13px] font-semibold text-ink shadow-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20;
+  }
+  .atlas-page-buttons { @apply gap-1; }
+  .atlas-page-buttons button {
+    @apply grid h-8 min-w-[2rem] place-items-center rounded-lg border border-line bg-white px-2 text-[13px] font-semibold text-ink-soft transition hover:border-brand-300 hover:bg-brand-50 hover:text-brand-700 disabled:pointer-events-none disabled:opacity-40;
+  }
+  .atlas-page-buttons button.active { @apply border-brand-700 bg-brand-700 text-white hover:bg-brand-700 hover:text-white; }
+  .atlas-pagination-dots { @apply px-1 text-ink-faint; }
+
+  /* Pagination des grilles (catalogue) : même boutons */
+  .pagination {
+    @apply flex flex-wrap items-center justify-center gap-1 py-4 text-[13px] text-ink-muted;
+  }
+  .pagination button {
+    @apply grid h-8 min-w-[2rem] place-items-center rounded-lg border border-line bg-white px-2 text-[13px] font-semibold text-ink-soft transition hover:border-brand-300 hover:bg-brand-50 hover:text-brand-700 disabled:pointer-events-none disabled:opacity-40;
+  }
+  .pagination button.active { @apply border-brand-700 bg-brand-700 text-white; }
+
+  /* ---------- Formulaires (espaces connectés) ---------- */
+  .av-field-control,
+  .av-main :is(input:not([type]), input[type="text"], input[type="email"], input[type="search"], input[type="number"],
+    input[type="date"], input[type="datetime-local"], input[type="time"], input[type="password"], input[type="tel"],
+    input[type="url"], select, textarea):not(:is(.search-field, .searchbar, .quick-search, .input-icon, .field-icon, .number-field, .av-cur-switcher, .atlas-pagination-controls) *) {
+    @apply min-h-[2.625rem] rounded-xl border border-line-strong bg-white px-3.5 py-2 text-sm text-ink shadow-[inset_0_1px_1px_rgba(15,27,61,.03)] outline-none transition placeholder:text-ink-faint focus:border-brand-500 focus:ring-4 focus:ring-brand-500/15 disabled:bg-slate-50 disabled:text-ink-muted;
+  }
+  .av-main textarea { @apply min-h-[6rem] leading-relaxed; }
+  .av-main select { @apply pr-9; }
+  /* Champs avec icône : le conteneur porte la bordure */
+  .search-field, .searchbar, .quick-search, .input-icon, .field-icon, .number-field {
+    @apply flex min-h-[2.625rem] items-center gap-2.5 rounded-xl border border-line-strong bg-white px-3.5 text-ink-faint transition focus-within:border-brand-500 focus-within:ring-4 focus-within:ring-brand-500/15;
+  }
+  :is(.search-field, .searchbar, .quick-search, .input-icon, .field-icon, .number-field) input {
+    @apply min-w-0 flex-1 border-0 bg-transparent p-0 text-sm text-ink shadow-none outline-none ring-0 placeholder:text-ink-faint;
+  }
+  .form-field > span, .field label, .card-form label, .av-label, .av-field__label {
+    @apply mb-1.5 block text-[13px] font-semibold text-ink-soft;
+  }
+  .field-error, .av-field-error { @apply mt-1 text-xs font-medium text-red-600; }
+
+  /* ---------- Onglets & filtres rapides ---------- */
+  .av-main :is(.tabbar, .tabs) { @apply inline-flex gap-1 rounded-xl bg-slate-100 p-1; }
+  .av-main :is(.tabbar, .tabs) button {
+    @apply rounded-lg border-0 bg-transparent px-4 py-2 text-[13px] font-semibold text-ink-muted transition hover:text-ink;
+  }
+  .av-main :is(.tabbar, .tabs) button.active { @apply bg-white text-brand-700 shadow-card; }
+  .chip, .chips button, .chips > span {
+    @apply inline-flex items-center gap-1.5 rounded-full border border-line bg-white px-3 py-1.5 text-[13px] font-medium text-ink-soft transition hover:border-brand-300 hover:text-brand-700;
+  }
+  .chip.active, .chips button.active { @apply border-brand-700 bg-brand-700 text-white; }
+
+  /* ---------- Fenêtres modales ---------- */
+  .modal-backdrop {
+    @apply fixed inset-0 z-[60] grid place-items-center bg-brand-950/55 p-4 backdrop-blur-sm;
+  }
+  .modal, .modal-box {
+    @apply max-h-[90vh] overflow-y-auto rounded-3xl border border-line bg-white text-ink shadow-pop animate-fade-in;
+  }
+  .modal h2, .modal-box h2 { @apply text-xl font-bold tracking-tight text-ink; }
+  .modal-actions { @apply flex flex-wrap items-center justify-end gap-2 border-t border-line pt-4; }
+
+  /* ---------- Notifications éphémères ---------- */
+  .toast {
+    @apply rounded-2xl border border-line bg-white text-sm text-ink shadow-pop;
+  }
+
+  /* ---------- États vides ---------- */
+  .empty-state, .av-empty-state { @apply text-center text-ink-muted; }
+  .empty-state h2, .av-empty-state h2, .av-empty-state h3 { @apply text-lg font-bold text-ink; }
+  .empty-state p, .av-empty-state p { @apply text-sm text-ink-muted; }
+
+  /* ---------- Avatars ---------- */
+  .avatar {
+    @apply grid h-9 w-9 shrink-0 place-items-center rounded-full bg-brand-50 text-xs font-bold uppercase text-brand-700;
+  }
+  .avatar.amber { @apply bg-accent-400 text-brand-900; }
+  .avatar.small { @apply h-8 w-8 text-[11px]; }
+  .avatar.big { @apply h-14 w-14 text-base; }
+
+
+/* -----------------------------------------------------------------------
+ * Réservations : type de prestation, contact client, séjour hôtelier,
+ * raccourcis d'arrivées ; jauge d'occupation du tableau de bord.
+ * --------------------------------------------------------------------- */
+.bk-type { @apply mr-1 mb-1 inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-brand-50 px-2 py-0.5 text-[11px] font-semibold text-brand-700 ring-1 ring-inset ring-brand-100; }
+.bk-item .bk-type { @apply mb-1.5; }
+.bk-contact { @apply mb-4 grid gap-3 rounded-xl border border-atlas-border bg-slate-50 p-4 sm:grid-cols-2; }
+.bk-contact p { @apply m-0 flex flex-col gap-0.5 text-[13px]; }
+.bk-contact span { @apply text-[11px] font-semibold uppercase tracking-wide text-atlas-muted; }
+.bk-contact a { @apply font-semibold text-brand-700 no-underline hover:underline; }
+.bk-contact q { @apply italic text-atlas-ink; }
+.bk-stay { @apply my-1 flex flex-wrap gap-x-5 gap-y-1 text-[13px] text-atlas-muted; }
+.bk-stay strong { @apply font-semibold capitalize text-atlas-ink; }
+.bk-quick { @apply mb-3 flex flex-wrap items-center gap-2 text-[12px] text-atlas-muted; }
+.bk-quick > span { @apply font-semibold; }
+.bk-quick button { @apply cursor-pointer rounded-full border border-atlas-border bg-white px-3 py-1 text-[12px] font-semibold text-atlas-royal transition hover:border-brand-300 hover:bg-brand-50; }
+.bk-quick button.active { @apply border-brand-600 bg-brand-600 text-white; }
+.bk-table-wrap td small, table.st-table td small { @apply block text-[11px] text-atlas-muted; }
+.st-meter { @apply mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-100; }
+.st-meter > span { @apply block h-full rounded-full bg-brand-600; }
+
+/* Planning d'occupation hôtelier (espace fournisseur > Disponibilités) */
+.occ-card { @apply p-5; }
+.occ-head { @apply mb-4 flex flex-wrap items-start justify-between gap-3; }
+.occ-head h2 { @apply m-0 flex items-center gap-2 text-[16px] font-bold text-atlas-ink; }
+.occ-head p { @apply mt-1 mb-0 text-[12px] text-atlas-muted; }
+.occ-controls { @apply flex flex-wrap items-center gap-2; }
+.occ-range { @apply text-[12px] font-semibold capitalize text-atlas-royal; }
+table.occ-grid { @apply w-full border-separate text-center text-[12px]; border-spacing: 3px; }
+table.occ-grid thead th { @apply whitespace-nowrap px-1 pb-1 text-[10.5px] font-semibold capitalize text-atlas-muted; }
+table.occ-grid th.occ-weekend { @apply text-accent-700; }
+table.occ-grid .occ-room { @apply sticky left-0 z-[1] min-w-[170px] bg-white pr-3 text-left; }
+table.occ-grid tbody .occ-room strong { @apply block text-[12.5px] text-atlas-ink; }
+table.occ-grid tbody .occ-room small { @apply block text-[11px] font-normal text-atlas-muted; }
+.occ-cell { @apply min-w-[46px] rounded-md px-1 py-1.5 font-semibold leading-tight; }
+.occ-cell strong { @apply text-[13px]; }
+.occ-cell small { @apply text-[10px] font-medium opacity-70; }
+.occ-free { @apply bg-emerald-50 text-emerald-700; }
+.occ-mid { @apply bg-brand-50 text-brand-700; }
+.occ-high { @apply bg-amber-50 text-amber-700; }
+.occ-full { @apply bg-red-50 text-red-700; }
+.occ-closed { @apply bg-slate-100 text-slate-400; }
+tr.occ-inactive .occ-cell { @apply opacity-50; }
+.occ-legend { @apply mt-3 flex flex-wrap gap-2 text-[11px]; }
+.occ-legend span { @apply rounded-full px-2.5 py-0.5 font-semibold; }
+
+.bk-stack { display: flex; flex-direction: column; align-items: flex-start; gap: .35rem; }
+
+/* Filtres des réservations : champs extensibles, actions toujours groupées à droite sur la même ligne */
+.bk-filters label { flex: 1 1 130px; min-width: 0; }
+.bk-filters label :is(input, select) { width: 100%; }
+.bk-filter-actions { display: flex; gap: .5rem; align-items: center; flex: 0 0 auto; margin-left: auto; }
+.bk-filter-actions .bk-button { white-space: nowrap; }
+.bk-empty > span { display: inline-grid; place-items: center; width: 64px; height: 64px; border-radius: 999px; background: #eef4ff; font-size: 26px; }
+.bk-empty h3 { margin: 14px 0 4px; }
+.occ-nav { @apply inline-flex items-center overflow-hidden rounded-xl border border-atlas-border bg-white; }
+.occ-nav button { @apply grid h-10 w-10 place-items-center text-atlas-royal transition hover:bg-brand-50; }
+.occ-nav .occ-range { @apply min-w-[210px] border-x border-atlas-border px-3 text-center leading-10; }
+
+/* Modules partagés intégrés sous un en-tête de page (espace fournisseur) : on masque leur propre titre */
+.embedded-module .bk-heading,
+.embedded-module > h1,
+.embedded-module > .page-title { display: none; }
+.embedded-module .bk-tabs { margin-top: 0; }
+.embedded-module .account-tabs { margin-top: 0; }
+.embedded-module .account-card h2 { font-size: 18px; margin-bottom: 18px; }
+.embedded-module .account-card h3 { font-size: 15px; font-weight: 700; margin: 22px 0 10px; }
+#tickets-module td:last-child { white-space: nowrap; }
+
+/* Planning : 14 nuits tiennent dans la carte (colonnes fluides, en-tête sur deux lignes) */
+table.occ-grid { table-layout: fixed; }
+table.occ-grid .occ-room { width: 168px; min-width: 0; }
+table.occ-grid thead th span { display: block; font-weight: 500; }
+table.occ-grid thead th strong { display: block; font-weight: 700; color: inherit; }
+.occ-cell { min-width: 0; }
+
+/* Filtres de « Disponibilités » : largeur adaptée au nombre réel de filtres */
+.card.inventory-filters { display: flex; flex-wrap: wrap; }
+.card.inventory-filters .search-field { flex: 2 1 240px; }
+.card.inventory-filters .control { flex: 1 1 160px; width: auto; }
+.card.inventory-filters #inventory-reset { flex: 0 0 auto; }
+.card.inventory-filters #inventory-period { flex-basis: 200px; }
+.account-field small, .account-card .account-grid > small { font-size: 11.5px; color: #667085; }
+
+/* Détail de réservation (fenêtre) : bouton de fermeture fixé en haut à droite, sans chevaucher le statut */
+.bk-dialog.bk-wide { position: relative; padding-top: 34px; }
+.bk-dialog .bk-close { position: absolute; top: 18px; right: 18px; float: none; display: grid; place-items: center; line-height: 1; z-index: 2; }
+.bk-dialog.bk-wide .bk-detail > header { padding-right: 56px; align-items: flex-start; }
+.bk-dialog.bk-wide .bk-detail > header .bk-badge { margin-top: 30px; }
+
+/* Disponibilités hôtelier : alertes du planning et périodes de vente par chambre */
+.occ-alerts { @apply mb-3 grid gap-2; }
+.occ-alerts:empty { display: none; }
+.occ-alert { @apply m-0 flex items-start gap-2.5 rounded-xl px-3.5 py-2.5 text-[12.5px] leading-5; }
+.occ-alert .av-icon { @apply mt-0.5 shrink-0; }
+.occ-alert--danger { @apply bg-red-50 text-red-800; }
+.occ-alert--warning { @apply bg-amber-50 text-amber-800; }
+.occ-alert--info { @apply bg-brand-50 text-brand-800; }
+.occ-alert--ok { @apply bg-emerald-50 text-emerald-800; }
+.sp-card { @apply p-5; }
+.sp-head { @apply mb-4 flex flex-wrap items-start justify-between gap-3; }
+.sp-head h2 { @apply m-0 flex items-center gap-2 text-[16px] font-bold text-atlas-ink; }
+.sp-head p { @apply mt-1 mb-0 text-[12px] text-atlas-muted; }
+table.sp-table td small { @apply mt-0.5 block text-[11px] text-atlas-muted; }
+table.sp-table td.sp-room { @apply border-r border-atlas-border bg-slate-50/60 align-top; min-width: 190px; }
+table.sp-table tr.sp-inactive td { @apply opacity-60; }
+
+/* Devise unique (MAD) : plus de sélecteur, les emplacements de la barre du haut restent vides */
+[id$="-i18n-container"]:empty, .av-i18n-controls:empty { display: none; }
+
+/* Arrivée des clients (espace hôtelier) */
+.bk-ARRIVED { @apply bg-teal-50 text-teal-700 ring-teal-200; }
+.bk-NOSHOW { @apply bg-red-50 text-red-700 ring-red-200; }
+.bk-button.bk-success { background: #087353; border-color: #087353; color: #fff; }
+.bk-arrival { @apply mb-3 flex items-center gap-2 rounded-xl px-4 py-2.5 text-[13px] font-semibold; }
+.bk-arrival--in { @apply bg-teal-50 text-teal-800; }
+.bk-arrival--noshow { @apply bg-red-50 text-red-800; }
+.bk-actions .bk-button { gap: .45rem; }
+
+/* Planning : cases modifiables */
+.occ-cell.occ-edit { cursor: pointer; transition: box-shadow .15s, transform .15s; }
+.occ-cell.occ-edit:hover { box-shadow: inset 0 0 0 2px #1965c4; }
+.nights-choice { @apply m-0 flex flex-wrap gap-4 rounded-xl border border-atlas-border p-3 text-[13px] font-semibold; }
+.nights-choice label { @apply flex items-center gap-2; }
+#nights-form .field span { @apply mb-1 block text-[12px] font-semibold text-atlas-ink; }
+
+/* Réception (arrivées, départs, clients présents) */
+.rc-controls { @apply flex flex-wrap items-center gap-2; }
+.rc-controls .occ-nav input { @apply h-10 border-0 px-2 text-[13px] font-semibold text-atlas-royal; border-left: 1px solid #e5e9f0; border-right: 1px solid #e5e9f0; }
+.rc-kpis { @apply mb-4 grid gap-3; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+.rc-kpis > div { @apply rounded-2xl border border-atlas-border bg-white p-4; }
+.rc-kpis span { @apply block text-[12px] text-atlas-muted; }
+.rc-kpis strong { @apply mt-1 block text-[24px] font-bold text-atlas-ink; }
+.rc-kpis small { @apply text-[11px] text-atlas-muted; }
+.rc-card { @apply mb-4 p-5; }
+.rc-head { @apply mb-3 flex items-center gap-2; }
+.rc-head h2 { @apply m-0 flex items-center gap-2 text-[16px] font-bold text-atlas-ink; }
+.rc-count { @apply grid h-6 min-w-[1.5rem] place-items-center rounded-full bg-brand-50 px-2 text-[12px] font-bold text-brand-700; }
+.rc-empty { @apply m-0 rounded-xl bg-slate-50 px-4 py-6 text-center text-[13px] text-atlas-muted; }
+.rc-actions { @apply flex flex-wrap justify-end gap-1.5; }
+.rc-actions .rc-collect { background: #087353; border-color: #087353; color: #fff; }
+table.rc-table td:last-child { @apply text-right; }
+
+/* Avis clients */
+.rv-top { @apply mb-4 grid items-center gap-6 p-5; grid-template-columns: 160px 1fr 200px; }
+.rv-score { @apply text-center; }
+.rv-score strong { @apply block text-[40px] font-extrabold leading-none text-atlas-ink; }
+.rv-score small { @apply mt-1 block text-[12px] text-atlas-muted; }
+.rv-stars { @apply text-[15px] tracking-wider text-amber-400; }
+.rv-stars span { @apply text-slate-200; }
+.rv-dist { @apply grid gap-1.5; }
+.rv-bar { @apply grid items-center gap-2 text-[12px] text-atlas-muted; grid-template-columns: 34px 1fr 28px; }
+.rv-bar div { @apply h-2 overflow-hidden rounded-full bg-slate-100; }
+.rv-bar i { @apply block h-full rounded-full bg-amber-400; }
+.rv-todo { @apply rounded-xl bg-amber-50 p-4 text-center text-[13px] text-amber-800; }
+.rv-todo strong { @apply block text-[24px]; }
+.rv-item { @apply mb-3 p-5; }
+.rv-item header { @apply mb-2 flex items-start justify-between gap-3; }
+.rv-item header > div { @apply flex flex-wrap items-center gap-2; }
+.rv-item header small { @apply w-full text-[11px] text-atlas-muted; }
+.rv-item h3 { @apply m-0 mb-1 text-[14px] font-bold; }
+.rv-item > p { @apply m-0 text-[13px] leading-6 text-ink-soft; }
+.rv-reply { @apply mt-3 rounded-xl border-l-4 border-brand-600 bg-brand-50/60 p-3 text-[13px]; }
+.rv-reply p { @apply my-1; }
+.rv-form { @apply mt-3 grid gap-2; }
+.rv-form textarea { @apply min-h-[80px] w-full rounded-xl border border-atlas-border p-3 text-[13px]; }
+@media (max-width: 760px) { .rv-top { grid-template-columns: 1fr; } }
+
+/* Impression de la page Réception : seul le contenu */
+@media print {
+  .av-sidebar, .av-topbar, .rc-controls, .rc-actions, #sidebar, header.av-topbar { display: none !important; }
+  .av-main, main { margin: 0 !important; padding: 0 !important; }
+}
+#nights-form .control { width: 100%; min-width: 0; }
+#nights-form .grid > label { min-width: 0; }
+
+/* Mobile et tablette : tableaux larges consultables par défilement horizontal, actions sur leur propre ligne */
+@media (max-width: 900px) {
+  table.occ-grid { min-width: 820px; }
+  table.sp-table { min-width: 720px; }
+  table.rc-table { min-width: 760px; }
+  .occ-head, .sp-head { flex-direction: column; align-items: stretch; }
+  .occ-controls { width: 100%; }
+  .occ-controls .control { flex: 1 1 100%; }
+  .occ-nav { width: 100%; }
+  .occ-nav .occ-range { flex: 1; min-width: 0; }
+  .rc-controls { width: 100%; }
+  .rc-controls .occ-nav input { flex: 1; min-width: 0; }
+  .sp-head .btn { width: 100%; justify-content: center; }
+}
+@media (max-width: 640px) {
+  .bk-filter-actions { flex: 1 1 100%; margin-left: 0; }
+  .bk-filter-actions .bk-button { flex: 1; }
+  .bk-filters label { flex: 1 1 100%; }
+  .page-header { flex-direction: column; align-items: stretch; gap: 12px; }
+  .page-header h1 { font-size: 24px; }
+}
+@media (max-width: 900px) {
+  table.sp-table td:not(.sp-room), table.rc-table td { white-space: nowrap; }
+}
+@media (max-width: 640px) {
+  .rc-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .rc-kpis strong { font-size: 20px; }
+}
+/* Tableau de bord hôtelier : 6 indicateurs sur une grille 3 × 2 */
+.st-kpis.st-kpis--six { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 900px) { .st-kpis.st-kpis--six { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 520px) { .st-kpis.st-kpis--six { grid-template-columns: 1fr; } }
+
+/* Catalogue : informations clés par type d'offre et unité de prix */
+.result-facts { @apply mt-2 grid gap-1.5; }
+.result-facts .facts-line { @apply flex flex-wrap gap-1.5; }
+.result-facts .fact { @apply inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-1 text-[12px] font-medium text-ink-soft; }
+.result-facts .fact .ico, .result-facts .fact .av-icon { @apply text-[11px] text-brand-700; }
+.flight-leg { @apply flex flex-wrap items-baseline gap-x-2 text-[13px] text-atlas-ink; }
+.flight-leg strong { @apply text-[17px] font-bold; }
+.flight-leg span { @apply text-[12px] font-semibold text-atlas-muted; }
+.flight-leg i { @apply not-italic text-brand-700; }
+.flight-leg small { @apply ml-1 text-[12px] capitalize text-atlas-muted; }
+.result-side .price-unit { @apply block text-right text-[12px] text-atlas-muted; }
+.result-side .stay-estimate { @apply mt-1 block text-right text-[12px] text-atlas-muted; }
+.result-side .stay-estimate strong { @apply text-atlas-ink; }

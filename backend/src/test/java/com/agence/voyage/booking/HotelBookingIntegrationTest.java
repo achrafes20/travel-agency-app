@@ -240,9 +240,11 @@ class HotelBookingIntegrationTest {
     @DisplayName("Capacité épuisée lors de séjours qui se chevauchent : InsufficientCapacityException levée")
     void testCapacityExceededThrowsInsufficientCapacityException() {
         // La chambre standard a une capacité de 2 chambres.
-        // Client 1 réserve les 2 chambres du J+10 au J+15
+        // Client 1 veut les 2 chambres du J+10 au J+15 ; client 2 une chambre du J+12 au J+18.
         LocalDate checkIn1 = today.plusDays(10);
         LocalDate checkOut1 = today.plusDays(15);
+        LocalDate checkIn2 = today.plusDays(12);
+        LocalDate checkOut2 = today.plusDays(18);
 
         CartItemRequest req1 = new CartItemRequest();
         req1.setOfferId(hotel.getId());
@@ -251,12 +253,6 @@ class HotelBookingIntegrationTest {
         req1.setCheckOutDate(checkOut1);
         req1.setRooms(2);
         req1.setQuantity(2);
-        cartService.addItem(client.getId(), req1);
-        bookingService.createFromCart(client.getId(), new CreateBookingRequest(PaymentMethod.ONLINE, "+212600000000", "Réservation 1"));
-
-        // Client 2 tente de réserver 1 chambre avec un chevauchement partiel (du J+12 au J+18)
-        LocalDate checkIn2 = today.plusDays(12);
-        LocalDate checkOut2 = today.plusDays(18);
 
         CartItemRequest req2 = new CartItemRequest();
         req2.setOfferId(hotel.getId());
@@ -265,11 +261,20 @@ class HotelBookingIntegrationTest {
         req2.setCheckOutDate(checkOut2);
         req2.setRooms(1);
         req2.setQuantity(1);
-        cartService.addItem(client2.getId(), req2);
 
-        // La réservation doit être refusée car les nuits 12, 13 et 14 sont complètes (2/2)
+        // Les deux paniers sont acceptés tant que les chambres sont libres…
+        cartService.addItem(client.getId(), req1);
+        cartService.addItem(client2.getId(), req2);
+        // …puis le client 1 réserve les 2 chambres en premier.
+        bookingService.createFromCart(client.getId(), new CreateBookingRequest(PaymentMethod.ONLINE, "+212600000000", "Réservation 1"));
+
+        // Paiement du client 2 refusé : les nuits 12, 13 et 14 sont désormais complètes (2/2).
         assertThrows(InsufficientCapacityException.class, () ->
                 bookingService.createFromCart(client2.getId(), new CreateBookingRequest(PaymentMethod.ONLINE, "+212600000001", "Réservation 2 concurrente")));
+
+        // Et un nouvel ajout au panier sur ces nuits est refusé immédiatement, avant tout paiement.
+        cartService.clear(client2.getId());
+        assertThrows(InsufficientCapacityException.class, () -> cartService.addItem(client2.getId(), req2));
     }
 
     @Test
@@ -439,11 +444,9 @@ class HotelBookingIntegrationTest {
         reqFail.setCheckOutDate(checkOut);
         reqFail.setRooms(1);
         reqFail.setQuantity(1);
-        cartService.addItem(client.getId(), reqFail);
 
-        assertThrows(InsufficientCapacityException.class, () ->
-                bookingService.createFromCart(client.getId(),
-                        new CreateBookingRequest(PaymentMethod.ONLINE, "+212600000000", "Devrait échouer")));
+        // Chambre complète : refusée dès l'ajout au panier (la recherche l'exclut aussi, voir ci-dessus).
+        assertThrows(InsufficientCapacityException.class, () -> cartService.addItem(client.getId(), reqFail));
     }
 
     @Test

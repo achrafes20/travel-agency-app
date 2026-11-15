@@ -33,6 +33,7 @@ public class OfferResponse {
     private Integer availableCapacity;
 
     public static class AvailabilityView {
+        private Long id;
         private LocalDateTime startAt;
         private LocalDateTime endAt;
         private Integer capacity;
@@ -41,6 +42,7 @@ public class OfferResponse {
 
         public static AvailabilityView from(OfferAvailability a) {
             AvailabilityView v = new AvailabilityView();
+            v.id = a.getId();
             v.startAt = a.getStartAt();
             v.endAt = a.getEndAt();
             v.capacity = a.getCapacity();
@@ -49,6 +51,7 @@ public class OfferResponse {
             return v;
         }
 
+        public Long getId() { return id; }
         public LocalDateTime getStartAt() { return startAt; }
         public LocalDateTime getEndAt() { return endAt; }
         public Integer getCapacity() { return capacity; }

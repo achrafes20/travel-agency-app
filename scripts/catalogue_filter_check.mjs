@@ -63,26 +63,35 @@ try {
     }, type);
   }
 
+  // Attentes calculées depuis l'API : le script reste valable si le jeu de démonstration évolue.
+  const catalogue = await page.evaluate(async () => {
+    const response = await fetch(`${window.APP_CONFIG?.apiBase || "http://127.0.0.1:8080"}/api/offers/search?size=100`);
+    return (await response.json()).content;
+  });
+  const expectCount = async (expected, message) => {
+    const text = await page.$eval("#result-count", (element) => element.textContent);
+    assert.equal(Number(text.match(/\d+/)?.[0] ?? -1), expected, `${message} (attendu ${expected}, affiché « ${text} »)`);
+  };
+  const checkFirst = (name) => page.$eval(`input[name="${name}"]`, (input) => {
+    input.checked = true;
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+    return input.value;
+  });
+
   await selectType("Hôtels & Riads");
   await page.$eval('input[name="hotelStars"][value="5"]', (input) => {
     input.checked = true;
     input.dispatchEvent(new Event("change", { bubbles: true }));
   });
-  assert.match(await page.$eval("#result-count", (element) => element.textContent), /^2 offres/, "Le filtre hôtel 5 étoiles doit conserver les deux hôtels concernés");
+  await expectCount(catalogue.filter((offer) => offer.type === "HOTEL" && offer.stars === 5).length, "Le filtre 5 étoiles doit conserver exactement les hôtels 5 étoiles");
 
   await selectType("Vols");
-  await page.$eval('input[name="airline"][value="Air Arabia"]', (input) => {
-    input.checked = true;
-    input.dispatchEvent(new Event("change", { bubbles: true }));
-  });
-  assert.match(await page.$eval("#result-count", (element) => element.textContent), /^1 offre/, "Le filtre Air Arabia doit conserver le vol concerné");
+  const airline = await checkFirst("airline");
+  await expectCount(catalogue.filter((offer) => offer.type === "FLIGHT" && offer.airline === airline).length, `Le filtre « ${airline} » doit conserver ses vols`);
 
   await selectType("Location de voiture");
-  await page.$eval('input[name="carBrand"][value="Toyota"]', (input) => {
-    input.checked = true;
-    input.dispatchEvent(new Event("change", { bubbles: true }));
-  });
-  assert.match(await page.$eval("#result-count", (element) => element.textContent), /^2 offres/, "Le filtre Toyota doit conserver les deux voitures concernées");
+  const brand = await checkFirst("carBrand");
+  await expectCount(catalogue.filter((offer) => offer.type === "CAR" && offer.brand === brand).length, `Le filtre « ${brand} » doit conserver ses voitures`);
 
   await page.click("#clear-filters");
   await page.type("#city-filter", "Casa");
@@ -91,7 +100,7 @@ try {
   assert.equal(await page.$$("#filter-city-suggestions .city-item").then((items) => items.length), 1, "La réponse API doit produire une suggestion de ville");
   await page.click("#filter-city-suggestions .city-item");
   assert.equal(await page.$eval("#city-filter", (input) => input.value), "Casablanca", "La ville doit provenir de la suggestion API");
-  assert.match(await page.$eval("#result-count", (element) => element.textContent), /^4 offres/, "Casablanca doit filtrer les quatre offres correspondantes");
+  await expectCount(catalogue.filter((offer) => (offer.cityName || "").toLowerCase().includes("casablanca")).length, "Casablanca doit filtrer les offres correspondantes");
 
   const price = await page.$eval("#price-filter", (input) => ({ min: Number(input.min), max: Number(input.max), value: Number(input.value) }));
   assert.equal(price.value, price.max, "Le prix initial ne doit exclure aucune offre");

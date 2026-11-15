@@ -1,0 +1,169 @@
+/*
+ * Structure commune des 4 espaces connectés (client, fournisseur, agent, admin) :
+ * barre du haut, menu latéral, zone principale, menus déroulants.
+ * Chaque espace garde ses identifiants (#sidebar, #main-nav…) mais porte ces classes.
+ */
+/* Hors @layer : règles toujours émises (classes parfois construites dynamiquement en JS). */
+
+  /* ---------- Barre du haut ---------- */
+  .av-topbar {
+    @apply fixed inset-x-0 top-0 z-40 flex h-16 items-center bg-gradient-to-r from-brand-900 via-brand-800 to-brand-700 text-white shadow-[0_2px_16px_rgba(6,26,66,.25)];
+  }
+  .av-topbar__brand {
+    @apply flex h-16 w-64 shrink-0 items-center gap-2 bg-brand-950/40 px-4 transition-all duration-200;
+  }
+  .av-topbar__brand.collapsed { @apply w-20 px-3; }
+  .av-topbar__brand.collapsed .av-topbar__logo { @apply hidden; }
+  .av-topbar__logo { @apply flex items-center border-0 bg-transparent p-0; }
+  .av-topbar__logo img, .av-topbar .app-logo { @apply block h-10 w-auto object-contain; }
+  .av-topbar__actions { @apply ml-auto flex h-full items-center gap-3 pr-6; }
+  .av-topbar__divider { @apply h-7 w-px bg-white/20; }
+
+  .av-iconbtn {
+    @apply relative grid h-10 w-10 place-items-center rounded-xl border-0 bg-white/10 text-white transition hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-400;
+  }
+  .av-iconbtn--plain { @apply bg-transparent hover:bg-white/10; }
+  /* Pastille de compteur (notifications, panier) */
+  .av-iconbtn .ntf-count, .av-topbar .badge-count, .av-iconbtn .count, .av-iconbtn [data-count] {
+    @apply absolute -right-1.5 -top-1.5 grid h-5 min-w-[1.25rem] place-items-center rounded-full bg-accent-400 px-1 text-[10px] font-extrabold text-brand-900 ring-2 ring-brand-800;
+  }
+
+  .av-account {
+    @apply flex items-center gap-3 rounded-xl border-0 bg-transparent py-1 pl-1 pr-2 text-left text-white transition hover:bg-white/10;
+  }
+  .av-account strong { @apply block text-[13px] font-bold leading-tight text-white; }
+  .av-account small { @apply mt-0.5 block text-[11px] font-medium leading-tight text-white/70; }
+  .av-account > .av-icon:last-child { @apply text-xs text-white/70; }
+
+  .av-avatar {
+    @apply grid h-9 w-9 shrink-0 place-items-center rounded-full bg-accent-400 text-xs font-extrabold uppercase tracking-wide text-brand-900;
+  }
+  .av-avatar--soft { @apply bg-brand-50 text-brand-700; }
+  .av-avatar--lg { @apply h-12 w-12 text-sm; }
+
+  /* Sélecteur de devise dans la barre du haut : même pilule dans tous les espaces */
+  .av-topbar .av-cur-btn {
+    @apply inline-flex h-10 items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-3 text-sm font-semibold text-white shadow-none transition hover:bg-white/20;
+  }
+  .av-topbar .av-cur-btn .av-icon-chevron { @apply text-white/70; }
+  /* Site public : même pilule de devise que dans les espaces connectés */
+  .topbar .av-i18n-controls .av-cur-btn {
+    @apply inline-flex h-10 items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-3 text-sm font-semibold text-white shadow-none transition hover:bg-white/20;
+  }
+  .topbar .av-i18n-controls .av-cur-btn .av-icon-chevron { @apply text-white/70; }
+
+  /* ---------- Menus déroulants ---------- */
+  .av-dropdown {
+    @apply absolute right-0 top-[calc(100%+0.75rem)] z-50 w-64 overflow-hidden rounded-2xl border border-line bg-white text-ink shadow-pop animate-fade-in;
+  }
+  .av-dropdown--wide { @apply w-[380px]; }
+  .av-dropdown__head { @apply border-b border-line px-4 py-3; }
+  .av-dropdown__head strong, .av-dropdown__head p:first-child { @apply block text-sm font-bold text-ink; }
+  .av-dropdown__head small, .av-dropdown__head p + p { @apply block truncate text-xs text-ink-muted; }
+  .av-dropdown button, .av-dropdown a.av-dropdown__item {
+    @apply flex w-full items-center gap-3 border-0 bg-transparent px-4 py-2.5 text-left text-sm font-medium text-ink-soft no-underline transition hover:bg-canvas hover:text-brand-700;
+  }
+  .av-dropdown hr { @apply my-1 border-line; }
+  .av-dropdown .danger-text, .av-dropdown .logout, .av-dropdown #logout, .av-dropdown #logout-button {
+    @apply text-red-600 hover:bg-red-50 hover:text-red-700;
+  }
+  .av-dropdown .av-icon { @apply text-ink-faint; }
+  .av-dropdown button:hover .av-icon { @apply text-brand-600; }
+  .av-dropdown .danger-text .av-icon, .av-dropdown .logout .av-icon, .av-dropdown #logout .av-icon, .av-dropdown #logout-button .av-icon { @apply text-red-500; }
+
+  /* ---------- Menu latéral ---------- */
+  .av-sidebar {
+    @apply fixed bottom-0 left-0 top-16 z-30 flex w-64 flex-col overflow-hidden bg-brand-900 text-white transition-all duration-200;
+    background-image: radial-gradient(120% 60% at 0% 0%, rgba(47, 98, 214, .25), transparent 60%);
+  }
+  .av-sidebar__label {
+    @apply m-0 px-6 pb-1 pt-5 text-[10px] font-bold uppercase tracking-[0.18em] text-brand-300;
+  }
+  .av-sidebar nav, .av-sidebar__nav {
+    @apply flex-1 space-y-1 overflow-y-auto px-3 py-4;
+    scrollbar-width: none;
+  }
+  .av-sidebar nav::-webkit-scrollbar { display: none; }
+  .av-nav-group { @apply mb-4; }
+  .av-nav-group__label, .av-sidebar .nav-label {
+    @apply mb-1 mt-2 px-3 text-[10px] font-bold uppercase tracking-[0.16em] text-white/40;
+  }
+  .av-nav-item {
+    @apply relative flex h-11 w-full items-center gap-3 rounded-xl border-0 bg-transparent px-3 text-left text-[13px] font-semibold text-white/75 no-underline transition hover:bg-white/[0.07] hover:text-white;
+  }
+  .av-nav-item .av-icon { @apply w-5 text-[15px] text-white/60 transition; }
+  .av-nav-item:hover .av-icon { @apply text-white; }
+  .av-nav-item.active {
+    @apply bg-white/[0.12] text-white;
+  }
+  .av-nav-item.active .av-icon { @apply text-accent-400; }
+  .av-nav-item.active::before {
+    content: "";
+    @apply absolute -left-3 top-2 bottom-2 w-1 rounded-r-full bg-accent-400;
+  }
+  .av-nav-item span { @apply truncate; }
+  .av-nav-count, .av-sidebar .nav-count {
+    @apply ml-auto grid h-5 min-w-[1.25rem] place-items-center rounded-full bg-accent-400 px-1.5 text-[10px] font-extrabold text-brand-900;
+  }
+  .av-sidebar__profile {
+    @apply mx-3 mt-4 flex items-center gap-3 rounded-2xl bg-white/[0.06] p-3;
+  }
+  .av-sidebar__profile strong { @apply block truncate text-sm font-bold text-white; }
+  .av-sidebar__profile small { @apply block text-[11px] text-white/60; }
+  .av-sidebar__footer { @apply border-t border-white/10 px-6 py-4 text-[11px] text-white/40; }
+
+  /* Menu replié */
+  .av-sidebar.collapsed { @apply w-20; }
+  .av-sidebar.collapsed .av-sidebar__label,
+  .av-sidebar.collapsed .av-nav-group__label,
+  .av-sidebar.collapsed .nav-label,
+  .av-sidebar.collapsed .av-nav-item span,
+  .av-sidebar.collapsed .av-nav-count,
+  .av-sidebar.collapsed .nav-count,
+  .av-sidebar.collapsed .av-sidebar__profile > div,
+  .av-sidebar.collapsed .av-sidebar__footer { @apply hidden; }
+  .av-sidebar.collapsed .av-nav-item { @apply justify-center px-0; }
+  .av-sidebar.collapsed .av-sidebar__profile { @apply justify-center bg-transparent p-0; }
+
+  /* ---------- Zone principale ---------- */
+  .av-main {
+    @apply min-h-screen min-w-0 overflow-x-auto pb-12 pl-[calc(16rem+2rem)] pr-8 pt-[calc(4rem+1.75rem)] transition-all duration-200;
+  }
+  .av-main.expanded { @apply pl-[calc(5rem+2rem)]; }
+
+  /* Pastilles de compteur hors notifications (panier client) */
+  .av-iconbtn > i.js-cart-count {
+    @apply absolute -right-1.5 -top-1.5 grid h-5 min-w-[1.25rem] place-items-center rounded-full bg-accent-400 px-1 text-[10px] font-extrabold not-italic text-brand-900 ring-2 ring-brand-800;
+  }
+  .av-nav-item b.js-cart-count { @apply ml-auto grid h-5 min-w-[1.25rem] place-items-center rounded-full bg-accent-400 px-1.5 text-[10px] font-extrabold text-brand-900; }
+  .av-sidebar.collapsed .av-nav-item b.js-cart-count { @apply hidden; }
+  .av-topbar .logo-static { @apply flex items-center border-0 bg-transparent p-0; }
+  /* Pages client sans menu latéral (catalogue, fiche offre) : décalage sous la barre fixe */
+  .av-topbar + main.static-page { @apply pt-16; }
+  .client-layout { @apply block; }
+
+  /* Écrans moyens et petits : le menu latéral passe en mode icônes, la zone principale s'adapte. */
+  @media (max-width: 1023.98px) {
+    .av-topbar__brand { @apply w-20 px-3; }
+    .av-topbar__brand :is(.av-topbar__logo, .logo-static) { @apply hidden; }
+    .av-account > span:not(.av-avatar) { @apply hidden; }
+    .av-sidebar { @apply w-20; }
+    .av-sidebar .av-sidebar__label,
+    .av-sidebar .av-nav-group__label,
+    .av-sidebar .nav-label,
+    .av-sidebar .av-nav-item span,
+    .av-sidebar .av-nav-count,
+    .av-sidebar .nav-count,
+    .av-sidebar .av-sidebar__profile > div { @apply hidden; }
+    .av-sidebar .av-nav-item { @apply justify-center px-0; }
+    .av-sidebar .av-sidebar__profile { @apply justify-center bg-transparent p-0; }
+    .av-main, .av-main.expanded { @apply pl-[calc(5rem+1rem)] pr-4; }
+  }
+
+
+/* Spécialité d'un fournisseur dans la carte de profil (Hôtels & Riads, Vols…) */
+.av-sidebar__specialty {
+  @apply mt-1.5 inline-flex max-w-full items-center gap-1.5 rounded-full bg-accent-400/15 px-2 py-0.5 text-[11px] font-semibold text-accent-300;
+}
+.av-sidebar__specialty .av-icon { @apply text-[11px]; }
+.av-sidebar__specialty span { @apply truncate; }

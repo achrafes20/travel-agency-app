@@ -40,6 +40,10 @@ public class CartService {
     private final HotelRoomTypeRepository hotelRoomTypeRepository;
     private final SettingService settingService;
     private final ObjectMapper objectMapper;
+    private HotelOccupancy hotelOccupancy;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setHotelOccupancy(HotelOccupancy hotelOccupancy) { this.hotelOccupancy = hotelOccupancy; }
 
     public CartService(CartRepository cartRepository, UserRepository userRepository, OfferRepository offerRepository,
                        BundleRepository bundleRepository, PromoCodeService promoCodeService,
@@ -127,6 +131,15 @@ public class CartService {
                 roomType, checkIn, checkOut, rooms, adults, children, maxStayNights, today
         );
 
+        if (hotelOccupancy != null) {
+            int free = hotelOccupancy.availableRooms(roomType, checkIn, checkOut);
+            if (free < rooms) {
+                throw new com.agence.voyage.exception.InsufficientCapacityException(free == 0
+                        ? "« " + roomType.getName() + " » est complet pour ces dates. Essayez d'autres dates ou un autre type de chambre."
+                        : "Il ne reste que " + free + " chambre(s) « " + roomType.getName() + " » pour ces dates (demandées : " + rooms + ").");
+            }
+        }
+
         String normalizedJson = buildHotelTravelCriteria(roomType, checkIn, checkOut, rooms, adults, children, stay);
 
         CartItem item = cart.getItems().stream()
@@ -171,7 +184,17 @@ public class CartService {
         }
     }
 
+    /** Le type de chambre doit appartenir à l'hôtel réservé (sinon on pourrait payer le prix d'un autre hôtel). */
     private HotelRoomType resolveRoomType(Hotel hotel, CartItemRequest request) {
+        HotelRoomType roomType = findRoomType(hotel, request);
+        if (roomType == null || roomType.getHotel() == null || !Objects.equals(roomType.getHotel().getId(), hotel.getId())) {
+            throw new BusinessException(com.agence.voyage.exception.ErrorCode.OFFER_NOT_AVAILABLE,
+                    "Ce type de chambre n'appartient pas à l'établissement « " + hotel.getTitle() + " »");
+        }
+        return roomType;
+    }
+
+    private HotelRoomType findRoomType(Hotel hotel, CartItemRequest request) {
         if (request.getRoomTypeId() != null) {
             return hotelRoomTypeRepository.findById(request.getRoomTypeId())
                     .orElseThrow(() -> new ResourceNotFoundException("Type de chambre introuvable : " + request.getRoomTypeId()));

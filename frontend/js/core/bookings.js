@@ -1,38 +1,5 @@
 /* Écrans de réservation communs aux quatre espaces. Aucune réservation locale ou simulée. */
-const AtlasTablePagination = (() => {
-  function pageNumbers(current, total) {
-    if (total <= 7) return Array.from({ length: total }, (_, index) => index);
-    const pages = new Set([0, total - 1, current - 1, current, current + 1]);
-    return [...pages].filter(page => page >= 0 && page < total).sort((a, b) => a - b);
-  }
-
-  function render({ page = 0, totalPages = 1, totalElements = 0, size = 10 }) {
-    const pages = pageNumbers(page, Math.max(totalPages, 1));
-    let previous = -1;
-    const numbered = pages.map(value => {
-      const dots = previous >= 0 && value - previous > 1 ? '<span class="atlas-pagination-dots">…</span>' : '';
-      previous = value;
-      return `${dots}<button type="button" class="atlas-page-number ${value === page ? "active" : ""}" data-atlas-page="${value}" ${value === page ? 'aria-current="page"' : ''}>${value + 1}</button>`;
-    }).join("");
-    const start = totalElements === 0 ? 0 : page * size + 1;
-    const end = Math.min(totalElements, (page + 1) * size);
-    const sizes = [5, 10, 20, 50].includes(size) ? [5, 10, 20, 50] : [5, 10, 20, 50, size].sort((a, b) => a - b);
-    return `<nav class="atlas-table-pagination" aria-label="Pagination du tableau">
-      <span class="atlas-pagination-info">Affichage ${start}–${end} sur ${totalElements} élément${totalElements > 1 ? "s" : ""}</span>
-      <div class="atlas-pagination-controls"><label>Lignes par page <select data-atlas-page-size>${sizes.map(value => `<option value="${value}" ${value === size ? "selected" : ""}>${value}</option>`).join("")}</select></label>
-      <div class="atlas-page-buttons"><button type="button" data-atlas-page="${page - 1}" ${page <= 0 ? "disabled" : ""} aria-label="Page précédente">‹</button>${numbered}<button type="button" data-atlas-page="${page + 1}" ${page >= totalPages - 1 ? "disabled" : ""} aria-label="Page suivante">›</button></div></div>
-    </nav>`;
-  }
-
-  function bind(container, { onPage, onSize }) {
-    container.querySelectorAll("[data-atlas-page]").forEach(button => {
-      button.onclick = () => { if (!button.disabled) onPage(Number(button.dataset.atlasPage)); };
-    });
-    const size = container.querySelector("[data-atlas-page-size]");
-    if (size) size.onchange = () => onSize(Number(size.value));
-  }
-  return { render, bind };
-})();
+// Pagination des tableaux : voir js/shared/pagination.js (AtlasTablePagination).
 
 const BookingsUI = (() => {
   const labels = { PENDING: "En attente", CONFIRMED: "Confirmée", COMPLETED: "Terminée", CANCELLED: "Annulée", EXPIRED: "Expirée", PROCESSING: "En cours", PARTIALLY_REFUNDED: "Partiellement remboursé", PAID: "Payé", FAILED: "Échec", REFUNDED: "Remboursé" };
@@ -42,6 +9,19 @@ const BookingsUI = (() => {
   const date = value => value ? new Date(value).toLocaleString("fr-FR", { dateStyle: "medium", timeStyle: "short" }) : "—";
   const clockDate = value => value ? date(value.endsWith("Z") ? value : value + "Z") : "—";
   const badge = status => `<span class="bk-badge bk-${esc(status)}">${esc(labels[status] || status)}</span>`;
+  // Type de prestation (affiché à l'admin, à l'agent et au client ; jamais au fournisseur, qui n'a qu'une spécialité).
+  const TYPES = { HOTEL: ["Hôtel", "bed"], FLIGHT: ["Vol", "plane"], CAR: ["Voiture", "car"], TAXI_TRANSFER: ["Taxi", "taxi"], EXCURSION: ["Excursion", "compass"] };
+  const typeChip = code => { const [label, icon] = TYPES[code] || [code, "compass"]; return `<span class="bk-type">${window.AtlasIcons ? AtlasIcons.html(icon) : ""}<span>${esc(label)}</span></span>`; };
+  const typesCell = types => (types && types.length ? types.map(typeChip).join("") : "—");
+  const day = value => value ? new Date(value + "T00:00:00").toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short", year: "numeric" }) : "—";
+  // Libellés propres au paiement (évite « Annulée / Annulée » dans la colonne Statut · paiement)
+  const PAY_LABELS = { PENDING: "Paiement en attente", PROCESSING: "Paiement en cours", PAID: "Payé", FAILED: "Paiement échoué", CANCELLED: "Paiement annulé", REFUNDED: "Remboursé", PARTIALLY_REFUNDED: "Partiellement remboursé" };
+  const payBadge = b => b.paymentMethod === "PAY_ON_ARRIVAL" && b.paymentStatus === "PENDING" ? '<span class="bk-badge bk-PENDING">Paiement à l’arrivée</span>' : b.paymentStatus ? `<span class="bk-badge bk-${esc(b.paymentStatus)}">${esc(PAY_LABELS[b.paymentStatus] || labels[b.paymentStatus] || b.paymentStatus)}</span>` : "";
+  const dayShort = value => value ? new Date(value + "T00:00:00").toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" }) : "—";
+  const plural = (n, word) => `${n} ${word}${n > 1 ? "s" : ""}`;
+  const guests = (a, c) => [a ? plural(a, "adulte") : "", c ? plural(c, "enfant") : ""].filter(Boolean).join(", ") || "—";
+  const isHotelSupplier = role => role === "SUPPLIER" && ((window.AtlasSupplierCategory || window.Auth?.getUser?.()?.supplierCategory) === "HOTEL");
+  const isoDay = (offset = 0) => { const d = new Date(); d.setDate(d.getDate() + offset); return d.toISOString().slice(0, 10); };
   const loading = root => { root.innerHTML = '<div class="bk-loading" role="status" aria-live="polite"><div></div><div></div><p>Chargement des réservations…</p></div>'; };
   function error(root, err, retry) {
     root.innerHTML = `<section class="bk-empty" role="alert"><h3>Chargement impossible</h3><p>${esc(err.message)}</p><button class="bk-button">Réessayer</button></section>`;
@@ -59,22 +39,104 @@ const BookingsUI = (() => {
     const objectUrl = URL.createObjectURL(await response.blob());
     const a = document.createElement("a"); a.href = objectUrl; a.download = reference + ".pdf"; a.click(); setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
   }
+  /* Fiche de réservation fournisseur : document A4 autonome (bandeau Atlas Voyage, établissement, client, séjour, montants, signatures). */
+  const ASSET_ROOT = new URL("../../", document.currentScript ? document.currentScript.src : location.href);
+  const SHEET_CSS = '@page{size:A4;margin:0}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}html{color-scheme:light;background:#fff}'
+    + 'body{background:#fff;font:11.5px/1.5 "Segoe UI",Arial,sans-serif;color:#0f1b3d;margin:0}.page{min-height:297mm;display:flex;flex-direction:column}'
+    + '.band{background:#0b2e6b;color:#fff;padding:22px 34px 20px;display:flex;justify-content:space-between;align-items:center;gap:24px;border-bottom:4px solid #ffbd00}'
+    + '.band img{height:62px;display:block;margin-left:-8px}.band .doc{text-align:right}.band h2{margin:0;font-size:19px;letter-spacing:1.5px}.band .ref{color:#ffbd00;font-size:15px;font-weight:700;margin-top:2px}.band .muted{color:#c7d4ec}'
+    + '.body{padding:22px 34px 0;flex:1}.muted{color:#667085}.small{font-size:10px}'
+    + '.pill{display:inline-block;margin-top:6px;padding:2px 10px;border-radius:99px;font-size:10px;font-weight:700;background:#e7eefc;color:#0b4fa8}.pill.CONFIRMED,.pill.COMPLETED{background:#e3f6ec;color:#087353}.pill.CANCELLED,.pill.EXPIRED{background:#fde8e8;color:#b42318}.pill.PENDING{background:#fff3cf;color:#8a5a00}'
+    + '.parties{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:12px}.box{border:1px solid #e3e8f0;border-radius:10px;padding:11px 13px;background:#fafbfd}.box h3{margin:0 0 6px;font-size:9px;letter-spacing:1.3px;text-transform:uppercase;color:#667085}.box strong{font-size:12.5px}'
+    + '.est{display:flex;gap:10px;align-items:flex-start}.est img{width:44px;height:44px;object-fit:contain;border-radius:8px;background:#fff;border:1px solid #e3e8f0}'
+    + 'h4{margin:20px 0 6px;font-size:10px;letter-spacing:1.3px;text-transform:uppercase;color:#0b2e6b}'
+    + 'table{width:100%;border-collapse:collapse;font:inherit}td{font-size:11.5px}th{background:#0b2e6b;color:#fff;font-size:9.5px;text-transform:uppercase;letter-spacing:.7px;text-align:left;padding:8px 10px}th:first-child{border-radius:8px 0 0 0}th:last-child{border-radius:0 8px 0 0}'
+    + 'td{padding:10px;border-bottom:1px solid #eef1f5;vertical-align:top}tbody tr:nth-child(even) td{background:#fafbfd}.r{text-align:right;white-space:nowrap}'
+    + '.sum{display:grid;grid-template-columns:1fr 280px;gap:18px;margin-top:14px;align-items:start}.totals{border:1px solid #e3e8f0;border-radius:10px;padding:10px 14px}.totals p{display:flex;justify-content:space-between;margin:4px 0}'
+    + '.totals .grand{font-size:15px;font-weight:800;color:#0b2e6b;border-top:2px solid #0b2e6b;padding-top:8px;margin-top:8px}'
+    + '.due{padding:10px 14px;border-radius:10px;background:#fff3cf;color:#7a4f00;font-weight:700}.note{margin-top:10px;padding:10px 14px;border-left:3px solid #ffbd00;background:#fafbfd;border-radius:0 8px 8px 0}'
+    + '.sign{display:grid;grid-template-columns:1fr 1fr;gap:22px;margin-top:24px}.sign div{border:1px dashed #c5cedb;border-radius:10px;height:84px;padding:10px;color:#667085;font-size:10px}'
+    + 'footer{margin-top:22px;padding:12px 34px;background:#f4f6f9;color:#667085;font-size:9.5px;display:flex;justify-content:space-between;gap:16px}';
+  const PAY_METHOD = { PAY_ON_ARRIVAL: "Paiement à l’arrivée", ONLINE: "Paiement en ligne", CARD: "Carte bancaire" };
+  const absolute = url => !url ? "" : /^(https?:|data:)/.test(url) ? url : (url.startsWith("/") ? api.baseUrl() + url : new URL(url, ASSET_ROOT).href);
+  async function printSheet(b) {
+    const user = Auth.getUser() || {};
+    const profile = await api.get("/api/suppliers/me/profile").catch(() => null) || {};
+    const company = profile.companyName || user.fullName || "Fournisseur";
+    const legal = [profile.legalForm, profile.registrationNumber && "RC " + profile.registrationNumber, profile.ice && "ICE " + profile.ice, profile.taxId && "IF " + profile.taxId].filter(Boolean).join(" · ");
+    const address = [profile.address, profile.city?.name].filter(Boolean).join(", ");
+    const hotel = b.items.some(i => i.checkInDate);
+    const rows = b.items.map(i => {
+      const perNight = i.checkInDate && i.nights && i.rooms ? Number(i.lineTotal) / (i.nights * i.rooms) : null;
+      const what = i.checkInDate
+        ? "<strong>" + esc(i.title) + "</strong><div class='muted small'>" + plural(i.rooms, "chambre") + " · " + guests(i.adults, i.children) + "</div>"
+        : "<strong>" + esc(i.title) + "</strong><div class='muted small'>Quantité : " + i.quantity + "</div>";
+      const when = i.checkInDate
+        ? "<div><span class='muted small'>Arrivée</span> " + day(i.checkInDate) + "</div><div><span class='muted small'>Départ</span> " + day(i.checkOutDate) + "</div><div class='muted small'>" + plural(i.nights, "nuit") + "</div>"
+        : date(i.serviceStartAt) + "<br><span class='muted small'>au</span> " + date(i.serviceEndAt);
+      return "<tr><td>" + what + "</td><td>" + when + "</td><td class='r'>" + (perNight !== null ? money(perNight) + "<div class='muted small'>/ chambre / nuit</div>" : money(i.unitPrice)) + "</td><td class='r'><strong>" + money(i.lineTotal) + "</strong></td></tr>";
+    }).join("");
+    const active = !["CANCELLED", "EXPIRED"].includes(b.status);
+    const unpaid = active && !["PAID", "REFUNDED", "PARTIALLY_REFUNDED"].includes(b.paymentStatus);
+    const supplierLogo = profile.logoUrl ? "<img src='" + esc(absolute(profile.logoUrl)) + "' alt=''>" : "";
+    const html = "<!doctype html><html lang='fr'><head><meta charset='utf-8'><title>" + (hotel ? "Bon de séjour " : "Bon de réservation ") + esc(b.reference) + "</title><style>" + SHEET_CSS + "</style></head><body><div class='page'>"
+      + "<div class='band'><img src='" + esc(new URL("images/logo.png", ASSET_ROOT).href) + "' alt='Atlas Voyage'>"
+      + "<div class='doc'><h2>" + (hotel ? "BON DE SÉJOUR" : "BON DE RÉSERVATION") + "</h2><div class='ref'>" + esc(b.reference) + "</div><div class='muted small'>Réservée le " + clockDate(b.createdAt) + "</div><span class='pill " + esc(b.status) + "'>" + esc(labels[b.status] || b.status) + "</span></div></div>"
+      + "<div class='body'><div class='parties'>"
+      + "<div class='box'><h3>Établissement</h3><div class='est'>" + supplierLogo + "<div><strong>" + esc(company) + "</strong>"
+      + (address ? "<div>" + esc(address) + "</div>" : "") + (profile.contactPhone || user.phone ? "<div>Tél. " + esc(profile.contactPhone || user.phone) + "</div>" : "") + (user.email ? "<div>" + esc(user.email) + "</div>" : "")
+      + (legal ? "<div class='muted small'>" + esc(legal) + "</div>" : "") + "</div></div></div>"
+      + "<div class='box'><h3>Client</h3><strong>" + esc(b.clientName) + "</strong>" + (b.clientEmail ? "<div>" + esc(b.clientEmail) + "</div>" : "") + (b.contactPhone ? "<div>Tél. " + esc(b.contactPhone) + "</div>" : "") + "</div>"
+      + "<div class='box'><h3>Règlement</h3><strong>" + esc(PAY_METHOD[b.paymentMethod] || b.paymentMethod || "—") + "</strong><div>" + esc(PAY_LABELS[b.paymentStatus] || labels[b.paymentStatus] || b.paymentStatus || "—") + "</div>" + (b.confirmedAt ? "<div class='muted small'>Confirmée le " + clockDate(b.confirmedAt) + "</div>" : "") + "</div></div>"
+      + "<h4>" + (hotel ? "Détail du séjour" : "Détail de la réservation") + "</h4>"
+      + "<table><thead><tr><th>" + (hotel ? "Hébergement" : "Prestation") + "</th><th>" + (hotel ? "Séjour" : "Dates") + "</th><th class='r'>Tarif</th><th class='r'>Montant TTC</th></tr></thead><tbody>" + rows + "</tbody></table>"
+      + "<div class='sum'><div>" + (unpaid && b.paymentMethod === "PAY_ON_ARRIVAL" ? "<div class='due'>Montant à encaisser à l’arrivée : " + money(b.total) + "</div>" : "")
+      + (b.notes ? "<div class='note'><strong>Demande du client :</strong> " + esc(b.notes) + "</div>" : "")
+      + (b.cancellationReason ? "<div class='note'><strong>Motif d’annulation :</strong> " + esc(b.cancellationReason) + "</div>" : "") + "</div>"
+      + "<div class='totals'><p><span>Sous-total TTC</span><span>" + money(b.subtotal) + "</span></p>" + (Number(b.discount) > 0 ? "<p><span>Remise " + esc(b.promoCode || "") + "</span><span>− " + money(b.discount) + "</span></p>" : "") + "<p class='grand'><span>Total TTC</span><span>" + money(b.total) + "</span></p></div></div>"
+      + "<div class='sign'><div>Visa du client</div><div>Cachet et signature de l’établissement</div></div></div>"
+      + "<footer><span>Atlas Voyage · document émis pour " + esc(company) + " · montants en MAD, TTC.</span><span>Édité le " + new Date().toLocaleString("fr-FR", { dateStyle: "medium", timeStyle: "short" }) + "</span></footer></div></body></html>";
+    const frame = document.createElement("iframe"); frame.style.cssText = "position:fixed;width:0;height:0;border:0;right:0;bottom:0"; document.body.append(frame);
+    frame.contentDocument.open(); frame.contentDocument.write(html); frame.contentDocument.close();
+    let printed = false;
+    const go = () => { if (printed) return; printed = true; frame.contentWindow.focus(); frame.contentWindow.print(); setTimeout(() => frame.remove(), 1500); };
+    const images = [...frame.contentDocument.images].filter(img => !img.complete);
+    if (images.length) { let left = images.length; images.forEach(img => img.onload = img.onerror = () => { if (--left === 0) go(); }); setTimeout(go, 3000); } else setTimeout(go, 150);
+  }
   function actions(booking, role) {
-    return `${booking.voucherAvailable ? '<button class="bk-button" data-bk-action="voucher">Télécharger le voucher PDF</button>' : ""}
+    return `${booking.canCheckIn ? `<button class="bk-button" data-bk-action="check-in">${window.AtlasIcons ? AtlasIcons.html("circle-check") : ""}Client arrivé</button>` : ""}
+      ${booking.canCollect ? `<button class="bk-button bk-success" data-bk-action="collect">${window.AtlasIcons ? AtlasIcons.html("banknote") : ""}Encaisser ${money(booking.total)}</button>` : ""}
+      ${booking.canMarkNoShow ? `<button class="bk-button bk-danger" data-bk-action="no-show">${window.AtlasIcons ? AtlasIcons.html("user-x") : ""}Non présenté</button>` : ""}
+      ${booking.voucherAvailable ? '<button class="bk-button" data-bk-action="voucher">Télécharger le voucher PDF</button>' : ""}
       ${["ADMIN", "AGENT"].includes(role) && booking.status === "PENDING" && booking.paymentStatus === "PAID" ? '<button class="bk-button" data-bk-action="confirm">Confirmer</button>' : ""}
       ${booking.canCancel ? '<button class="bk-button bk-danger" data-bk-action="cancel">Annuler la réservation</button>' : ""}
-      ${role === "SUPPLIER" ? '<button class="bk-button bk-secondary" data-bk-action="print">Imprimer ma fiche</button>' : ""}`;
+      ${role === "SUPPLIER" ? `<button class="bk-button bk-secondary" data-bk-action="print">${window.AtlasIcons ? AtlasIcons.html("printer") : ""}Imprimer / PDF</button>` : ""}`;
   }
   function detailHtml(b, role) {
     return `<article class="bk-detail"><header><div><small>RÉSERVATION</small><h2>${esc(b.reference)}</h2><p>${esc(b.clientName)}${b.clientEmail && !lean(role) ? " · " + esc(b.clientEmail) : ""}</p></div>${badge(b.status)}</header>
-      <ol class="bk-timeline"><li>Créée<small>${clockDate(b.createdAt)}</small></li>${b.confirmedAt ? `<li>Confirmée<small>${clockDate(b.confirmedAt)}</small></li>` : ""}${["CANCELLED", "EXPIRED", "COMPLETED"].includes(b.status) ? `<li>${esc(labels[b.status])}<small>${b.cancelledAt ? clockDate(b.cancelledAt) : b.status === "EXPIRED" ? clockDate(b.expiresAt) : date(b.serviceEndAt)}</small></li>` : ""}</ol>
-      <div class="bk-items">${b.items.map(i => `<section class="bk-item ${i.parentItemId ? "bk-child" : ""}"><div><h3>${esc(i.title)}</h3><p>${date(i.serviceStartAt)} → ${date(i.serviceEndAt)}</p><small>Quantité : ${i.quantity}${i.parentItemId ? " · Prestation incluse dans le bundle" : ""}</small></div><strong>${money(i.lineTotal)}</strong></section>`).join("")}</div>
-      <div class="bk-totals"><p><span>Sous-total TTC</span><strong>${money(b.subtotal)}</strong></p><p><span>Remise ${esc(b.promoCode || "")}</span><strong>− ${money(b.discount)}</strong></p><p class="bk-total"><span>Total TTC</span><strong>${money(b.total)}</strong></p></div>
-      <p class="bk-payline"><span>Méthode : ${b.paymentMethod === "PAY_ON_ARRIVAL" ? "Paiement à l’arrivée" : "Paiement en ligne"}</span><span>Paiement : ${badge(b.paymentStatus)}</span></p>
+${b.checkedInAt ? `<p class="bk-arrival bk-arrival--in">${window.AtlasIcons ? AtlasIcons.html("circle-check") : ""}Client arrivé le ${clockDate(b.checkedInAt)}</p>` : ""}${b.noShowAt ? `<p class="bk-arrival bk-arrival--noshow">${window.AtlasIcons ? AtlasIcons.html("user-x") : ""}Client non présenté, déclaré le ${clockDate(b.noShowAt)} : les nuits ont été remises en vente.</p>` : ""}
+      <ol class="bk-timeline"><li>Créée<small>${clockDate(b.createdAt)}</small></li>${b.confirmedAt ? `<li>Confirmée<small>${clockDate(b.confirmedAt)}</small></li>` : ""}${b.checkedInAt ? `<li>Arrivée<small>${clockDate(b.checkedInAt)}</small></li>` : ""}${["CANCELLED", "EXPIRED", "COMPLETED"].includes(b.status) ? `<li>${esc(labels[b.status])}<small>${b.cancelledAt ? clockDate(b.cancelledAt) : b.status === "EXPIRED" ? clockDate(b.expiresAt) : date(b.serviceEndAt)}</small></li>` : ""}</ol>
+      ${(b.contactPhone || b.notes) && role !== "CLIENT" ? `<div class="bk-contact">${b.contactPhone ? `<p><span>Téléphone du client</span><a href="tel:${esc(b.contactPhone)}">${esc(b.contactPhone)}</a></p>` : ""}${b.notes ? `<p><span>Note du client</span><q>${esc(b.notes)}</q></p>` : ""}</div>` : ""}
+      <div class="bk-items">${b.items.map(i => `<section class="bk-item ${i.parentItemId ? "bk-child" : ""}"><div>${role !== "SUPPLIER" && i.offerType ? typeChip(i.offerType) : ""}<h3>${esc(i.title)}</h3>${i.checkInDate
+        ? `<p class="bk-stay"><span>Arrivée <strong>${day(i.checkInDate)}</strong></span><span>Départ <strong>${day(i.checkOutDate)}</strong></span></p><small>${plural(i.nights, "nuit")} · ${plural(i.rooms, "chambre")} · ${guests(i.adults, i.children)}${i.roomTypeName && !String(i.title || "").includes(i.roomTypeName) ? " · " + esc(i.roomTypeName) : ""}</small>`
+        : `<p>${date(i.serviceStartAt)} → ${date(i.serviceEndAt)}</p><small>Quantité : ${i.quantity}${i.parentItemId ? " · Prestation incluse dans le bundle" : ""}</small>`}</div><strong>${money(i.lineTotal)}</strong></section>`).join("")}</div>
+      <div class="bk-totals"><p><span>Sous-total TTC</span><strong>${money(b.subtotal)}</strong></p>${Number(b.discount) > 0 ? `<p><span>Remise ${esc(b.promoCode || "")}</span><strong>− ${money(b.discount)}</strong></p>` : ""}<p class="bk-total"><span>Total TTC</span><strong>${money(b.total)}</strong></p></div>
+      <p class="bk-payline"><span>Méthode : ${b.paymentMethod === "PAY_ON_ARRIVAL" ? "Paiement à l’arrivée" : "Paiement en ligne"}</span><span>Paiement : ${payBadge(b)}</span></p>
       ${b.status === "PENDING" && b.expiresAt ? `<p class="bk-info">À confirmer avant le ${clockDate(b.expiresAt)}. La capacité sera libérée après ce délai.${role === "CLIENT" ? " Finalisez votre paiement sandbox avant cette échéance." : ""}</p>` : ""}
       ${b.cancellationReason ? `<p>Motif d’annulation : ${esc(b.cancellationReason)}</p>` : ""}
       ${lean(role) ? "" : '<p class="bk-note">L’annulation client dépend du délai applicable avant le premier service ; les actions disponibles sont vérifiées par le serveur. Prix TTC en MAD.</p>'}
       <div class="bk-actions">${actions(b, role)}</div><p class="bk-feedback" role="status"></p></article>`;
+  }
+  /** Confirmation d'une action de l'établissement ; résout { note } ou null si l'utilisateur renonce. */
+  function confirmAction({ title, text, confirm, danger = false, note = false }) {
+    return new Promise(resolve => {
+      const dialog = document.createElement("dialog"); dialog.className = "bk-dialog";
+      dialog.innerHTML = `<form><h2>${esc(title)}</h2><p>${text}</p>${note ? '<label>Note (facultatif)<textarea name="note" maxlength="500" placeholder="Ex. reçu n° 1234, espèces"></textarea></label>' : ""}<div class="bk-actions"><button type="button" class="bk-button bk-secondary">Annuler</button><button type="submit" class="bk-button ${danger ? "bk-danger" : ""}">${esc(confirm)}</button></div></form>`;
+      document.body.append(dialog); let result = null;
+      dialog.addEventListener("close", () => { dialog.remove(); resolve(result); }); dialog.showModal();
+      dialog.querySelector('button[type="button"]').onclick = () => dialog.close();
+      dialog.querySelector("form").onsubmit = event => { event.preventDefault(); result = { note: dialog.querySelector("textarea")?.value.trim() || null }; dialog.close(); };
+    });
   }
   function cancelDialog(booking, role, onSuccess) {
     const required = ["ADMIN", "AGENT"].includes(role), dialog = document.createElement("dialog");
@@ -88,6 +150,27 @@ const BookingsUI = (() => {
       catch (err) { dialog.querySelector(".bk-feedback").textContent = err.message; submit.disabled = false; }
     };
   }
+  /** Actions de l’établissement sur une réservation (avec confirmation) ; réutilisées par la page Réception. */
+  async function arrivalAction(b, action, reload) {
+    if (action === "check-in") {
+      if (await confirmAction({ title: "Enregistrer l’arrivée ?", text: `${esc(b.clientName)} est arrivé(e) pour la réservation <strong>${esc(b.reference)}</strong>.`, confirm: "Confirmer l’arrivée" })) {
+        await api.post("/api/bookings/" + b.id + "/check-in", {}); notify("Arrivée enregistrée"); reload();
+      }
+    }
+    if (action === "no-show") {
+      if (await confirmAction({ title: "Déclarer le client non présenté ?", text: `La réservation <strong>${esc(b.reference)}</strong> sera annulée et ses nuits remises en vente. Cette action est définitive.`, confirm: "Déclarer non présenté", danger: true })) {
+        await api.post("/api/bookings/" + b.id + "/no-show", {}); notify("Client déclaré non présenté, nuits remises en vente"); reload();
+      }
+    }
+    if (action === "collect") {
+      const answer = await confirmAction({ title: "Encaisser le paiement ?", text: `Montant reçu du client : <strong>${money(b.total)}</strong> (montant exact de la réservation ${esc(b.reference)}).`, confirm: "Confirmer l’encaissement", note: true });
+      if (answer) {
+        const key = (crypto.randomUUID && crypto.randomUUID()) || String(Date.now()) + Math.random().toString(16).slice(2);
+        await api.post("/api/payments/for-booking/" + b.id + "/collect-cash", { amount: Number(b.total), note: answer.note }, { headers: { "Idempotency-Key": key } });
+        notify("Paiement encaissé"); reload();
+      }
+    }
+  }
   function bindDetail(root, b, role, reload) {
     root.querySelectorAll("[data-bk-action]").forEach(button => button.onclick = async () => {
       const action = button.dataset.bkAction, feedback = root.querySelector(".bk-feedback");
@@ -96,11 +179,8 @@ const BookingsUI = (() => {
       try {
         if (action === "voucher") await download(b.id, b.reference);
         if (action === "confirm") { await api.post("/api/bookings/" + b.id + "/confirm", {}); notify("Réservation confirmée"); reload(); }
-        if (action === "print") {
-          const frame = document.createElement("iframe"); frame.hidden = true; document.body.append(frame);
-          frame.contentDocument.write('<html lang="fr"><head><title>Fiche fournisseur</title></head><body>' + root.querySelector(".bk-detail").outerHTML + "</body></html>");
-          frame.contentDocument.close(); frame.contentWindow.focus(); frame.contentWindow.print(); setTimeout(() => frame.remove(), 1000);
-        }
+        if (action === "print") await printSheet(b);
+        if (["check-in", "no-show", "collect"].includes(action)) await arrivalAction(b, action, reload);
       } catch (err) { feedback.textContent = err.message; }
       finally { button.disabled = false; }
     });
@@ -128,9 +208,12 @@ const BookingsUI = (() => {
     root.innerHTML = `<header class="bk-heading"><div>${lean(role) ? "" : "<small>VOS VOYAGES ATLAS VOYAGE</small>"}${staff ? "" : `<h1>${role === "SUPPLIER" ? "Réservations reçues" : "Mes réservations"}</h1>`}</div></header>
       <div class="bk-tabs" role="group" aria-label="Filtrer par statut">${[["", "Toutes"], ["PENDING", "En attente"], ["CONFIRMED", "Confirmées"], ["COMPLETED", "Terminées"], ["CANCELLED", "Annulées"], ["EXPIRED", "Expirées"]].map(([s, label]) => `<button type="button" data-bk-status="${s}" class="${s ? "" : "active"}">${label}</button>`).join("")}</div>
       <form class="bk-filters"><input type="hidden" name="status"><label>Référence ou client<input name="search" placeholder="Rechercher…"></label>
-      <label>Du<input type="date" name="from"></label><label>Au<input type="date" name="to"></label>
+      ${isHotelSupplier(role)
+        ? '<label>Arrivée du<input type="date" name="arrivalFrom"></label><label>au<input type="date" name="arrivalTo"></label><label>Chambre<select name="roomTypeId"><option value="">Toutes</option></select></label>'
+        : '<label>Réservée du<input type="date" name="from"></label><label>au<input type="date" name="to"></label>'}
       ${staff ? '<label>Paiement<select name="paymentStatus"><option value="">Tous</option><option value="PENDING">En attente</option><option value="PAID">Payé</option><option value="FAILED">Échec</option><option value="PROCESSING">En cours</option><option value="CANCELLED">Paiement annulé</option><option value="PARTIALLY_REFUNDED">Partiellement remboursé</option><option value="REFUNDED">Remboursé</option></select></label>' + (role === "AGENT" || role === "ADMIN" ? "" : '<label>Client (nom ou email)<input name="client"></label>') + '<label>Fournisseur<select name="supplierId"><option value="">Tous</option></select></label>' : ""}
-      ${lean(role) ? "" : '<label>Tri<select name="sort"><option value="createdAt,desc">Plus récentes</option><option value="createdAt,asc">Plus anciennes</option><option value="serviceStartAt,asc">Date du service</option><option value="reference,asc">Référence</option></select></label>'}<button class="bk-button">Rechercher</button><button type="reset" class="bk-button bk-secondary">Réinitialiser</button></form>
+      ${lean(role) ? "" : '<label>Tri<select name="sort"><option value="createdAt,desc">Plus récentes</option><option value="createdAt,asc">Plus anciennes</option><option value="serviceStartAt,asc">Date du service</option><option value="reference,asc">Référence</option></select></label>'}<div class="bk-filter-actions"><button class="bk-button">${window.AtlasIcons ? AtlasIcons.html("search") : ""}Rechercher</button><button type="reset" class="bk-button bk-secondary">${window.AtlasIcons ? AtlasIcons.html("rotate-ccw") : ""}Réinitialiser</button></div></form>
+      ${isHotelSupplier(role) ? '<div class="bk-quick" role="group" aria-label="Arrivées"><span>Arrivées :</span><button type="button" data-bk-arrivals="0">Aujourd’hui</button><button type="button" data-bk-arrivals="1">Demain</button><button type="button" data-bk-arrivals="7">7 prochains jours</button></div>' : ""}
       <div class="bk-results" aria-live="polite"></div>`;
     const form = root.querySelector("form"), results = root.querySelector(".bk-results");
     async function load() {
@@ -139,8 +222,17 @@ const BookingsUI = (() => {
       try {
         const page = await api.get("/api/bookings" + scope + "?" + params);
         if (!root.isConnected || requestRevision !== revision) return;
-        if (!page.content.length) { results.innerHTML = '<div class="bk-empty"><span aria-hidden="true">✈</span><h3>Aucune réservation</h3><p>Aucune réservation ne correspond à ces critères.</p></div>'; return; }
-        results.innerHTML = `<div class="bk-table-wrap"><table><thead><tr><th>Référence</th><th>Client</th><th>Service</th><th>Total TTC</th><th>Paiement</th><th>Statut</th><th>Détail</th></tr></thead><tbody>${page.content.map(b => `<tr><td><strong>${esc(b.reference)}</strong><small>${clockDate(b.createdAt)}</small></td><td>${esc(b.clientName)}</td><td>${date(b.serviceStartAt)}</td><td>${money(b.total)}</td><td>${b.paymentMethod === "PAY_ON_ARRIVAL" && b.paymentStatus === "PENDING" ? '<span class="bk-badge bk-PENDING">À l’arrivée</span>' : badge(b.paymentStatus)}</td><td>${badge(b.status)}</td><td><button class="bk-button bk-secondary" data-bk-id="${b.id}">Voir</button>${b.canPay && role === "CLIENT" ? `<a class="bk-button" href="${url("payment", b.id)}">Payer maintenant</a>` : ""}</td></tr>`).join("")}</tbody></table></div>
+        if (!page.content.length) { const spec = role === "SUPPLIER" && window.AtlasProfile ? AtlasProfile.SPECIALTIES[window.AtlasSupplierCategory || Auth.getUser()?.supplierCategory] : null;
+          const filtered = [...new FormData(form)].some(([k, v]) => v && k !== "sort");
+          results.innerHTML = `<div class="bk-empty"><span aria-hidden="true">${window.AtlasIcons ? AtlasIcons.html(spec?.icon || "calendar") : ""}</span><h3>Aucune réservation</h3><p>${filtered ? "Aucune réservation ne correspond à ces critères." : role === "SUPPLIER" ? "Les réservations de vos clients apparaîtront ici." : "Aucune réservation pour le moment."}</p></div>`; return; }
+        const hotel = isHotelSupplier(role), showType = role !== "SUPPLIER";
+        const head = hotel
+          ? "<th>Référence</th><th>Client</th><th>Chambre</th><th>Séjour</th><th>Total TTC</th><th>Statut · paiement</th><th>Détail</th>"
+          : `<th>Référence</th>${role === "CLIENT" ? "" : "<th>Client</th>"}${showType ? "<th>Prestation</th>" : ""}<th>Service</th><th>Total TTC</th><th>Statut · paiement</th><th>Détail</th>`;
+        const middle = b => hotel
+          ? `<td>${b.stay ? `<strong>${esc(b.stay.roomTypeName || "—")}</strong><small>${plural(b.stay.rooms, "chambre")} · ${guests(b.stay.adults, b.stay.children)}</small>` : "—"}</td><td class="whitespace-nowrap">${b.stay ? `<strong>${dayShort(b.stay.checkInDate)} → ${dayShort(b.stay.checkOutDate)}</strong><small>${plural(b.stay.nights, "nuit")}</small>` : date(b.serviceStartAt)}</td>`
+          : `${role === "CLIENT" ? "" : `<td>${esc(b.clientName)}</td>`}${showType ? `<td>${typesCell(b.offerTypes)}</td>` : ""}<td>${b.stay ? `${dayShort(b.stay.checkInDate)} → ${dayShort(b.stay.checkOutDate)}<small>${plural(b.stay.nights, "nuit")}</small>` : date(b.serviceStartAt)}</td>`;
+        results.innerHTML = `<div class="bk-table-wrap"><table><thead><tr>${head}</tr></thead><tbody>${page.content.map(b => `<tr><td><strong>${esc(b.reference)}</strong><small>${clockDate(b.createdAt)}</small></td>${hotel ? `<td>${esc(b.clientName)}</td>` : ""}${middle(b)}<td>${money(b.total)}</td><td><div class="bk-stack">${badge(b.status)}${b.checkedInAt ? '<span class="bk-badge bk-ARRIVED">Arrivé</span>' : ""}${b.noShowAt ? '<span class="bk-badge bk-NOSHOW">Non présenté</span>' : ""}${payBadge(b)}</div></td><td><button class="bk-button bk-secondary" data-bk-id="${b.id}">Voir</button>${b.canPay && role === "CLIENT" ? `<a class="bk-button" href="${url("payment", b.id)}">Payer maintenant</a>` : ""}</td></tr>`).join("")}</tbody></table></div>
           ${AtlasTablePagination.render(page)}`;
         results.querySelectorAll("[data-bk-id]").forEach(button => button.onclick = () => drawer(button.dataset.bkId, role, load));
         AtlasTablePagination.bind(results, {
@@ -150,7 +242,21 @@ const BookingsUI = (() => {
       } catch (err) { if (root.isConnected && requestRevision === revision) error(results, err, load); }
     }
     form.onsubmit = event => { event.preventDefault(); currentPage = 0; load(); };
-    form.onreset = () => setTimeout(() => { currentPage = 0; form.elements.status.value = ""; root.querySelectorAll("[data-bk-status]").forEach(b => b.classList.toggle("active", !b.dataset.bkStatus)); load(); }, 0);
+    form.onreset = () => setTimeout(() => { currentPage = 0; form.elements.status.value = ""; root.querySelectorAll("[data-bk-arrivals]").forEach(b => b.classList.remove("active")); root.querySelectorAll("[data-bk-status]").forEach(b => b.classList.toggle("active", !b.dataset.bkStatus)); load(); }, 0);
+    root.querySelectorAll("[data-bk-arrivals]").forEach(button => button.onclick = () => {
+      const span = Number(button.dataset.bkArrivals);
+      form.elements.arrivalFrom.value = span === 1 ? isoDay(1) : isoDay(0);
+      form.elements.arrivalTo.value = span === 7 ? isoDay(7) : span === 1 ? isoDay(1) : isoDay(0);
+      root.querySelectorAll("[data-bk-arrivals]").forEach(b => b.classList.toggle("active", b === button));
+      currentPage = 0; load();
+    });
+    if (isHotelSupplier(role) && form.elements.roomTypeId) {
+      api.get("/api/offers?supplierId=" + Auth.getUser().id).then(offers => {
+        (Array.isArray(offers) ? offers : offers.content || []).filter(o => o.type === "HOTEL").forEach(o => (o.roomTypes || []).forEach(rt => {
+          const option = document.createElement("option"); option.value = rt.id; option.textContent = `${rt.name} — ${o.title}`; form.elements.roomTypeId.append(option);
+        }));
+      }).catch(() => {});
+    }
     root.querySelectorAll("[data-bk-status]").forEach(button => button.onclick = () => {
       form.elements.status.value = button.dataset.bkStatus; currentPage = 0;
       root.querySelectorAll("[data-bk-status]").forEach(b => b.classList.toggle("active", b === button)); load();
@@ -188,5 +294,7 @@ const BookingsUI = (() => {
       };
     } catch (err) { error(root, err, () => checkout(root)); }
   }
-  return { list, detail, checkout, download };
+  /** Action d’arrivée depuis une autre page : recharge la réservation puis applique l’action. */
+  async function act(id, action, reload) { await arrivalAction(await api.get("/api/bookings/" + id), action, reload); }
+  return { list, detail, checkout, download, drawer, act };
 })();

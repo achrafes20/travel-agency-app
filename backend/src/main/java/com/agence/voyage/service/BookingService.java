@@ -92,6 +92,9 @@ public class BookingService {
      if(roomTypeId!=null) roomType=hotelRoomTypes.findById(roomTypeId).orElse(null);
      if(roomType==null) roomType=hotel.getRoomTypes().stream().filter(HotelRoomType::getActive).findFirst().orElseThrow(()->fail(ErrorCode.OFFER_NOT_AVAILABLE,"Type de chambre indisponible"));
     }
+    // Le type de chambre doit appartenir à l'hôtel réservé.
+    if(roomType.getHotel()==null||!Objects.equals(roomType.getHotel().getId(),hotel.getId()))
+     throw fail(ErrorCode.OFFER_NOT_AVAILABLE,"Ce type de chambre n'appartient pas à l'établissement « "+hotel.getTitle()+" »");
     LocalDate checkIn=line.getCheckInDate()!=null?line.getCheckInDate():parseJsonDate(line.getTravelCriteria(),"checkIn","startDate","hotelArrival");
     LocalDate checkOut=line.getCheckOutDate()!=null?line.getCheckOutDate():parseJsonDate(line.getTravelCriteria(),"checkOut","endDate","hotelDeparture");
     int rooms=line.getRooms()!=null?line.getRooms():qty;
@@ -294,7 +297,17 @@ public class BookingService {
   if(!staff(u)&&!(u.getRole()==Role.CLIENT&&owns(u,b))&&!(u.getRole()==Role.SUPPLIER&&lines.stream().anyMatch(i->i.getSupplier()!=null&&i.getSupplier().getId().equals(u.getId()))))throw notFound();
   return response(b,u,lines);
  }
- public record Filters(BookingStatus status,PaymentStatus paymentStatus,LocalDate from,LocalDate to,String reference,String client,Long supplierId,String search){}
+ /** from/to : date de création ; arrivalFrom/arrivalTo : début de prestation (arrivée) ; roomTypeId : type de chambre réservé. */
+ public record Filters(BookingStatus status,PaymentStatus paymentStatus,LocalDate from,LocalDate to,String reference,String client,Long supplierId,String search,
+  LocalDate arrivalFrom,LocalDate arrivalTo,Long roomTypeId,LocalDate departureFrom,LocalDate departureTo){
+  public Filters(BookingStatus status,PaymentStatus paymentStatus,LocalDate from,LocalDate to,String reference,String client,Long supplierId,String search){
+   this(status,paymentStatus,from,to,reference,client,supplierId,search,null,null,null,null,null);
+  }
+  public Filters(BookingStatus status,PaymentStatus paymentStatus,LocalDate from,LocalDate to,String reference,String client,Long supplierId,String search,
+   LocalDate arrivalFrom,LocalDate arrivalTo,Long roomTypeId){
+   this(status,paymentStatus,from,to,reference,client,supplierId,search,arrivalFrom,arrivalTo,roomTypeId,null,null);
+  }
+ }
  @Transactional(readOnly=true)
  public PageResponse<BookingSummaryResponse> list(Long actorId,String scope,Filters f,int page,int size,String sort) {
   if(f.from()!=null&&f.to()!=null&&f.from().isAfter(f.to()))throw new BusinessException(ErrorCode.BAD_REQUEST,"La date de fin doit suivre la date de début");
@@ -313,6 +326,14 @@ public class BookingService {
    }
    if(f.status()!=null)where.add(cb.equal(root.get("status"),f.status()));
    if(f.paymentStatus()!=null)where.add(cb.equal(root.get("paymentStatus"),f.paymentStatus()));
+   if(f.arrivalFrom()!=null)where.add(cb.greaterThanOrEqualTo(root.get("serviceStartAt"),f.arrivalFrom().atStartOfDay()));
+   if(f.arrivalTo()!=null)where.add(cb.lessThan(root.get("serviceStartAt"),f.arrivalTo().plusDays(1).atStartOfDay()));
+   if(f.departureFrom()!=null)where.add(cb.greaterThanOrEqualTo(root.get("serviceEndAt"),f.departureFrom().atStartOfDay()));
+   if(f.departureTo()!=null)where.add(cb.lessThan(root.get("serviceEndAt"),f.departureTo().plusDays(1).atStartOfDay()));
+   if(f.roomTypeId()!=null){
+    Subquery<Long> rooms=query.subquery(Long.class);Root<BookingItem> ri=rooms.from(BookingItem.class);
+    rooms.select(ri.get("booking").get("id")).where(cb.equal(ri.get("hotelRoomType").get("id"),f.roomTypeId()));where.add(root.get("id").in(rooms));
+   }
    if(f.from()!=null)where.add(cb.greaterThanOrEqualTo(root.get("createdAt"),f.from().atStartOfDay()));
    if(f.to()!=null)where.add(cb.lessThan(root.get("createdAt"),f.to().plusDays(1).atStartOfDay()));
    if(f.reference()!=null&&!f.reference().isBlank())where.add(cb.like(cb.lower(root.get("reference")),like(f.reference())));
@@ -325,7 +346,8 @@ public class BookingService {
   if(!result.isEmpty())for(BookingItem i:items.findByBookingIdIn(result.map(Booking::getId).getContent()))grouped.computeIfAbsent(i.getBooking().getId(),k->new ArrayList<>()).add(i);
   List<BookingSummaryResponse> views=result.getContent().stream().map(b->{
    BookingResponse r=response(b,u,grouped.getOrDefault(b.getId(),List.of()));
-   return new BookingSummaryResponse(r.id(),r.reference(),r.clientName(),r.clientEmail(),r.status(),r.paymentStatus(),r.paymentMethod(),r.total(),r.currency(),r.createdAt(),r.serviceStartAt(),r.serviceEndAt(),r.canCancel(),r.voucherAvailable(),u.getRole()==Role.CLIENT&&b.getStatus()==BookingStatus.PENDING&&b.getPaymentMethod()==PaymentMethod.ONLINE&&b.getExpiresAt()!=null&&!b.getExpiresAt().isBefore(now()));
+   return new BookingSummaryResponse(r.id(),r.reference(),r.clientName(),r.clientEmail(),r.status(),r.paymentStatus(),r.paymentMethod(),r.total(),r.currency(),r.createdAt(),r.serviceStartAt(),r.serviceEndAt(),r.canCancel(),r.voucherAvailable(),u.getRole()==Role.CLIENT&&b.getStatus()==BookingStatus.PENDING&&b.getPaymentMethod()==PaymentMethod.ONLINE&&b.getExpiresAt()!=null&&!b.getExpiresAt().isBefore(now()),
+    r.offerTypes(),stayOf(r.items()),r.checkedInAt(),r.noShowAt());
   }).toList();
   return new PageResponse<>(views,result.getNumber(),result.getSize(),result.getTotalElements(),normalized);
  }
@@ -356,11 +378,75 @@ public class BookingService {
   List<BookingItem> selected=scoped?all.stream().filter(i->i.getSupplier()!=null&&i.getSupplier().getId().equals(u.getId())).toList():all;
   BigDecimal sub=scoped?selected.stream().map(BookingItem::getLineTotal).reduce(BigDecimal.ZERO,BigDecimal::add):b.getSubtotal();
   BigDecimal discount=scoped?(b.getSubtotal().signum()==0?BigDecimal.ZERO:BookingPricing.money(b.getDiscount().multiply(sub).divide(b.getSubtotal(),8,RoundingMode.HALF_UP))):b.getDiscount();
-  List<BookingItemResponse> views=selected.stream().map(i->new BookingItemResponse(i.getId(),scoped?null:i.getParentItem()==null?null:i.getParentItem().getId(),i.getOffer()==null?null:i.getOffer().getId(),i.getBundle()==null?null:i.getBundle().getId(),i.getSupplier()==null?null:i.getSupplier().getId(),i.getTitleSnapshot(),i.getQuantity(),i.getUnitPrice(),i.getLineTotal(),i.getTravelCriteria(),i.getServiceStartAt(),i.getServiceEndAt())).toList();
+  List<BookingItemResponse> views=selected.stream().map(this::itemView).map(v->scoped?withoutParent(v):v).toList();
   LocalDateTime start=scoped?selected.stream().map(BookingItem::getServiceStartAt).min(Comparator.naturalOrder()).orElse(null):b.getServiceStartAt();
   LocalDateTime end=scoped?selected.stream().map(BookingItem::getServiceEndAt).max(Comparator.naturalOrder()).orElse(null):b.getServiceEndAt();
   boolean voucher=!scoped&&(b.getStatus()==BookingStatus.CONFIRMED||b.getStatus()==BookingStatus.COMPLETED);
-  return new BookingResponse(b.getId(),b.getReference(),b.getStatus(),b.getPaymentStatus(),b.getPaymentMethod(),b.getClient().getFullName(),scoped?null:b.getClient().getEmail(),BookingPricing.money(sub),BookingPricing.money(discount),BookingPricing.money(sub.subtract(discount)),b.getCurrency(),scoped?null:b.getPromoCodeSnapshot(),scoped?null:b.getPromoTypeSnapshot(),scoped?null:b.getPromoValueSnapshot(),b.getCreatedAt(),b.getConfirmedAt(),b.getCancelledAt(),scoped?null:b.getCancellationReason(),scoped?null:b.getCancelledBy(),b.getExpiresAt(),start,end,cancellable(b,u),voucher,scoped,views,!scoped&&all.stream().anyMatch(i->i.getOffer()!=null)&&all.stream().filter(i->i.getOffer()!=null).allMatch(i->Boolean.TRUE.equals(i.getOffer().getAllowsPayOnArrival())));
+  return new BookingResponse(b.getId(),b.getReference(),b.getStatus(),b.getPaymentStatus(),b.getPaymentMethod(),b.getClient().getFullName(),scoped?null:b.getClient().getEmail(),BookingPricing.money(sub),BookingPricing.money(discount),BookingPricing.money(sub.subtract(discount)),b.getCurrency(),scoped?null:b.getPromoCodeSnapshot(),scoped?null:b.getPromoTypeSnapshot(),scoped?null:b.getPromoValueSnapshot(),b.getCreatedAt(),b.getConfirmedAt(),b.getCancelledAt(),scoped?null:b.getCancellationReason(),scoped?null:b.getCancelledBy(),b.getExpiresAt(),start,end,cancellable(b,u),voucher,scoped,views,!scoped&&all.stream().anyMatch(i->i.getOffer()!=null)&&all.stream().filter(i->i.getOffer()!=null).allMatch(i->Boolean.TRUE.equals(i.getOffer().getAllowsPayOnArrival())),
+   b.getContactPhone(),b.getNotes(),views.stream().map(BookingItemResponse::offerType).filter(Objects::nonNull).distinct().toList(),
+   b.getCheckedInAt(),b.getNoShowAt(),canCheckIn(b,u,all),canMarkNoShow(b,u,all),canCollect(b,u,all));
+ }
+
+ /* ---------------------------------------------------------------- arrivée des clients (établissement) */
+ /** L'établissement agit sur une réservation dont il fournit toutes les prestations ; l'agence et l'admin sur toutes. */
+ private boolean operates(User u,Booking b,List<BookingItem> lines){
+  if(staff(u))return true;
+  return u.getRole()==Role.SUPPLIER&&!lines.isEmpty()&&lines.stream().allMatch(i->i.getSupplier()!=null&&i.getSupplier().getId().equals(u.getId()));
+ }
+ private LocalDate arrivalDay(Booking b){return b.getServiceStartAt()==null?null:b.getServiceStartAt().toLocalDate();}
+ private LocalDate departureDay(Booking b){return b.getServiceEndAt()==null?null:b.getServiceEndAt().toLocalDate();}
+ private boolean canCheckIn(Booking b,User u,List<BookingItem> lines){
+  LocalDate today=now().toLocalDate(),arrival=arrivalDay(b),departure=departureDay(b);
+  return b.getStatus()==BookingStatus.CONFIRMED&&b.getCheckedInAt()==null&&b.getNoShowAt()==null&&arrival!=null&&operates(u,b,lines)
+   &&!today.isBefore(arrival)&&(departure==null||today.isBefore(departure)||today.equals(arrival));
+ }
+ private boolean canMarkNoShow(Booking b,User u,List<BookingItem> lines){
+  LocalDate arrival=arrivalDay(b);
+  return b.getStatus()==BookingStatus.CONFIRMED&&b.getCheckedInAt()==null&&b.getNoShowAt()==null&&arrival!=null&&operates(u,b,lines)&&!now().toLocalDate().isBefore(arrival);
+ }
+ private boolean canCollect(Booking b,User u,List<BookingItem> lines){
+  return b.getStatus()==BookingStatus.CONFIRMED&&b.getPaymentMethod()==PaymentMethod.PAY_ON_ARRIVAL&&b.getPaymentStatus()==PaymentStatus.PENDING&&operates(u,b,lines);
+ }
+ /** Client arrivé : constaté par l'établissement le jour de l'arrivée (ou pendant le séjour). */
+ public BookingResponse checkIn(Long actorId,Long id){
+  User u=actor(actorId);Booking b=locked(id);List<BookingItem> lines=items.findByBookingIdIn(List.of(id));
+  if(!operates(u,b,lines))throw notFound();
+  if(b.getCheckedInAt()!=null)throw fail(ErrorCode.INVALID_BOOKING_STATE,"L'arrivée de ce client est déjà enregistrée");
+  if(!canCheckIn(b,u,lines))throw fail(ErrorCode.INVALID_BOOKING_STATE,"L'arrivée ne peut être enregistrée que pour une réservation confirmée, à partir du jour d'arrivée et avant le départ");
+  b.setCheckedInAt(now());
+  log.info("booking_checked_in reference={}",b.getReference());return response(b,u,lines);
+ }
+ /** Client non présenté : la réservation est annulée et ses nuits sont remises en vente. */
+ public BookingResponse noShow(Long actorId,Long id){
+  User u=actor(actorId);Booking b=locked(id);List<BookingItem> lines=items.findByBookingIdIn(List.of(id));
+  if(!operates(u,b,lines))throw notFound();
+  if(!canMarkNoShow(b,u,lines))throw fail(ErrorCode.INVALID_BOOKING_STATE,"Un client ne peut être déclaré non présenté qu'à partir du jour d'arrivée, pour une réservation confirmée sans arrivée enregistrée");
+  restore(b);b.setNoShowAt(now());b.setStatus(BookingStatus.CANCELLED);b.setCancelledAt(now());b.setCancelledBy(u.getId());
+  b.setCancellationReason("Client non présenté (no-show)");b.setExpiresAt(null);
+  paymentLedger.cancelActive(b,u,"CANCELLED");
+  notifications.cancelled(b,u.getFullName());
+  log.info("booking_no_show reference={}",b.getReference());return response(b,u,lines);
+ }
+ /** Ligne + détail de séjour pour un hôtel (chambre, dates, nuits, chambres, voyageurs). */
+ private BookingItemResponse itemView(BookingItem i){
+  String type=i.getOffer()==null?null:OfferService.typeOf(i.getOffer()).name();
+  boolean hotel="HOTEL".equals(type)&&i.getCheckInDate()!=null&&i.getCheckOutDate()!=null;
+  Integer adults=null,children=null;
+  if(hotel){adults=parseJsonInt(i.getTravelCriteria(),Math.max(i.getRooms()!=null?i.getRooms():1,1),"adults","hotelAdults","travelers","voyageurs");children=parseJsonInt(i.getTravelCriteria(),0,"children","hotelChildren","enfants");}
+  return new BookingItemResponse(i.getId(),i.getParentItem()==null?null:i.getParentItem().getId(),i.getOffer()==null?null:i.getOffer().getId(),
+   i.getBundle()==null?null:i.getBundle().getId(),i.getSupplier()==null?null:i.getSupplier().getId(),i.getTitleSnapshot(),i.getQuantity(),i.getUnitPrice(),
+   i.getLineTotal(),i.getTravelCriteria(),i.getServiceStartAt(),i.getServiceEndAt(),type,
+   hotel&&i.getHotelRoomType()!=null?i.getHotelRoomType().getName():null,hotel?i.getCheckInDate():null,hotel?i.getCheckOutDate():null,
+   hotel?(i.getNights()!=null?i.getNights():(int)java.time.temporal.ChronoUnit.DAYS.between(i.getCheckInDate(),i.getCheckOutDate())):null,
+   hotel?(i.getRooms()!=null?i.getRooms():i.getQuantity()):null,adults,children);
+ }
+ private static BookingItemResponse withoutParent(BookingItemResponse v){
+  return new BookingItemResponse(v.id(),null,v.offerId(),v.bundleId(),v.supplierId(),v.title(),v.quantity(),v.unitPrice(),v.lineTotal(),v.travelCriteria(),
+   v.serviceStartAt(),v.serviceEndAt(),v.offerType(),v.roomTypeName(),v.checkInDate(),v.checkOutDate(),v.nights(),v.rooms(),v.adults(),v.children());
+ }
+ private static BookingSummaryResponse.Stay stayOf(List<BookingItemResponse> items){
+  return items.stream().filter(v->v.checkInDate()!=null).findFirst()
+   .map(v->new BookingSummaryResponse.Stay(v.roomTypeName(),v.checkInDate(),v.checkOutDate(),v.nights(),v.rooms(),v.adults(),v.children())).orElse(null);
  }
 }
 

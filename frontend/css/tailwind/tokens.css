@@ -1,0 +1,59 @@
+/*
+ * Palette unique. Chaque espace avait ses propres variables (--primary-900, --navy, --amber…)
+ * avec des valeurs légèrement différentes : elles pointent toutes ici vers le thème Tailwind.
+ */
+/* Hors @layer : règles toujours émises (classes parfois construites dynamiquement en JS). */
+
+  :root {
+    /* Design system av-* */
+    --av-color-brand: theme("colors.brand.700");
+    --av-color-brand-hover: theme("colors.brand.800");
+    --av-color-brand-subtle: theme("colors.brand.50");
+    --av-color-accent: theme("colors.accent.600");
+    --av-color-text: theme("colors.ink.DEFAULT");
+    --av-color-text-muted: theme("colors.ink.muted");
+    --av-color-text-subtle: theme("colors.ink.muted");
+    --av-color-border: theme("colors.line.strong");
+    --av-color-border-subtle: theme("colors.line.DEFAULT");
+    --av-color-bg: theme("colors.canvas");
+    --av-font-sans: theme("fontFamily.sans");
+    --av-font-display: theme("fontFamily.display");
+
+    /* Espace administrateur */
+    --primary-900: theme("colors.brand.900");
+    --primary-700: theme("colors.brand.700");
+    --primary-100: theme("colors.brand.50");
+    --accent: theme("colors.accent.400");
+    --accent-dark: theme("colors.accent.500");
+    --bg: theme("colors.canvas");
+    --surface: #fff;
+    --border: theme("colors.line.DEFAULT");
+    --text: theme("colors.ink.DEFAULT");
+    --muted: theme("colors.ink.muted");
+    --light: theme("colors.ink.faint");
+    --success: theme("colors.emerald.600");
+    --danger: theme("colors.red.600");
+
+    /* Espaces agent et fournisseur */
+    --navy: theme("colors.brand.900");
+    --deep: theme("colors.brand.950");
+    --dark: theme("colors.brand.950");
+    --royal: theme("colors.brand.700");
+    --amber: theme("colors.accent.400");
+    --canvas: theme("colors.canvas");
+    --page: theme("colors.canvas");
+    --ink: theme("colors.ink.DEFAULT");
+    --pale: theme("colors.brand.50");
+    --line: theme("colors.line.DEFAULT");
+    --green: theme("colors.emerald.600");
+    --red: theme("colors.red.600");
+    --shadow: theme("boxShadow.card");
+  }
+
+  body {
+    font-family: theme("fontFamily.sans");
+  }
+  html[dir="rtl"] body {
+    font-family: theme("fontFamily.arabic");
+  }
+

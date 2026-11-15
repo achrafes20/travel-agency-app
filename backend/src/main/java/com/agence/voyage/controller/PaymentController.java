@@ -35,6 +35,11 @@ public class PaymentController {
  @PostMapping("/{id}/collect-cash") @Operation(summary="Enregistrer un encaissement espèces",description="AGENT ou ADMIN, montant exact et Idempotency-Key requis.")
  public PaymentResponse collect(@AuthenticationPrincipal AppUserDetails u,@PathVariable Long id,@RequestHeader(value="Idempotency-Key",required=false)String key,
   @Valid @RequestBody CashCollectionRequest body,jakarta.servlet.http.HttpServletRequest request){return service.collect(u.getId(),id,key,body,hash(request)).body();}
+ @PostMapping("/for-booking/{bookingId}/collect-cash") @Operation(summary="Encaisser le paiement à l’arrivée d’une réservation",description="Établissement fournissant toute la réservation, AGENT ou ADMIN ; montant exact et Idempotency-Key requis.")
+ public PaymentResponse collectForBooking(@AuthenticationPrincipal AppUserDetails u,@PathVariable Long bookingId,@RequestHeader(value="Idempotency-Key",required=false)String key,
+  @Valid @RequestBody CashCollectionRequest body,jakarta.servlet.http.HttpServletRequest request){
+  return service.collect(u.getId(),queries.pendingCashPaymentId(bookingId),key,body,hash(request)).body();
+ }
  @GetMapping({"/mine","/admin","/cash-pending","/cash-history"}) @Operation(summary="Liste paginée des paiements",description="CLIENT : mine ; AGENT/ADMIN : autres listes.")
  public PageResponse<PaymentResponse> list(@AuthenticationPrincipal AppUserDetails u,jakarta.servlet.http.HttpServletRequest request,
   @RequestParam(required=false)PaymentStatus status,@RequestParam(required=false)PaymentMethod method,

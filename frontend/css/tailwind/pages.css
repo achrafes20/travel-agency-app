@@ -1,0 +1,40 @@
+/* Pages autonomes : compte (mot de passe oublié, réinitialisation, vérification) et erreurs. */
+/* Hors @layer : règles toujours émises (classes parfois construites dynamiquement en JS). */
+
+  /* ---------- Pages de compte ---------- */
+  .account-auth .account-card {
+    @apply m-0 rounded-3xl border border-line bg-white p-8 shadow-pop;
+  }
+  .account-auth .account-card h1 {
+    @apply mb-2 text-2xl font-extrabold tracking-tight text-ink;
+  }
+  .account-auth form { @apply mt-6 grid gap-4; }
+  .account-auth .account-field { @apply grid gap-1.5; }
+  .account-auth .account-field > span { @apply text-[13px] font-semibold text-ink-soft; }
+  .account-auth .account-field input {
+    @apply min-h-[2.875rem] w-full rounded-xl border border-line-strong bg-white px-3.5 text-sm text-ink outline-none transition placeholder:text-ink-faint focus:border-brand-500 focus:ring-4 focus:ring-brand-500/15;
+  }
+  .account-auth .account-button {
+    @apply mt-2 inline-flex min-h-[2.875rem] w-full items-center justify-center gap-2 rounded-xl border-0 bg-accent-400 px-5 text-sm font-bold text-brand-900 shadow-[0_6px_16px_-6px_rgba(230,162,0,.55)] transition hover:bg-accent-500 disabled:opacity-60;
+  }
+  .account-auth .up-action {
+    @apply justify-self-start border-0 bg-transparent p-0 text-[13px] font-semibold text-brand-700 hover:underline;
+  }
+  .account-auth .account-message:empty { @apply hidden; }
+  .account-auth .account-message {
+    @apply mt-3 rounded-xl px-4 py-3 text-sm;
+  }
+  .account-auth .account-message.success { @apply bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200; }
+  .account-auth .account-message.error { @apply bg-red-50 text-red-700 ring-1 ring-red-200; }
+  .account-auth .account-card > a {
+    @apply mt-6 inline-flex items-center gap-2 text-sm font-semibold text-brand-700 no-underline hover:text-brand-800;
+  }
+  .account-auth .account-card > a::before {
+    content: "\f060";
+    font: var(--fa-font-solid);
+    @apply text-xs;
+  }
+
+
+/* Fiche hôtel : chambre indisponible pour les critères saisis */
+.stay-total-price.is-unavailable { @apply font-semibold text-red-700; }

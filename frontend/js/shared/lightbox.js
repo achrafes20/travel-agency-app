@@ -36,23 +36,23 @@ export class AtlasLightbox {
             <div class="av-lightbox__counter" id="av-lightbox-counter" aria-live="polite"></div>
             <div class="av-lightbox__toolbar">
               <button type="button" class="av-btn av-btn--ghost av-btn--sm" data-action="zoom-in" title="Zoom avant (+)" aria-label="Agrandir l'image">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/></svg>
+                <i class="av-icon fa-solid fa-magnifying-glass-plus" style="font-size:18px" aria-hidden="true"></i>
               </button>
               <button type="button" class="av-btn av-btn--ghost av-btn--sm" data-action="zoom-out" title="Zoom arrière (-)" aria-label="Réduire l'image">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="8" y1="11" x2="14" y2="11"/></svg>
+                <i class="av-icon fa-solid fa-magnifying-glass-minus" style="font-size:18px" aria-hidden="true"></i>
               </button>
               <button type="button" class="av-btn av-btn--ghost av-btn--sm" data-action="zoom-reset" title="Taille réelle (0)" aria-label="Réinitialiser le zoom">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+                <i class="av-icon fa-solid fa-rotate-left" style="font-size:18px" aria-hidden="true"></i>
               </button>
               <button type="button" class="av-btn av-btn--ghost av-btn--sm" data-action="close" title="Fermer (Échap)" aria-label="Fermer la visionneuse">
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                <i class="av-icon fa-solid fa-xmark" style="font-size:22px" aria-hidden="true"></i>
               </button>
             </div>
           </header>
 
           <div class="av-lightbox__content">
             <button type="button" class="av-lightbox__nav av-lightbox__nav--prev" data-action="prev" title="Image précédente (Flèche gauche)" aria-label="Image précédente">
-              <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
+              <i class="av-icon fa-solid fa-chevron-left" style="font-size:26px" aria-hidden="true"></i>
             </button>
 
             <div class="av-lightbox__viewport">
@@ -60,7 +60,7 @@ export class AtlasLightbox {
             </div>
 
             <button type="button" class="av-lightbox__nav av-lightbox__nav--next" data-action="next" title="Image suivante (Flèche droite)" aria-label="Image suivante">
-              <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+              <i class="av-icon fa-solid fa-chevron-right" style="font-size:26px" aria-hidden="true"></i>
             </button>
           </div>
 

@@ -58,6 +58,10 @@ public class Booking {
     private String contactPhone;
     @Column(length=2000)
     private String notes;
+    /** Arrivée du client constatée par l’établissement (hôtel) ou l’agence. */
+    private LocalDateTime checkedInAt;
+    /** Client non présenté : la réservation est annulée et les nuits sont remises en vente. */
+    private LocalDateTime noShowAt;
     @Version
     private Long version;
     @OneToMany(mappedBy="booking", cascade=CascadeType.ALL, orphanRemoval=true) @OrderBy("id")
@@ -109,6 +113,10 @@ public class Booking {
     public String getContactPhone() { return contactPhone; }
     public void setContactPhone(String value) { this.contactPhone = value; }
     public String getNotes() { return notes; }
+    public LocalDateTime getCheckedInAt() { return checkedInAt; }
+    public void setCheckedInAt(LocalDateTime value) { this.checkedInAt = value; }
+    public LocalDateTime getNoShowAt() { return noShowAt; }
+    public void setNoShowAt(LocalDateTime value) { this.noShowAt = value; }
     public void setNotes(String value) { this.notes = value; }
     public Long getVersion() { return version; }
     public void setVersion(Long value) { this.version = value; }

@@ -31,7 +31,7 @@ const offerTypes = {
 };
 const bookings = [];
 
-function icon(name, cls = "") { return `<i data-lucide="${name}" class="${cls}"></i>`; }
+function icon(name, cls = "") { return AtlasIcons.html(name, cls); }
 function badge(label, tone = "blue") { return `<span class="badge badge-${tone}">${label}</span>`; }
 function button(label, iconName = "", variant = "primary", attrs = "") { return `<button class="btn btn-${variant}" ${attrs}>${iconName ? icon(iconName) : ""}${label}</button>`; }
 function linkButton(label, iconName, href, variant = "primary") { return `<a class="btn btn-${variant}" href="${href}">${iconName ? icon(iconName) : ""}${label}</a>`; }
@@ -56,8 +56,7 @@ function filters(placeholder, options = []) {
   return `<div class="filters"><div class="search-field">${icon("search")}<input class="table-search" placeholder="${placeholder}" /></div>${options.map(o=>`<select>${o.map(x=>`<option>${x}</option>`).join("")}</select>`).join("")}<button class="btn btn-ghost reset">${icon("rotate-ccw")}Réinitialiser</button></div>`;
 }
 function table(headers, rows, count) {
-  return `<div class="table-card"><div class="table-wrap"><table><thead><tr>${headers.map((x, i) => `<th class="${i === headers.length - 1 ? "th-center" : ""}">${x}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table></div>
-  <div class="pagination"><span class="pagination-info">${count}</span><div class="pagination-controls"><span>Lignes par page</span><select class="page-size-select" aria-label="Lignes par page"><option value="5">5</option><option value="10" selected>10</option><option value="25">25</option><option value="50">50</option></select><div class="page-buttons"></div></div></div></div>`;
+  return `<div class="table-card"><div class="table-wrap"><table><thead><tr>${headers.map((x, i) => `<th class="${i === headers.length - 1 ? "th-center" : ""}">${x}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table></div><div class="atlas-pagination-slot" data-count="${count}"></div></div>`;
 }
 function roleTone(role) { return role==="Admin"?"purple":role==="Agent"?"amber":role==="Fournisseur"?"blue":"gray"; }
 function statusTone(status) {
@@ -70,7 +69,7 @@ function statusTone(status) {
 }
 
 function renderNav() {
-  document.querySelector("#main-nav").innerHTML = navGroups.map(group => `<div class="nav-group"><p class="nav-label">${group.label}</p>${group.items.map(([id,ico,label,count]) => `<button class="nav-item nav-link ${state.page===id?"active":""}" data-page="${id}" title="${label}">${icon(ico)}<span>${label}</span>${count?`<b class="nav-count">${count}</b>`:""}</button>`).join("")}</div>`).join("");
+  document.querySelector("#main-nav").innerHTML = navGroups.map(group => `<div class="av-nav-group"><p class="av-nav-group__label">${group.label}</p>${group.items.map(([id,ico,label,count]) => `<button class="av-nav-item nav-link ${state.page===id?"active":""}" data-page="${id}" title="${label}">${icon(ico)}<span>${label}</span>${count?`<b class="av-nav-count">${count}</b>`:""}</button>`).join("")}</div>`).join("");
 }
 
 
@@ -373,8 +372,7 @@ function bindDynamicEvents() {
   const filterReset = document.querySelector(".filters .reset");
 
   let currentPage = 1;
-  const pageSizeSelect = document.querySelector(".page-size-select");
-  let pageSize = pageSizeSelect ? (parseInt(pageSizeSelect.value, 10) || 10) : 10;
+  let pageSize = 10;
 
   function updateTableDisplay() {
     const q = searchInput ? searchInput.value.toLowerCase().trim() : "";
@@ -441,72 +439,15 @@ function bindDynamicEvents() {
       row.classList.toggle("hidden", !onCurrentPage);
     });
 
-    // 4. Mettre à jour l'info textuelle
-    const infoSpan = document.querySelector(".pagination-info");
-    if (infoSpan && state.page !== "users") {
-      if (total === 0) {
-        infoSpan.textContent = "0 résultat trouvé";
-      } else {
-        const start = (currentPage - 1) * pageSize + 1;
-        const end = Math.min(total, currentPage * pageSize);
-        infoSpan.textContent = `Affichage ${start}–${end} sur ${total} élément${total > 1 ? "s" : ""}`;
-      }
-    }
-
-    // 5. Générer les boutons de pagination
-    const buttonsContainer = document.querySelector(".page-buttons");
-    if (buttonsContainer) {
-      let btnsHtml = "";
-
-      btnsHtml += `<button type="button" class="page-nav prev-page" ${currentPage === 1 ? "disabled" : ""} aria-label="Page précédente">‹</button>`;
-
-      if (totalPages <= 7) {
-        for (let p = 1; p <= totalPages; p++) {
-          btnsHtml += `<button type="button" class="page-num ${p === currentPage ? "active" : ""}" data-page="${p}">${p}</button>`;
-        }
-      } else {
-        btnsHtml += `<button type="button" class="page-num ${1 === currentPage ? "active" : ""}" data-page="1">1</button>`;
-        if (currentPage > 3) btnsHtml += `<span class="pagination-dots">…</span>`;
-        const startP = Math.max(2, currentPage - 1);
-        const endP = Math.min(totalPages - 1, currentPage + 1);
-        for (let p = startP; p <= endP; p++) {
-          btnsHtml += `<button type="button" class="page-num ${p === currentPage ? "active" : ""}" data-page="${p}">${p}</button>`;
-        }
-        if (currentPage < totalPages - 2) btnsHtml += `<span class="pagination-dots">…</span>`;
-        btnsHtml += `<button type="button" class="page-num ${totalPages === currentPage ? "active" : ""}" data-page="${totalPages}">${totalPages}</button>`;
-      }
-
-      btnsHtml += `<button type="button" class="page-nav next-page" ${currentPage === totalPages ? "disabled" : ""} aria-label="Page suivante">›</button>`;
-
-      buttonsContainer.innerHTML = btnsHtml;
-
-      buttonsContainer.querySelectorAll(".page-num").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          currentPage = parseInt(btn.dataset.page, 10);
-          updateTableDisplay();
-        });
-      });
-      buttonsContainer.querySelector(".prev-page")?.addEventListener("click", () => {
-        if (currentPage > 1) {
-          currentPage--;
-          updateTableDisplay();
-        }
-      });
-      buttonsContainer.querySelector(".next-page")?.addEventListener("click", () => {
-        if (currentPage < totalPages) {
-          currentPage++;
-          updateTableDisplay();
-        }
+    // 4. Pied de tableau commun à toute l'application (js/shared/pagination.js)
+    const slot = document.querySelector(".atlas-pagination-slot");
+    if (slot) {
+      slot.innerHTML = AtlasTablePagination.render({ page: currentPage - 1, totalPages, totalElements: total, size: pageSize });
+      AtlasTablePagination.bind(slot, {
+        onPage: (page) => { if (page >= 0 && page < totalPages) { currentPage = page + 1; updateTableDisplay(); } },
+        onSize: (size) => { pageSize = size; currentPage = 1; updateTableDisplay(); },
       });
     }
-  }
-
-  if (pageSizeSelect) {
-    pageSizeSelect.addEventListener("change", (e) => {
-      pageSize = parseInt(e.target.value, 10) || 10;
-      currentPage = 1;
-      updateTableDisplay();
-    });
   }
 
   if (searchInput) {
@@ -1085,7 +1026,7 @@ async function initAudit(container) {
       </div>
 
       <div class="card" style="padding:14px;margin-bottom:16px;background:#fff;border:1px solid var(--border);border-radius:10px">
-        <form id="audit-filter-form" style="display:grid;grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)) auto auto;gap:10px;align-items:end">
+        <form id="audit-filter-form" class="grid grid-cols-1 items-end gap-3 md:grid-cols-3 xl:grid-cols-[repeat(5,minmax(0,1fr))_auto_auto]">
           <div>
             <label style="display:block;font-size:11px;font-weight:600;color:var(--muted);margin-bottom:4px">Recherche libre</label>
             <input id="audit-filter-search" class="field" style="width:100%;height:36px;border:1px solid var(--border);border-radius:6px;padding:0 10px;font-size:12px" placeholder="Email, description, cible..." value="${escapeHtml(auditState.search)}">
@@ -1460,11 +1401,10 @@ async function initSettings(container) {
       },
       {
         title: "Paiements",
-        description: "Modes de règlement acceptés et devise par défaut.",
+        description: "Modes de règlement acceptés (tous les montants sont en MAD).",
         iconName: "wallet-cards",
         keys: [
-          { key: "payment.cash.enabled", label: "Paiement à l'arrivée (Espèces)", icon: "banknote", type: "toggle" },
-          { key: "currency.default", label: "Devise par défaut de la plateforme", icon: "coins", unit: "" }
+          { key: "payment.cash.enabled", label: "Paiement à l'arrivée (Espèces)", icon: "banknote", type: "toggle" }
         ]
       },
       {
@@ -1703,8 +1643,9 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape"){document.querySelec
 
 const currentUser = Auth.getUser();
 if (currentUser) {
-  document.querySelector("#account-toggle .avatar").textContent = initialsFromName(currentUser.fullName);
+  document.querySelector("#account-toggle .av-avatar").textContent = initialsFromName(currentUser.fullName);
   document.querySelector("#account-toggle strong").textContent = currentUser.fullName;
+  AtlasProfile.mount(currentUser);
 }
 if (window.I18n) {
   I18n.init({ namespaces: ['common', 'nav', 'admin', 'status', 'errors'] }).then(() => {

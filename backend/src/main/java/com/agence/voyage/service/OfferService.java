@@ -55,6 +55,16 @@ public class OfferService {
     private final FavoriteRepository favoriteRepository;
     private final AuditService auditService;
     private final SettingService settingService;
+    /** Occupation des hôtels (null dans les tests unitaires qui construisent le service à la main). */
+    private HotelOccupancy hotelOccupancy;
+
+    @Autowired(required = false)
+    public void setHotelOccupancy(HotelOccupancy hotelOccupancy) { this.hotelOccupancy = hotelOccupancy; }
+
+    private com.agence.voyage.repository.HotelRoomTypeRepository hotelRoomTypeRepository;
+
+    @Autowired(required = false)
+    public void setHotelRoomTypeRepository(com.agence.voyage.repository.HotelRoomTypeRepository repository) { this.hotelRoomTypeRepository = repository; }
     @Autowired(required = false)
     private OfferTranslationRepository offerTranslationRepository;
 
@@ -96,7 +106,8 @@ public class OfferService {
      */
     @Transactional(readOnly = true)
     public List<OfferResponse> findAllResponses(Long supplierId, OfferType type) {
-        return findAll(supplierId, type).stream().map(OfferResponse::from).toList();
+        // Hôtels : types de chambre et périodes chargés pour le résumé d'inventaire des listes.
+        return findAll(supplierId, type).stream().peek(this::initializeHotelIfPresent).map(OfferResponse::from).toList();
     }
 
     /**
@@ -106,13 +117,27 @@ public class OfferService {
     @Transactional(readOnly = true)
     public OfferSearchResponse search(Long cityId, List<OfferType> types, Double maxPrice, Boolean payOnArrival,
                                       LocalDateTime startAt, LocalDateTime endAt, String sort, int page, int size) {
+        return search(cityId, types, maxPrice, payOnArrival, startAt, endAt, null, null, null, sort, page, size);
+    }
+
+    /**
+     * Recherche avec critères de séjour hôtelier : un hôtel n'est proposé que si un de ses types de chambre
+     * accueille les voyageurs (adultes / enfants / chambres) et a assez de chambres libres sur chaque nuit,
+     * réservations existantes déduites.
+     */
+    @Transactional(readOnly = true)
+    public OfferSearchResponse search(Long cityId, List<OfferType> types, Double maxPrice, Boolean payOnArrival,
+                                      LocalDateTime startAt, LocalDateTime endAt, Integer adults, Integer children, Integer rooms,
+                                      String sort, int page, int size) {
         int safeSize = Math.min(Math.max(size, 1), MAX_PAGE_SIZE);
         int safePage = Math.max(page, 0);
         String normalizedSort = PaginationSupport.offerSort(sort);
 
         List<Offer> available = offerRepository.findAll().stream()
                 .filter(o -> Boolean.TRUE.equals(o.getActive()))
-                .filter(o -> isAvailable(o, startAt, endAt, 1))
+                .filter(o -> o instanceof Hotel h && !h.getRoomTypes().isEmpty()
+                        ? hotelMatches(h, startAt, endAt, adults, children, rooms)
+                        : isAvailable(o, startAt, endAt, 1))
                 .toList();
         double catalogueMax = available.stream().mapToDouble(Offer::getBasePrice).max().orElse(0);
 
@@ -146,6 +171,46 @@ public class OfferService {
         return search(cityId, types, maxPrice, payOnArrival, null, null, sort, page, size);
     }
 
+    /** Types de chambre d'un hôtel capables d'accueillir le séjour demandé (dates facultatives). */
+    public List<HotelRoomType> matchingRoomTypes(Hotel hotel, LocalDateTime startAt, LocalDateTime endAt,
+                                                 Integer adultsParam, Integer childrenParam, Integer roomsParam) {
+        if (!Boolean.TRUE.equals(hotel.getActive()) || hotel.getRoomTypes() == null) return List.of();
+        int rooms = roomsParam != null && roomsParam > 0 ? roomsParam : 1;
+        int adults = adultsParam != null && adultsParam > 0 ? adultsParam : rooms;
+        int children = childrenParam != null && childrenParam > 0 ? childrenParam : 0;
+        if (adults < rooms) return List.of();
+        java.time.LocalDate today = java.time.LocalDate.now(BookingPricing.CASABLANCA_ZONE);
+        int maxStay = settingService != null ? settingService.getInt(SettingKeys.HOTEL_MAX_STAY_NIGHTS) : 30;
+        return hotel.getRoomTypes().stream()
+                .filter(rt -> Boolean.TRUE.equals(rt.getActive()))
+                .filter(rt -> rt.getTotalRooms() != null && rt.getTotalRooms() >= rooms)
+                .filter(rt -> (rt.getMaxAdults() != null ? rt.getMaxAdults() : 2) * rooms >= adults)
+                .filter(rt -> (rt.getMaxChildren() != null ? rt.getMaxChildren() : 0) * rooms >= children)
+                .filter(rt -> {
+                    if (startAt == null) {
+                        // Ancien modèle (stock sans période) : disponible tant que la chambre existe en nombre suffisant.
+                        if (rt.getAvailabilities() == null || rt.getAvailabilities().isEmpty()) return true;
+                        return hotelOccupancy != null ? hotelOccupancy.hasFutureAvailability(rt, rooms, today)
+                                : rt.getAvailabilities().stream().anyMatch(a -> a.getCapacity() != null && a.getCapacity() >= rooms
+                                        && a.getEndAt().toLocalDate().isAfter(today));
+                    }
+                    java.time.LocalDate checkIn = startAt.toLocalDate();
+                    java.time.LocalDate checkOut = endAt != null && endAt.toLocalDate().isAfter(checkIn) ? endAt.toLocalDate() : checkIn.plusDays(1);
+                    try {
+                        // Mêmes règles que la réservation : couverture de chaque nuit, séjour minimum, durée maximale.
+                        BookingPricing.calculateHotelStay(rt, checkIn, checkOut, rooms, adults, children, maxStay, today);
+                    } catch (BusinessException notBookable) {
+                        return false;
+                    }
+                    return hotelOccupancy == null || hotelOccupancy.availableRooms(rt, checkIn, checkOut) >= rooms;
+                })
+                .toList();
+    }
+
+    private boolean hotelMatches(Hotel hotel, LocalDateTime startAt, LocalDateTime endAt, Integer adults, Integer children, Integer rooms) {
+        return !matchingRoomTypes(hotel, startAt, endAt, adults, children, rooms).isEmpty();
+    }
+
     public static boolean isAvailable(Offer offer, LocalDateTime startAt, LocalDateTime endAt, int quantity) {
         if (!Boolean.TRUE.equals(offer.getActive())) return false;
         if (offer instanceof Hotel hotel && hotel.getRoomTypes() != null && !hotel.getRoomTypes().isEmpty()) {
@@ -155,6 +220,8 @@ public class OfferService {
             if (activeRooms.isEmpty()) return false;
             boolean hasAnyAvailabilities = activeRooms.stream().anyMatch(rt -> rt.getAvailabilities() != null && !rt.getAvailabilities().isEmpty());
             if (!hasAnyAvailabilities) {
+                // Ancien modèle (stock sans période), comme les autres catégories : le stock vaut pour toute date.
+                // La recherche datée du catalogue applique, elle, les règles hôtelières complètes (matchingRoomTypes).
                 return activeRooms.stream().anyMatch(rt -> (rt.getTotalRooms() != null ? rt.getTotalRooms() : 0) >= quantity);
             }
             if (startAt == null && endAt == null) {
@@ -233,7 +300,12 @@ public class OfferService {
                 Map.of("active", oldActive),
                 Map.of("active", active, "reason", cleanReason != null ? cleanReason : ""));
         }
-        return offerRepository.save(offer);
+        Offer saved = offerRepository.save(offer);
+        // La réponse est construite par le contrôleur, hors transaction : collections chargées ici.
+        org.hibernate.Hibernate.initialize(saved.getAvailabilities());
+        org.hibernate.Hibernate.initialize(saved.getImages());
+        initializeHotelIfPresent(saved);
+        return saved;
     }
 
     @Transactional
@@ -343,10 +415,13 @@ public class OfferService {
         offer.setTitle(r.getTitle().trim());
         offer.setDescription(blankToNull(r.getDescription()));
         offer.setBasePrice(r.getBasePrice());
-        List<OfferAvailability> periods = cleanAvailabilities(r.getAvailabilities());
-        offer.setAvailabilities(periods);
-        offer.setStock(periods.isEmpty() ? (r.getStock() == null ? 0 : r.getStock())
-                : periods.stream().mapToInt(OfferAvailability::getCapacity).max().orElse(0));
+        // Hôtels : les périodes appartiennent aux types de chambre (voir applyHotel), jamais remplacées en bloc.
+        List<OfferAvailability> periods = offer instanceof Hotel ? List.of() : cleanAvailabilities(r.getAvailabilities());
+        if (!(offer instanceof Hotel)) {
+            offer.setAvailabilities(periods);
+            offer.setStock(periods.isEmpty() ? (r.getStock() == null ? 0 : r.getStock())
+                    : periods.stream().mapToInt(OfferAvailability::getCapacity).max().orElse(0));
+        }
         if (Boolean.TRUE.equals(r.getAllowsPayOnArrival()) && settingService != null && !settingService.getBoolean(SettingKeys.PAYMENT_CASH_ENABLED)) {
             throw new BusinessException(com.agence.voyage.exception.ErrorCode.PAY_ON_ARRIVAL_NOT_ALLOWED, "Le paiement à l'arrivée est actuellement désactivé sur la plateforme");
         }
@@ -393,79 +468,7 @@ public class OfferService {
                 throw new BusinessException(com.agence.voyage.exception.ErrorCode.OFFER_NOT_AVAILABLE, "Une disponibilité doit couvrir le départ du vol retour");
             }
         } else if (offer instanceof Hotel h) {
-            if (r.getStars() == null || r.getStars() < 1 || r.getStars() > 5) {
-                throw new BusinessException("Le classement doit être compris entre 1 et 5 étoiles");
-            }
-            h.setStars(r.getStars());
-            String rtName = r.getRoomType() != null && !r.getRoomType().isBlank() ? r.getRoomType() : (r.getRoomTypes() != null && !r.getRoomTypes().isEmpty() ? r.getRoomTypes().get(0).getName() : "Chambre Standard");
-            h.setRoomType(rtName);
-            h.setAddress(blankToNull(r.getAddress()));
-            if (r.getCheckInTime() != null && !r.getCheckInTime().isBlank()) {
-                h.setCheckInTime(java.time.LocalTime.parse(r.getCheckInTime().length() == 5 ? r.getCheckInTime() + ":00" : r.getCheckInTime()));
-            }
-            if (r.getCheckOutTime() != null && !r.getCheckOutTime().isBlank()) {
-                h.setCheckOutTime(java.time.LocalTime.parse(r.getCheckOutTime().length() == 5 ? r.getCheckOutTime() + ":00" : r.getCheckOutTime()));
-            }
-            if (r.getCancellationPolicy() != null) h.setCancellationNotes(r.getCancellationPolicy());
-            if (r.getChildPolicy() != null) h.setChildrenPolicy(r.getChildPolicy());
-            if (r.getHotelAmenities() != null) h.setAmenities(r.getHotelAmenities());
-
-            if (r.getRoomTypes() != null && !r.getRoomTypes().isEmpty()) {
-                for (OfferRequest.RoomTypeInput rtIn : r.getRoomTypes()) {
-                    HotelRoomType target = null;
-                    if (rtIn.getId() != null) {
-                        target = h.getRoomTypes().stream().filter(x -> x.getId() != null && x.getId().equals(rtIn.getId())).findFirst().orElse(null);
-                    }
-                    if (target == null) {
-                        target = new HotelRoomType();
-                        target.setHotel(h);
-                        h.getRoomTypes().add(target);
-                    }
-                    target.setName(rtIn.getName() != null ? rtIn.getName() : "Chambre Standard");
-                    target.setDescription(rtIn.getDescription());
-                    target.setMaxAdults(rtIn.getMaxAdults() != null ? rtIn.getMaxAdults() : 2);
-                    target.setMaxChildren(rtIn.getMaxChildren() != null ? rtIn.getMaxChildren() : 0);
-                    target.setTotalRooms(rtIn.getTotalRooms() != null ? rtIn.getTotalRooms() : 1);
-                    target.setPricePerNight(rtIn.getPricePerNight() != null ? rtIn.getPricePerNight() : (r.getBasePrice() != null ? java.math.BigDecimal.valueOf(r.getBasePrice()) : java.math.BigDecimal.ZERO));
-                    target.setMealPlan(rtIn.getMealPlan() != null ? rtIn.getMealPlan() : MealPlan.ROOM_ONLY);
-                    target.setRoomSizeSqm(rtIn.getRoomSizeSqm());
-                    target.setBedType(rtIn.getBedType());
-                    target.setActive(rtIn.getActive() != null ? rtIn.getActive() : true);
-                    if (rtIn.getAmenities() != null) target.setAmenities(rtIn.getAmenities());
-                    if (rtIn.getImages() != null) target.setImages(rtIn.getImages());
-                    if (rtIn.getAvailabilities() != null) {
-                        for (OfferRequest.AvailabilityInput avIn : rtIn.getAvailabilities()) {
-                            OfferAvailability av = new OfferAvailability(target, avIn.getStartAt(), avIn.getEndAt(),
-                                    avIn.getCapacity() != null ? avIn.getCapacity() : target.getTotalRooms(),
-                                    target.getPricePerNight(), 1);
-                            h.getAvailabilities().add(av);
-                            target.getAvailabilities().add(av);
-                        }
-                    }
-                }
-            } else if (h.getRoomTypes().isEmpty()) {
-                if (r.getStock() == null || r.getStock() > 0) {
-                    HotelRoomType defaultRt = new HotelRoomType();
-                    defaultRt.setHotel(h);
-                    defaultRt.setName(rtName);
-                    defaultRt.setMaxAdults(2);
-                    defaultRt.setMaxChildren(0);
-                    defaultRt.setTotalRooms(r.getStock() != null ? r.getStock() : 1);
-                    defaultRt.setPricePerNight(r.getBasePrice() != null ? java.math.BigDecimal.valueOf(r.getBasePrice()) : java.math.BigDecimal.ZERO);
-                    defaultRt.setMealPlan(MealPlan.ROOM_ONLY);
-                    defaultRt.setActive(true);
-                    h.getRoomTypes().add(defaultRt);
-                    if (h.getAvailabilities() != null) {
-                        for (OfferAvailability av : h.getAvailabilities()) {
-                            if (av.getRoomType() == null) {
-                                av.setRoomType(defaultRt);
-                                defaultRt.getAvailabilities().add(av);
-                            }
-                        }
-                    }
-                }
-            }
-            h.syncBasePrice();
+            applyHotel(h, r);
         } else if (offer instanceof Car c) {
             if (r.getSeats() != null && r.getSeats() < 1) {
                 throw new BusinessException("Le nombre de places doit être supérieur à 0");
@@ -596,6 +599,116 @@ public class OfferService {
         List<String> cleaned = locations.stream().filter(v -> v != null && !v.isBlank()).map(String::trim).distinct().toList();
         if (cleaned.size() > 20) throw new BusinessException("Une voiture ne peut pas avoir plus de 20 lieux de restitution");
         return new ArrayList<>(cleaned);
+    }
+
+    /**
+     * Établissement + types de chambre + périodes par type de chambre.
+     * Les chambres absentes de la requête sont supprimées (ou désactivées si une réservation les référence) ;
+     * aucune nuit déjà réservée ne peut être supprimée ni réduite.
+     */
+    private void applyHotel(Hotel h, OfferRequest r) {
+        if (r.getStars() == null || r.getStars() < 1 || r.getStars() > 5) {
+            throw new BusinessException("Le classement doit être compris entre 1 et 5 étoiles");
+        }
+        h.setStars(r.getStars());
+        h.setAddress(blankToNull(r.getAddress()));
+        java.time.LocalTime checkIn = HotelInventoryRules.parseTime(r.getCheckInTime(), "Heure d'arrivée");
+        java.time.LocalTime checkOut = HotelInventoryRules.parseTime(r.getCheckOutTime(), "Heure de départ");
+        if (checkIn != null) h.setCheckInTime(checkIn);
+        if (checkOut != null) h.setCheckOutTime(checkOut);
+        if (r.getCancellationPolicy() != null) h.setCancellationNotes(blankToNull(r.getCancellationPolicy()));
+        if (r.getChildPolicy() != null) h.setChildrenPolicy(blankToNull(r.getChildPolicy()));
+        if (r.getHotelAmenities() != null) h.setAmenities(new java.util.HashSet<>(r.getHotelAmenities()));
+
+        if (r.getRoomTypes() != null && !r.getRoomTypes().isEmpty()) {
+            java.util.Set<HotelRoomType> kept = new java.util.HashSet<>();
+            java.util.Set<String> names = new java.util.HashSet<>();
+            int index = 0;
+            for (OfferRequest.RoomTypeInput in : r.getRoomTypes()) {
+                index++;
+                HotelInventoryRules.validateRoomType(in, "#" + index);
+                if (!names.add(in.getName().trim().toLowerCase(java.util.Locale.ROOT))) {
+                    throw new BusinessException("Deux types de chambre portent le même nom : « " + in.getName().trim() + " »");
+                }
+                HotelRoomType target = null;
+                if (in.getId() != null) {
+                    target = h.getRoomTypes().stream().filter(x -> in.getId().equals(x.getId())).findFirst()
+                            .orElseThrow(() -> new BusinessException("Type de chambre inconnu pour cet établissement : id=" + in.getId()));
+                }
+                if (target == null) {
+                    target = new HotelRoomType();
+                    target.setHotel(h);
+                    h.getRoomTypes().add(target);
+                }
+                int totalRooms = in.getTotalRooms();
+                HotelInventoryRules.applyRoomFields(target, in);
+                // Établissement déjà enregistré : la nouvelle chambre doit exister avant ses périodes.
+                if (target.getId() == null && h.getId() != null && hotelRoomTypeRepository != null) {
+                    target = hotelRoomTypeRepository.save(target);
+                }
+                HotelInventoryRules.applyTotalRooms(target, totalRooms, hotelOccupancy);
+                if (in.getAvailabilities() != null) {
+                    HotelInventoryRules.syncPeriods(h, target, in.getAvailabilities(), hotelOccupancy);
+                }
+                kept.add(target);
+            }
+            for (HotelRoomType removed : new ArrayList<>(h.getRoomTypes())) {
+                if (!kept.contains(removed)) HotelInventoryRules.removeRoomType(h, removed, hotelOccupancy);
+            }
+            if (h.getRoomTypes().stream().noneMatch(rt -> Boolean.TRUE.equals(rt.getActive()))) {
+                throw new BusinessException("Au moins un type de chambre doit être actif à la vente");
+            }
+        } else if (h.getRoomTypes().size() <= 1) {
+            applyLegacySingleRoom(h, r);
+        }
+        // Sinon (modification sans types de chambre dans la requête) : l'inventaire existant est conservé.
+        // Périodes orphelines (sans type de chambre, créées par d'anciennes versions) : retirées si non réservées.
+        if (!h.getRoomTypes().isEmpty()) {
+            h.getAvailabilities().removeIf(p -> p.getRoomType() == null && !p.hasAllocations());
+        }
+        h.setRoomType(h.getRoomTypes().stream().filter(rt -> Boolean.TRUE.equals(rt.getActive())).map(HotelRoomType::getName)
+                .findFirst().orElse(h.getRoomTypes().isEmpty() ? "Chambre Standard" : h.getRoomTypes().get(0).getName()));
+        h.setStock(HotelInventoryRules.totalRooms(h));
+        h.syncBasePrice();
+    }
+
+    /**
+     * Ancienne API (sans types de chambre) : l'établissement a une chambre standard unique dont le stock, le prix
+     * et les périodes suivent la requête. Stock 0 sans période : aucune chambre vendable (comme auparavant).
+     * Mêmes protections que l'assistant : pas de chevauchement, nuits réservées intactes.
+     */
+    private void applyLegacySingleRoom(Hotel h, OfferRequest r) {
+        List<OfferRequest.AvailabilityInput> legacy = (r.getAvailabilities() != null ? r.getAvailabilities() : List.<OfferRequest.AvailabilityInput>of())
+                .stream().filter(p -> p.getCapacity() == null || p.getCapacity() > 0).toList();
+        HotelRoomType standard = h.getRoomTypes().isEmpty() ? null : h.getRoomTypes().get(0);
+        boolean soldOut = legacy.isEmpty() && r.getStock() != null && r.getStock() <= 0;
+        if (soldOut) {
+            if (standard != null) standard.setActive(false);
+            return;
+        }
+        if (r.getBasePrice() == null || r.getBasePrice() <= 0) {
+            throw new BusinessException("Le prix par nuit doit être supérieur à 0");
+        }
+        if (standard == null) {
+            standard = new HotelRoomType();
+            standard.setHotel(h);
+            standard.setMaxAdults(2);
+            standard.setMaxChildren(0);
+            standard.setMealPlan(MealPlan.ROOM_ONLY);
+            h.getRoomTypes().add(standard);
+        }
+        standard.setName(r.getRoomType() != null && !r.getRoomType().isBlank() ? r.getRoomType().trim()
+                : standard.getName() != null ? standard.getName() : "Chambre Standard");
+        standard.setPricePerNight(java.math.BigDecimal.valueOf(r.getBasePrice()));
+        standard.setActive(true);
+        int rooms = Math.max(1, legacy.stream().map(OfferRequest.AvailabilityInput::getCapacity).filter(java.util.Objects::nonNull)
+                .max(Integer::compareTo).orElse(r.getStock() != null ? r.getStock() : 1));
+        if (standard.getTotalRooms() == null) standard.setTotalRooms(rooms);
+        if (standard.getId() == null && h.getId() != null && hotelRoomTypeRepository != null) {
+            standard = hotelRoomTypeRepository.save(standard);
+        }
+        HotelInventoryRules.applyTotalRooms(standard, rooms, hotelOccupancy);
+        HotelInventoryRules.syncPeriods(h, standard, legacy, hotelOccupancy);
     }
 
     private static List<OfferAvailability> cleanAvailabilities(List<OfferRequest.AvailabilityInput> inputs) {

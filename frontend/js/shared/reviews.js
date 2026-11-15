@@ -85,7 +85,7 @@ export class AtlasReviews {
           </div>
           ${canReview ? `
             <button type="button" class="av-btn av-btn--primary" id="av-btn-write-review">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+              <i class="av-icon fa-solid fa-pen-to-square" style="font-size:16px" aria-hidden="true"></i>
               Donner mon avis
             </button>
           ` : ''}
@@ -142,7 +142,7 @@ export class AtlasReviews {
               <div id="av-star-selector" style="display: flex; gap: var(--av-space-2); cursor: pointer;" role="radiogroup" aria-label="Choisir une note de 1 à 5">
                 ${[1, 2, 3, 4, 5].map(s => `
                   <button type="button" class="av-btn av-btn--ghost av-btn--sm av-star-btn" data-star="${s}" aria-label="${s} étoile${s > 1 ? 's' : ''}" style="padding: var(--av-space-1);">
-                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#D1D5DB" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+                    <i class="av-icon fa-regular fa-star av-star-glyph text-gray-300" style="font-size:26px" aria-hidden="true"></i>
                   </button>
                 `).join('')}
               </div>
@@ -237,7 +237,7 @@ export class AtlasReviews {
           </div>
           ${r.verifiedBooking ? `
             <span class="av-badge av-badge--success" title="Séjour ou prestation vérifiée par Atlas Voyage">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+              <i class="av-icon fa-solid fa-check" style="font-size:13px" aria-hidden="true"></i>
               Avis certifié
             </span>
           ` : ''}
@@ -258,7 +258,7 @@ export class AtlasReviews {
         ${r.supplierReply ? `
           <div class="av-review-reply">
             <div style="display: flex; align-items: center; gap: var(--av-space-2); margin-bottom: var(--av-space-1);">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--av-color-brand)" stroke-width="2" aria-hidden="true"><polyline points="9 17 4 12 9 7"/><path d="M20 18v-2a4 4 0 0 0-4-4H4"/></svg>
+              <i class="av-icon fa-solid fa-reply text-brand-600" style="font-size:14px" aria-hidden="true"></i>
               <strong style="font-size: var(--av-text-xs); color: var(--av-color-brand); text-transform: uppercase; letter-spacing: 0.05em;">Réponse de l'établissement</strong>
               <span style="font-size: var(--av-text-xs); color: var(--av-color-text-subtle);">
                 ${r.supplierRepliedAt ? new Date(r.supplierRepliedAt).toLocaleDateString('fr-FR') : ''}
@@ -274,7 +274,7 @@ export class AtlasReviews {
         <div style="display: flex; align-items: center; justify-content: flex-end; gap: var(--av-space-3); margin-top: var(--av-space-3);">
           ${this.currentUser ? `
             <button type="button" class="av-btn av-btn--ghost av-btn--sm av-report-btn" data-review-id="${r.id}" style="font-size: var(--av-text-xs); color: var(--av-color-text-subtle);">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>
+              <i class="av-icon fa-regular fa-flag" style="font-size:13px" aria-hidden="true"></i>
               Signaler
             </button>
           ` : ''}
@@ -289,11 +289,11 @@ export class AtlasReviews {
     let out = '';
     for (let i = 1; i <= 5; i++) {
       if (i <= full) {
-        out += `<svg width="16" height="16" viewBox="0 0 24 24" fill="#B45309" stroke="#B45309" stroke-width="2" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>`;
+        out += `<i class="av-icon fa-solid fa-star text-amber-600" style="font-size:14px" aria-hidden="true"></i>`;
       } else if (i === full + 1 && hasHalf) {
-        out += `<svg width="16" height="16" viewBox="0 0 24 24" fill="#B45309" stroke="#B45309" stroke-width="2" aria-hidden="true"><defs><linearGradient id="half-star-${this.offerId}"><stop offset="50%" stop-color="#B45309"/><stop offset="50%" stop-color="transparent"/></linearGradient></defs><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" fill="url(#half-star-${this.offerId})"/></svg>`;
+        out += `<i class="av-icon fa-solid fa-star-half-stroke text-amber-600" style="font-size:14px" aria-hidden="true"></i>`;
       } else {
-        out += `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#D1D5DB" stroke-width="2" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>`;
+        out += `<i class="av-icon fa-regular fa-star text-gray-300" style="font-size:14px" aria-hidden="true"></i>`;
       }
     }
     return out;
@@ -341,14 +341,13 @@ export class AtlasReviews {
     const updateStarUI = (val) => {
       starButtons.forEach(btn => {
         const s = parseInt(btn.dataset.star, 10);
-        const svg = btn.querySelector('svg');
-        if (s <= val) {
-          svg.setAttribute('fill', '#B45309');
-          svg.setAttribute('stroke', '#B45309');
-        } else {
-          svg.setAttribute('fill', 'none');
-          svg.setAttribute('stroke', '#D1D5DB');
-        }
+        const star = btn.querySelector('.av-star-glyph');
+        if (!star) return;
+        const on = s <= val;
+        star.classList.toggle('fa-solid', on);
+        star.classList.toggle('fa-regular', !on);
+        star.classList.toggle('text-amber-500', on);
+        star.classList.toggle('text-gray-300', !on);
       });
     };
 

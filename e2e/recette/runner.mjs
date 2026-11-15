@@ -23,15 +23,18 @@ function recordTest(id, title, role, status, proof, notes = '') {
 }
 
 async function loginAs(page, email, password, expectedUrlPart) {
-  const cookies = await page.cookies();
-  for (const c of cookies) {
-    await page.deleteCookie(c);
-  }
+  // Tous les cookies du navigateur, y compris ceux de l’API (localhost:8080) : sinon la session précédente
+  // fait refuser la nouvelle connexion (403) et les scénarios suivants tournent sur la page de connexion.
+  const cdp = await page.createCDPSession();
+  await cdp.send("Network.clearBrowserCookies");
+  await cdp.detach();
   await page.goto(`${baseUrl}/connexion.html`, { waitUntil: 'domcontentloaded' });
   await page.evaluate(() => {
     localStorage.clear();
     sessionStorage.clear();
   });
+  // La page de connexion redirige un utilisateur déjà connu : on la recharge une fois le stockage vidé.
+  await page.goto(`${baseUrl}/connexion.html`, { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('#login-email');
   await page.type('#login-email', email);
   await page.type('#login-password', password);
@@ -43,6 +46,7 @@ async function loginAs(page, email, password, expectedUrlPart) {
     await page.goto(`${baseUrl}/${expectedUrlPart}`, { waitUntil: 'domcontentloaded' });
     await new Promise(r => setTimeout(r, 1000));
   }
+  if (expectedUrlPart && page.url().includes('connexion.html')) throw new Error(`Connexion impossible pour ${email}`);
 }
 
 const browser = await puppeteer.launch({
@@ -66,7 +70,7 @@ try {
     await new Promise(r => setTimeout(r, 600));
     const proof = 'REC-INV-01-accueil.png';
     await page.screenshot({ path: path.join(preuvesDir, proof) });
-    recordTest('REC-INV-01', 'Affichage de l accueil neutre et sélecteur de devise', 'INVITE', '✅ Réussi', proof);
+    recordTest('REC-INV-01', 'Affichage de l accueil neutre (prix en MAD)', 'INVITE', '✅ Réussi', proof);
   } catch (err) {
     recordTest('REC-INV-01', 'Affichage de l accueil', 'INVITE', '❌ Échoué', null, err.message);
   }
@@ -351,7 +355,7 @@ try {
 
   // REC-FOU-04 : Calendrier des disponibilités
   try {
-    await page.goto(`${baseUrl}/supplier/index.html?page=availabilities`, { waitUntil: 'domcontentloaded' });
+    await page.goto(`${baseUrl}/supplier/index.html?page=inventory`, { waitUntil: 'domcontentloaded' });
     await new Promise(r => setTimeout(r, 800));
     const proof = 'REC-FOU-04-disponibilites.png';
     await page.screenshot({ path: path.join(preuvesDir, proof) });
@@ -373,7 +377,7 @@ try {
 
   // REC-FOU-06 : Statistiques et export CSV
   try {
-    await page.goto(`${baseUrl}/supplier/index.html?page=stats`, { waitUntil: 'domcontentloaded' });
+    await page.goto(`${baseUrl}/supplier/index.html?page=dashboard`, { waitUntil: 'domcontentloaded' });
     await new Promise(r => setTimeout(r, 800));
     const proof = 'REC-FOU-06-stats-fournisseur.png';
     await page.screenshot({ path: path.join(preuvesDir, proof) });
@@ -381,6 +385,61 @@ try {
   } catch (err) {
     recordTest('REC-FOU-06', 'Stats fournisseur', 'FOURNISSEUR', '❌ Échoué', null, err.message);
   }
+
+  // REC-FOU-07 à 12 : espace hôtelier (assertions sur le contenu réel, aucune donnée modifiée)
+  const hotelCase = async (id, title, url, proof, check) => {
+    try {
+      await page.goto(`${baseUrl}/supplier/index.html?page=${url}`, { waitUntil: 'networkidle2' });
+      await new Promise(r => setTimeout(r, 1500));
+      const detail = await check();
+      await page.screenshot({ path: path.join(preuvesDir, proof) });
+      recordTest(id, title, 'FOURNISSEUR', '✅ Réussi', proof, detail || '');
+    } catch (err) {
+      const where = await page.evaluate(() => location.pathname + location.search + ' · ' + (document.querySelector('h1')?.innerText || '')).catch(() => '');
+      recordTest(id, title, 'FOURNISSEUR', '❌ Échoué', null, err.message + ' (page : ' + where + ')');
+    }
+  };
+  const must = (condition, message) => { if (!condition) throw new Error(message); };
+
+  await hotelCase('REC-FOU-07', 'Tableau de bord hôtelier : occupation, prix moyen, RevPAR et prochaines arrivées', 'dashboard', 'REC-FOU-07-dashboard-hotel.png', async () => {
+    const kpis = await page.$$eval('.st-kpi', els => els.map(e => e.innerText));
+    must(kpis.some(t => t.includes('Taux d’occupation')), 'Indicateur d’occupation absent');
+    must(kpis.some(t => t.includes('Revenu par chambre disponible')), 'RevPAR absent');
+    return kpis.length + ' indicateurs';
+  });
+  await hotelCase('REC-FOU-08', 'Planning d’occupation, alertes et périodes de vente par chambre', 'inventory', 'REC-FOU-08-planning.png', async () => {
+    await page.waitForSelector('#occupancy-planning table.occ-grid', { timeout: 8000 });
+    const rows = await page.$$eval('.sp-table tbody tr', r => r.length);
+    must(rows > 0, 'Aucune période de vente affichée');
+    must(await page.$('#planning-alerts .occ-alert'), 'Alertes du planning absentes');
+    must(!(await page.$('#inventory-body')), 'L’ancienne liste « offres affichées » est encore présente');
+    return rows + ' période(s) de vente';
+  });
+  await hotelCase('REC-FOU-09', 'Modification de nuits depuis le planning (éditeur, sans enregistrement)', 'inventory', 'REC-FOU-09-editeur-nuits.png', async () => {
+    await page.waitForSelector('.occ-edit', { timeout: 8000 });
+    await page.click('.occ-edit'); await new Promise(r => setTimeout(r, 600));
+    must(await page.$('#nights-form input[name="capacity"]'), 'Éditeur de nuits absent');
+    must(await page.$('#nights-form input[value="CLOSE"]'), 'Choix « Fermées à la vente » absent');
+    await page.screenshot({ path: path.join(preuvesDir, 'REC-FOU-09-editeur-nuits.png') });
+    await page.click('[data-close-modal]');
+  });
+  await hotelCase('REC-FOU-10', 'Réception : arrivées, départs et clients présents du jour', 'reception', 'REC-FOU-10-reception.png', async () => {
+    for (const id of ['#rc-arrivals', '#rc-departures', '#rc-inhouse']) must(await page.$(id), 'Section ' + id + ' absente');
+    must(await page.$('#rc-day'), 'Sélecteur de jour absent');
+  });
+  await hotelCase('REC-FOU-11', 'Réservations hôtelières : colonnes séjour, filtres d’arrivée et fiche imprimable', 'bookings', 'REC-FOU-11-reservations-hotel.png', async () => {
+    const head = await page.$eval('.bk-table-wrap thead', t => t.innerText.toUpperCase());
+    must(head.includes('CHAMBRE') && head.includes('SÉJOUR'), 'Colonnes hôtelières absentes : ' + head);
+    must(await page.$('[data-bk-arrivals="7"]'), 'Raccourcis d’arrivée absents');
+    await page.click('.bk-table-wrap tbody tr button'); await new Promise(r => setTimeout(r, 1200));
+    must(await page.$('[data-bk-action="print"]'), 'Bouton « Imprimer / PDF » absent');
+    await page.screenshot({ path: path.join(preuvesDir, 'REC-FOU-11-reservations-hotel.png') });
+    await page.keyboard.press('Escape');
+  });
+  await hotelCase('REC-FOU-12', 'Avis clients : note moyenne et réponses de l’établissement', 'reviews', 'REC-FOU-12-avis.png', async () => {
+    must(await page.$('#rv-offer'), 'Sélecteur d’offre absent');
+    await page.waitForSelector('.rv-top', { timeout: 8000 });
+  });
 
   // -------------------------------------------------------------------------
   // 5. SCÉNARIOS AGENT (REC-AGE)

@@ -149,8 +149,10 @@ public class PaymentTransactions {
  }
  public PaymentReply collect(Long userId,Long id,String key,String hash,CashCollectionRequest request){
   User user=actor(userId);
-  if(user.getRole()!=Role.AGENT&&user.getRole()!=Role.ADMIN)throw new ForbiddenException("Encaissement réservé aux agents et administrateurs");
-  Payment p=lockPaymentAndBooking(id);var claim=idempotency.claim(user,key,"POST /api/payments/"+id+"/collect-cash",hash);
+  if(user.getRole()!=Role.AGENT&&user.getRole()!=Role.ADMIN&&user.getRole()!=Role.SUPPLIER)throw new ForbiddenException("Encaissement réservé à l'établissement, aux agents et aux administrateurs");
+  Payment p=lockPaymentAndBooking(id);
+  if(user.getRole()==Role.SUPPLIER&&(p.getBooking().getItems().isEmpty()||!p.getBooking().getItems().stream().allMatch(i->i.getSupplier()!=null&&i.getSupplier().getId().equals(user.getId()))))
+   throw new ForbiddenException("Seul l'établissement qui fournit toutes les prestations de la réservation peut l'encaisser");var claim=idempotency.claim(user,key,"POST /api/payments/"+id+"/collect-cash",hash);
   if(claim.replay())return null;
   if(PaymentLedger.captured(p))throw conflict(ErrorCode.PAYMENT_ALREADY_PAID,"Ce paiement a déjà été encaissé");
   if(p.getMethod()!=PaymentMethod.CASH_ON_ARRIVAL||p.getStatus()!=PaymentStatus.PENDING||p.getBooking().getStatus()!=BookingStatus.CONFIRMED)

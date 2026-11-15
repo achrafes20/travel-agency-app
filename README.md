@@ -106,11 +106,11 @@ Atlas Voyage propose une interface moderne aux couleurs marocaines (Bleu Majorel
 
 ### Frontend
 - **Architecture :** Vanilla JavaScript ES2022 modulaire (sans framework, sans transpileur obligatoire)
-- **Styles :** CSS3 moderne avec `@layer` (base, components, utilities) et tokens `--av-*`
+- **Styles :** **Tailwind CSS 3.4** (design system compilé dans `frontend/css/app.css`, composants communs à toute l'application) + CSS historique par espace, organisé en couches `@layer`
 - **Typographie :** Plus Jakarta Sans (latin) & Noto Sans Arabic (arabe)
 - **Cartographie :** Leaflet 1.9.4 (auto-hébergé, OpenStreetMap tiles)
 - **Visualisation graphique :** Chart.js 4.4.8 (tableaux de bord)
-- **Iconographie :** Lucide Icons (auto-hébergé + CDN fallback)
+- **Iconographie :** **Font Awesome 6 Free** auto-hébergé (`frontend/vendor/fontawesome`), via le module unique `frontend/js/shared/icons.js`
 
 ---
 
@@ -213,6 +213,7 @@ docker compose logs -f backend                                         # lignes 
 | `frontend/` (HTML, JS, CSS, traductions) | Visible au rechargement de la page | Visible au rechargement de la page |
 | `backend/src/main` (Java, properties, templates) | `docker compose up -d --build backend` | Automatique : recompilation puis redémarrage DevTools |
 | `backend/pom.xml` (nouvelle dépendance) | `docker compose up -d --build backend` | `docker compose -f docker-compose.yml -f docker-compose.dev.yml restart backend` |
+| Style Tailwind (`frontend/css/tailwind/`, classes dans le HTML/JS) | `npm run css:build` puis F5 | Automatique (service `css`), puis F5 |
 
 En mode dev, le code est recopié dans un volume interne au conteneur avant compilation (Maven est environ 2,5 fois plus lent directement sur un montage Windows). Le premier démarrage télécharge les dépendances Maven. Pour revenir au mode normal : `docker compose up -d --build backend`.
 
@@ -291,6 +292,17 @@ node scripts/frontend_smoke_test.mjs
 ```bash
 npx newman run docs/postman/AtlasVoyage.postman_collection.json -e docs/postman/env.dev.json
 ```
+
+### Design system (Tailwind CSS + Font Awesome)
+Le CSS compilé (`frontend/css/app.css` et `frontend/css/tw-base.css`) est versionné : l'application fonctionne sans étape de build. Après une modification de style, recompiler :
+```bash
+npm install          # une fois (Tailwind CSS, Font Awesome)
+npm run css:watch    # pendant le développement (recompile à chaque sauvegarde)
+npm run css:build    # version minifiée, à exécuter avant un commit
+```
+- Sources : `frontend/css/tailwind/` (`shell.css` : barre du haut, menu latéral et zone principale des 4 espaces ; `components.css` : boutons, cartes, badges, tableaux, formulaires, onglets, modales ; `pages.css` : pages de compte et d'erreur). Configuration et palette : `tailwind.config.js`.
+- Icônes : `AtlasIcons.html("calendar")` produit une icône Font Awesome ; les anciens noms Lucide sont traduits par `frontend/js/shared/icons.js` (un nom inconnu affiche un avertissement dans la console).
+- En mode Docker dev, le service `css` recompile automatiquement le CSS (voir section Docker).
 
 ### Contrôle de qualité de la documentation (Docs-as-Code)
 ```bash

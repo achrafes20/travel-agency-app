@@ -1,0 +1,13 @@
+/*
+ * Atlas Voyage — design system Tailwind (source).
+ * Compilé dans css/app.css (npm run css:build). Chargé en DERNIER sur chaque page :
+ * les composants ci-dessous définissent l'apparence unique de toute l'application.
+ */
+@import "./tokens.css";
+@import "./icons.css";
+@import "./shell.css";
+@import "./components.css";
+@import "./pages.css";
+
+@tailwind components;
+@tailwind utilities;

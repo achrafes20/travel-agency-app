@@ -52,76 +52,6 @@ const AccountUI=(()=>{
   form.append(grid,el("h3","","Photo de profil"),avatar,submit,message);form.onsubmit=async event=>{event.preventDefault();if(uploader.isBusy())return;submit.disabled=true;try{Object.assign(user,await Auth.updateProfile({fullName:name.input.value,phone:phone.input.value,country:select.value,avatarUrl}));status(message,"Profil enregistré.");}catch(e){status(message,e.message,true);}finally{submit.disabled=false;}};
   card.append(el("h2","","Mes informations"),form);root.append(card);
  }
- function preferences(root, user) {
-  const card = el("section", "account-card"), form = el("form"), grid = el("div", "account-grid"), message = el("p", "account-message");
-  const langWrap = el("label", "account-field"), langSelect = el("select");
-  langSelect.name = "preferredLanguage";
-  langSelect.setAttribute("aria-label", "Langue de l'interface");
-  langWrap.append(el("span", "", "Langue de l'interface"), langSelect);
-  [
-    { code: "fr", label: "Français" },
-    { code: "en", label: "English" },
-    { code: "ar", label: "العربية" }
-  ].forEach(l => {
-    const opt = el("option", "", l.label);
-    opt.value = l.code;
-    langSelect.append(opt);
-  });
-  langSelect.value = user.preferredLanguage || (window.I18n ? window.I18n.lang : "fr");
-
-  const curWrap = el("label", "account-field"), curSelect = el("select");
-  curSelect.name = "preferredCurrency";
-  curSelect.setAttribute("aria-label", "Devise d'affichage");
-  curWrap.append(el("span", "", "Devise d'affichage (indicative)"), curSelect);
-  [
-    { code: "MAD", label: "MAD — Dirham marocain (Paiements)" },
-    { code: "EUR", label: "EUR — Euro (€)" },
-    { code: "USD", label: "USD — Dollar ($)" },
-    { code: "GBP", label: "GBP — Livre sterling (£)" }
-  ].forEach(c => {
-    const opt = el("option", "", c.label);
-    opt.value = c.code;
-    curSelect.append(opt);
-  });
-  curSelect.value = user.preferredCurrency || (window.AtlasCurrency ? window.AtlasCurrency.getCurrency() : "MAD");
-
-  grid.append(langWrap, curWrap);
-
-  const hint = el("p", "account-hint", "Atlas Voyage traite tous les paiements réels en Dirhams marocains (MAD). Le choix d'une autre devise convertit les montants à titre indicatif selon le taux du jour.");
-  hint.style.fontSize = "0.85rem";
-  hint.style.color = "var(--av-color-text-subtle, #64748b)";
-  hint.style.margin = "12px 0";
-
-  const submit = button("Enregistrer mes préférences");
-  submit.type = "submit";
-  form.append(grid, hint, submit, message);
-
-  form.onsubmit = async event => {
-    event.preventDefault();
-    submit.disabled = true;
-    try {
-      const newLang = langSelect.value;
-      const newCur = curSelect.value;
-      const res = await api.put("/api/users/me/preferences", { preferredLanguage: newLang, preferredCurrency: newCur });
-      user.preferredLanguage = res.preferredLanguage || newLang;
-      user.preferredCurrency = res.preferredCurrency || newCur;
-      if (window.I18n && window.I18n.lang !== newLang) {
-        await window.I18n.setLanguage(newLang);
-      }
-      if (window.AtlasCurrency && window.AtlasCurrency.getCurrency() !== newCur) {
-        window.AtlasCurrency.setCurrency(newCur);
-      }
-      status(message, "Préférences enregistrées avec succès.");
-    } catch (e) {
-      status(message, e.message, true);
-    } finally {
-      submit.disabled = false;
-    }
-  };
-
-  card.append(el("h2", "", "Langue et devise"), form);
-  root.append(card);
- }
  function citySelector(initial){
   const f=field("Ville (sélectionnez une suggestion)","cityName",initial?.name),datalist=el("datalist"),hint=el("small","","Recherche mondiale via Open-Meteo"),id="account-cities-"+crypto.randomUUID();
   datalist.id=id;f.input.setAttribute("list",id);f.input.autocomplete="off";f.input.required=true;f.wrap.append(datalist,hint);
@@ -145,7 +75,7 @@ const AccountUI=(()=>{
   dispose();const owner=mounted={root,uploaders:[],destroyed:false};root.classList.add("account-module");root.replaceChildren(el("p","account-loading","Chargement de votre profil…"));
   try{const [user,settings,supplier]=await Promise.all([Auth.me(),options(),role==="SUPPLIER"?api.get("/api/suppliers/me/profile"):null]);if(owner.destroyed||!root.isConnected)return;root.replaceChildren();
    const tabs=el("div","account-tabs"),content=el("div");root.append(el("h1","","Mon profil"),tabs,content);
-   const choices=role==="SUPPLIER"?[["Entreprise",()=>company(content,supplier,owner)],["Mon compte",()=>personal(content,user,settings,owner)],["Sécurité",()=>security(content,user)],["Préférences",()=>preferences(content,user)]]:[["Informations",()=>personal(content,user,settings,owner)],["Sécurité",()=>security(content,user)],["Préférences",()=>preferences(content,user)]];
+   const choices=role==="SUPPLIER"?[["Entreprise",()=>company(content,supplier,owner)],["Mon compte",()=>personal(content,user,settings,owner)],["Sécurité",()=>security(content,user)]]:[["Informations",()=>personal(content,user,settings,owner)],["Sécurité",()=>security(content,user)]];
    choices.forEach(([name,render],index)=>{const b=button(name,"account-button secondary");b.setAttribute("role","tab");b.setAttribute("aria-selected",String(index===0));b.onclick=()=>{owner.uploaders.forEach(u=>u.destroy());owner.uploaders=[];content.replaceChildren();tabs.querySelectorAll("button").forEach(v=>v.setAttribute("aria-selected",String(v===b)));render();};tabs.append(b);});tabs.setAttribute("role","tablist");choices[0][1]();
   }catch(e){if(owner.destroyed)return;root.replaceChildren(el("p","account-message error",e.message));const retry=button("Réessayer");retry.onclick=()=>mount(root,role);root.append(retry);}
  }

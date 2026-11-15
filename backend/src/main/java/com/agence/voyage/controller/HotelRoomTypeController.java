@@ -30,6 +30,24 @@ public class HotelRoomTypeController {
         return roomTypeService.findRoomTypesByHotel(hotelId);
     }
 
+    @GetMapping("/offers/{hotelId}/occupancy")
+    @Operation(summary = "Planning d'occupation d'un hôtel (propriétaire ou administrateur) : chambres ouvertes et réservées par nuit")
+    public HotelRoomTypeService.OccupancyGrid occupancy(
+            @PathVariable Long hotelId,
+            @RequestParam(required = false) @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) java.time.LocalDate from,
+            @RequestParam(required = false) @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) java.time.LocalDate to,
+            @AuthenticationPrincipal AppUserDetails principal) {
+        return roomTypeService.occupancy(hotelId, from, to, principal != null ? principal.getId() : null);
+    }
+
+    @PutMapping("/room-types/{roomTypeId}/nights")
+    @Operation(summary = "Ouvrir, fermer ou modifier des nuits d'un type de chambre depuis le planning (propriétaire ou administrateur)")
+    public List<OfferResponse.AvailabilityView> updateNights(@PathVariable Long roomTypeId,
+                                                            @RequestBody HotelRoomTypeService.NightsRequest request,
+                                                            @AuthenticationPrincipal AppUserDetails principal) {
+        return roomTypeService.updateNights(roomTypeId, request, principal != null ? principal.getId() : null);
+    }
+
     @GetMapping("/room-types/{roomTypeId}/quote")
     @Operation(summary = "Devis dynamique d'un séjour calculé par nuit selon BookingPricing")
     public HotelRoomTypeService.StayQuote quoteStay(

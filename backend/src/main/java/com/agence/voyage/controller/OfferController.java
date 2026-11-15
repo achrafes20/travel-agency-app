@@ -65,10 +65,13 @@ public class OfferController {
                                       @RequestParam(required = false) Boolean payOnArrival,
                                       @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime startAt,
                                       @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime endAt,
+                                      @RequestParam(required = false) Integer adults,
+                                      @RequestParam(required = false) Integer children,
+                                      @RequestParam(required = false) Integer rooms,
                                       @RequestParam(required = false) String sort,
                                       @RequestParam(defaultValue = "0") int page,
                                       @RequestParam(defaultValue = "20") int size) {
-        return offerService.search(cityId, types, maxPrice, payOnArrival, startAt, endAt, sort, page, size);
+        return offerService.search(cityId, types, maxPrice, payOnArrival, startAt, endAt, adults, children, rooms, sort, page, size);
     }
 
     @GetMapping("/{id}")

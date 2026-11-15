@@ -19,6 +19,11 @@ Ne jamais modifier une migration déjà appliquée : ajouter une version suivant
 Conserver contraintes, index et conversions de données dans les migrations.
 Flyway valide leurs checksums ; ne pas utiliser repair pour masquer une divergence.
 
+## Suivi de l'arrivée des clients (scripts manuels)
+
+`scripts/migrations/V10__booking_arrival_tracking.sql` ajoute `bookings.checked_in_at` et `bookings.no_show_at`.
+En dev, Hibernate `update` crée ces colonnes ; en prod (`validate`), appliquer le script avant de déployer.
+
 ## Base vide
 
 Créer la base (ou utiliser createDatabaseIfNotExist en dev), configurer DB_URL,
