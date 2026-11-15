@@ -87,8 +87,9 @@ class NotificationIntegrationTest {
  NotificationResponse direct(User u,String key){return notifications.notify(u.getId(),NotificationType.SYSTEM,"Information","Message","/frontend/client/index.html?page=notifications","SYSTEM",1L,key);}
  @Test void createdRecipientsAndSupplierPrivacy(){
   emit(new BookingCreatedEvent("created-1",notice()));
-  for(User u:List.of(client,supplier,otherSupplier,agent))assertEquals(1,rows(u).size());
-  for(User u:List.of(other,admin,archived))assertTrue(rows(u).isEmpty());
+  for(User u:List.of(client,supplier,otherSupplier))assertEquals(1,rows(u).size());
+  // Les agents ne reçoivent plus une notification par nouvelle réservation (consultables dans « Réservations »).
+  for(User u:List.of(agent,other,admin,archived))assertTrue(rows(u).isEmpty());
   assertTrue(rows(supplier).getFirst().message().contains("Hôtel privé A"));
   assertFalse(rows(supplier).getFirst().message().contains("Excursion privée B"));
   assertFalse(rows(supplier).getFirst().message().contains("1500"));

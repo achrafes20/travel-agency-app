@@ -21,6 +21,8 @@ public class BundleResponse {
     private List<String> cities;
     private Double sumPrice;
     private Double finalPrice;
+    private Double childFinalPrice;
+    public Double getChildFinalPrice() { return childFinalPrice; }
     private Integer stock;
     private String limitingOfferTitle;
 
@@ -33,6 +35,24 @@ public class BundleResponse {
         private Integer stock;
         private Boolean active;
         private String image;
+        /** Vol : horaires et classe ; excursion : durée et départs à venir avec places restantes. */
+        private java.time.LocalDateTime departureDateTime;
+        private java.time.LocalDateTime arrivalDateTime;
+        private java.time.LocalDateTime returnDepartureDateTime;
+        private Boolean roundTrip;
+        private String cabinClass;
+        private String route;
+        private Integer durationHours;
+        private List<Departure> departures;
+        public record Departure(java.time.LocalDateTime startAt, int remaining) {}
+        public java.time.LocalDateTime getDepartureDateTime() { return departureDateTime; }
+        public java.time.LocalDateTime getArrivalDateTime() { return arrivalDateTime; }
+        public java.time.LocalDateTime getReturnDepartureDateTime() { return returnDepartureDateTime; }
+        public Boolean getRoundTrip() { return roundTrip; }
+        public String getCabinClass() { return cabinClass; }
+        public String getRoute() { return route; }
+        public Integer getDurationHours() { return durationHours; }
+        public List<Departure> getDepartures() { return departures; }
 
         static OfferSummary from(Offer offer) {
             OfferSummary s = new OfferSummary();
@@ -44,6 +64,21 @@ public class BundleResponse {
             s.stock = offer.getStock();
             s.active = offer.getActive();
             s.image = offer.getImages().isEmpty() ? null : offer.getImages().get(0);
+            Object real = org.hibernate.Hibernate.unproxy(offer);
+            if (real instanceof com.agence.voyage.entity.Flight f) {
+                s.departureDateTime = f.getDepartureDateTime(); s.arrivalDateTime = f.getArrivalDateTime();
+                s.returnDepartureDateTime = f.getReturnDepartureDateTime(); s.roundTrip = Boolean.TRUE.equals(f.getRoundTrip());
+                s.cabinClass = f.getCabinClass(); s.route = f.getDepartureAirport() + " → " + f.getArrivalAirport();
+                if (!f.getAvailabilities().isEmpty()) s.stock = f.getAvailabilities().stream().filter(a -> f.getDepartureDateTime() != null && !a.getStartAt().isAfter(f.getDepartureDateTime()) && !a.getEndAt().isBefore(f.getDepartureDateTime()))
+                        .mapToInt(a -> a.getCapacity() == null ? 0 : a.getCapacity()).findFirst().orElse(0);
+            } else if (real instanceof com.agence.voyage.entity.Excursion e) {
+                java.time.LocalDateTime now = java.time.LocalDateTime.now(com.agence.voyage.service.BookingPricing.CASABLANCA_ZONE);
+                s.durationHours = e.getDurationHours();
+                s.departures = e.getAvailabilities().stream().filter(a -> a.getStartAt().isAfter(now) && a.getCapacity() != null && a.getCapacity() > 0)
+                        .sorted(Comparator.comparing(com.agence.voyage.entity.OfferAvailability::getStartAt))
+                        .map(a -> new Departure(a.getStartAt(), a.getCapacity())).toList();
+                if (!e.getAvailabilities().isEmpty()) s.stock = s.departures.stream().mapToInt(Departure::remaining).max().orElse(0);
+            }
             return s;
         }
 
@@ -100,11 +135,18 @@ public class BundleResponse {
                 .mapToDouble(o -> o.getBasePrice() == null ? 0 : o.getBasePrice()).sum());
         double discount = bundle.getDiscountPercentage() == null ? 0 : bundle.getDiscountPercentage();
         r.finalPrice = round(r.sumPrice * (1 - discount / 100));
+        r.childFinalPrice = com.agence.voyage.service.BookingPricing.bundleChild(bundle).doubleValue();
         // Dynamic stock (spec 5.3): the lowest stock among the linked offers.
         Offer limiting = bundle.getOffers().stream()
                 .min(Comparator.comparingInt(o -> o.getStock() == null ? 0 : o.getStock()))
                 .orElse(null);
         r.stock = limiting == null || limiting.getStock() == null ? 0 : limiting.getStock();
+        // Vols et excursions : places restantes réelles (vol daté, meilleur départ d'excursion).
+        if (!r.offers.isEmpty() && r.offers.stream().allMatch(o -> o.getType() == OfferType.FLIGHT || o.getType() == OfferType.EXCURSION)) {
+            OfferSummary low = r.offers.stream().min(Comparator.comparingInt(o -> o.getStock() == null ? 0 : o.getStock())).orElse(null);
+            r.stock = low == null || low.getStock() == null ? 0 : low.getStock();
+            r.limitingOfferTitle = low == null ? null : low.getTitle();
+        }
         r.limitingOfferTitle = limiting == null ? null : limiting.getTitle();
         return r;
     }

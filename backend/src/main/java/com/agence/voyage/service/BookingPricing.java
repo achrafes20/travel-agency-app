@@ -42,6 +42,47 @@ public final class BookingPricing {
                 .divide(BigDecimal.valueOf(100), 8, RoundingMode.HALF_UP));
     }
 
+    /** Coefficient de remise d'un pack (ex. 0,90 pour −10 %). */
+    public static BigDecimal bundleFactor(Bundle bundle) {
+        double d = bundle.getDiscountPercentage() == null ? 0 : bundle.getDiscountPercentage();
+        return BigDecimal.valueOf(100 - d).divide(BigDecimal.valueOf(100), 8, RoundingMode.HALF_UP);
+    }
+
+    /** Prix enfant (2 à 11 ans) d'une prestation : prix enfant du vol ou de l'excursion, sinon prix adulte. */
+    public static BigDecimal childBase(Offer offer) {
+        Object real = org.hibernate.Hibernate.unproxy(offer);
+        Double child = real instanceof com.agence.voyage.entity.Flight f ? f.getChildPrice()
+                : real instanceof com.agence.voyage.entity.Excursion e ? e.getChildPrice() : null;
+        return child != null ? BigDecimal.valueOf(child) : offer(offer);
+    }
+
+    /** Part enfant d'une prestation dans un pack (remise appliquée). */
+    public static BigDecimal bundleChildShare(Bundle bundle, Offer offer) {
+        return money(childBase(offer).multiply(bundleFactor(bundle)));
+    }
+
+    /** Prix enfant d'un pack : somme des parts enfant de ses prestations. */
+    public static BigDecimal bundleChild(Bundle bundle) {
+        return money(bundle.getOffers().stream().map(o -> bundleChildShare(bundle, o)).reduce(BigDecimal.ZERO, BigDecimal::add));
+    }
+
+    /** Prix plein d'un pack, sans remise : ce que perçoivent les fournisseurs. */
+    public static BigDecimal bundleFull(Bundle bundle, int adults, int children) {
+        BigDecimal a = bundle.getOffers().stream().map(BookingPricing::offer).reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal c = bundle.getOffers().stream().map(BookingPricing::childBase).reduce(BigDecimal.ZERO, BigDecimal::add);
+        return money(a.multiply(BigDecimal.valueOf(adults)).add(c.multiply(BigDecimal.valueOf(children))));
+    }
+
+    /** Remise d'un pack, financée par Atlas Voyage : prix plein − prix du pack. */
+    public static BigDecimal bundleDiscount(Bundle bundle, int adults, int children) {
+        return money(bundleFull(bundle, adults, children).subtract(bundleTotal(bundle, adults, children)).max(BigDecimal.ZERO));
+    }
+
+    /** Total d'un pack : adultes au prix du pack, enfants au prix enfant du pack. */
+    public static BigDecimal bundleTotal(Bundle bundle, int adults, int children) {
+        return money(bundle(bundle).multiply(BigDecimal.valueOf(adults)).add(bundleChild(bundle).multiply(BigDecimal.valueOf(children))));
+    }
+
     public static BigDecimal discount(PromoCode code, BigDecimal subtotal) {
         if (code == null) return money(BigDecimal.ZERO);
         BigDecimal raw = code.getDiscountType() == DiscountType.PERCENTAGE

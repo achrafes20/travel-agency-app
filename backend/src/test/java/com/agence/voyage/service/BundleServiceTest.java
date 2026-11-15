@@ -62,7 +62,8 @@ class BundleServiceTest {
         city = cityRepository.save(new City("Marrakech", 31.63, -7.98));
         supplier = userRepository.save(new User("Karim", "karim@example.com", "hash", Role.SUPPLIER));
         agent = userRepository.save(new User("Nadia", "nadia@example.com", "hash", Role.AGENT));
-        hotel = offerService.create(offer(OfferType.HOTEL, "Riad", 1000.0, 8));
+        // Un pack n'accepte que des offres à date fixe : deux excursions (l'hôtel sert au test de refus).
+        hotel = offerService.create(offer(OfferType.EXCURSION, "Riad", 1000.0, 8));
         excursion = offerService.create(offer(OfferType.EXCURSION, "Désert", 500.0, 3));
     }
 
@@ -103,6 +104,13 @@ class BundleServiceTest {
         assertEquals(3, response.getStock());
         assertEquals("Désert", response.getLimitingOfferTitle());
         assertEquals(List.of("Marrakech"), response.getCities());
+    }
+
+    @Test
+    void create_refusesOffersWithoutFixedDate() {
+        Offer realHotel = offerService.create(offer(OfferType.HOTEL, "Hôtel", 900.0, 5));
+        assertThrows(BusinessException.class, () -> bundleService.create(request(realHotel.getId(), excursion.getId())));
+        assertEquals(0, bundleRepository.count());
     }
 
     @Test

@@ -555,9 +555,23 @@ public class CartService {
             }
         } else {
             Bundle bundle = item.getBundle();
-            if (bundle.getOffers().stream().anyMatch(o -> !OfferService.isAvailable(o, period[0], period[1], wanted))) {
+            // Chaque offre d'un pack lit ses propres critères (offers.<id>) : dates du vol, départ de l'excursion.
+            if (bundle.getOffers().stream().anyMatch(o -> { LocalDateTime[] own = requestedPeriod(scopedCriteria(item.getTravelCriteria(), o.getId()));
+                    return !OfferService.isAvailable(o, own[0], own[1], wanted); })) {
                 throw new BusinessException(com.agence.voyage.exception.ErrorCode.OFFER_NOT_AVAILABLE, "Une offre de ce bundle n'est pas disponible pour la période demandée");
             }
+        }
+    }
+
+    private static final ObjectMapper SCOPE_MAPPER = new ObjectMapper();
+    /** Critères propres à une offre d'un pack (offers.<id>), sinon les critères communs. */
+    public static String scopedCriteria(String json, Long offerId) {
+        try {
+            JsonNode n = SCOPE_MAPPER.readTree(json == null ? "{}" : json);
+            JsonNode own = n.path("offers").path(String.valueOf(offerId));
+            return own.isObject() ? SCOPE_MAPPER.writeValueAsString(own) : json;
+        } catch (Exception e) {
+            return json;
         }
     }
 

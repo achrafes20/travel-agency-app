@@ -137,7 +137,7 @@ const BookingsUI = (() => {
       + "<div class='sum'><div>" + (unpaid && b.paymentMethod === "PAY_ON_ARRIVAL" ? "<div class='due'>Montant à encaisser " + (car || transfer ? "à la prise en charge" : outing ? "au départ" : "à l’arrivée") + " : " + money(b.total) + "</div>" : "")
       + (b.notes ? "<div class='note'><strong>Demande du client :</strong> " + esc(b.notes) + "</div>" : "")
       + (b.cancellationReason ? "<div class='note'><strong>Motif d’annulation :</strong> " + esc(b.cancellationReason) + "</div>" : "") + "</div>"
-      + "<div class='totals'><p><span>Sous-total TTC</span><span>" + money(b.subtotal) + "</span></p>" + (Number(b.discount) > 0 ? "<p><span>Remise " + esc(b.promoCode || "") + "</span><span>− " + money(b.discount) + "</span></p>" : "") + "<p class='grand'><span>Total TTC</span><span>" + money(b.total) + "</span></p></div></div>"
+      + "<div class='totals'><p><span>Sous-total TTC</span><span>" + money(b.subtotal) + "</span></p>" + (Number(b.packDiscount) > 0 ? "<p><span>Remise pack (Atlas Voyage)</span><span>− " + money(b.packDiscount) + "</span></p>" : "") + (Number(b.discount) > 0 ? "<p><span>Remise " + esc(b.promoCode || "") + "</span><span>− " + money(b.discount) + "</span></p>" : "") + "<p class='grand'><span>Total TTC</span><span>" + money(b.total) + "</span></p></div></div>"
       + (car ? "<h4>État du véhicule</h4><table class='state'><thead><tr><th></th><th>Kilométrage</th><th>Carburant</th><th>Observations (rayures, dégâts…)</th></tr></thead><tbody><tr><td><strong>Départ</strong></td><td></td><td></td><td></td></tr><tr><td><strong>Retour</strong></td><td></td><td></td><td></td></tr></tbody></table>" : "")
       + "<div class='sign'><div>" + (car ? "Signature du conducteur" : "Visa du client") + "</div><div>" + (outing ? "Nom et signature du guide" : transfer ? "Nom et signature du chauffeur" : "Cachet et signature " + (car ? "du loueur" : "de l’établissement")) + "</div></div></div>"
       + "<footer><span>Atlas Voyage · document émis pour " + esc(company) + " · montants en MAD, TTC.</span><span>Édité le " + new Date().toLocaleString("fr-FR", { dateStyle: "medium", timeStyle: "short" }) + "</span></footer></div></body></html>";
@@ -156,6 +156,7 @@ const BookingsUI = (() => {
       ${booking.canMarkNoShow ? `<button class="bk-button bk-danger" data-bk-action="no-show">${window.AtlasIcons ? AtlasIcons.html("user-x") : ""}${isFlightBooking(booking) ? "Passagers non présentés" : "Non présenté"}</button>` : ""}
       ${booking.voucherAvailable ? '<button class="bk-button" data-bk-action="voucher">Télécharger le voucher PDF</button>' : ""}
       ${["ADMIN", "AGENT"].includes(role) && booking.status === "PENDING" && booking.paymentStatus === "PAID" ? '<button class="bk-button" data-bk-action="confirm">Confirmer</button>' : ""}
+      ${role === "AGENT" && ["PENDING", "CONFIRMED"].includes(booking.status) && !booking.checkedInAt && booking.paymentStatus !== "PAID" ? `<button class="bk-button bk-secondary" data-bk-action="modify">${window.AtlasIcons ? AtlasIcons.html("edit") : ""}Modifier</button>` : ""}
       ${booking.canCancel ? '<button class="bk-button bk-danger" data-bk-action="cancel">Annuler la réservation</button>' : ""}
       ${role === "SUPPLIER" ? `<button class="bk-button bk-secondary" data-bk-action="print">${window.AtlasIcons ? AtlasIcons.html("printer") : ""}Imprimer / PDF</button>` : ""}`;
   }
@@ -171,7 +172,7 @@ ${role === "CLIENT" && b.scheduleChangedAt && ["PENDING", "CONFIRMED"].includes(
         : i.offerType === "TAXI_TRANSFER" ? (() => { const t = transferOf(i); return `<p class="bk-stay"><span>${t.round ? "Aller" : "Prise en charge"} <strong>${date(i.serviceStartAt)}</strong></span>${t.round && t.back ? `<span>Retour <strong>${date(t.back)}</strong></span>` : ""}</p><small>${t.from || t.to ? esc(t.from || "?") + " → " + esc(t.to || "?") + " · " : ""}${plural(t.passengers, "passager")} · ${plural(i.quantity, "véhicule")}${t.flight ? " · Vol " + esc(t.flight) : ""}${i.parentItemId ? " · Prestation incluse dans le bundle" : ""}</small>`; })()
         : i.offerType === "CAR" ? (() => { const r = rentalOf(i); return `<p class="bk-stay"><span>Prise en charge <strong>${date(i.serviceStartAt)}</strong>${r.pickup ? ` · ${esc(r.pickup)}` : ""}</span><span>Restitution <strong>${date(i.serviceEndAt)}</strong>${r.dropoff ? ` · ${esc(r.dropoff)}` : ""}</span></p><small>${plural(i.quantity, "véhicule")} · ${plural(rentalDaysOf(i.serviceStartAt, i.serviceEndAt), "jour")}${r.driverName ? " · Conducteur : " + esc(r.driverName) : ""}${r.driverAge ? " (" + r.driverAge + " ans)" : ""}${i.parentItemId ? " · Prestation incluse dans le bundle" : ""}</small>`; })()
         : `<p>${date(i.serviceStartAt)} → ${date(i.serviceEndAt)}</p><small>${i.offerType === "FLIGHT" ? plural(i.quantity, "passager") : i.offerType === "EXCURSION" ? plural(i.quantity, "participant") : "Quantité : " + i.quantity}${i.parentItemId ? " · Prestation incluse dans le bundle" : ""}</small>${passengerNames(i).length ? `<p class="bk-passengers"><span>Passagers</span>${passengerNames(i).map(n => esc(n)).join(" · ")}</p>` : ""}`}</div><strong>${money(i.lineTotal)}</strong></section>`).join("")}</div>
-      <div class="bk-totals"><p><span>Sous-total TTC</span><strong>${money(b.subtotal)}</strong></p>${Number(b.discount) > 0 ? `<p><span>Remise ${esc(b.promoCode || "")}</span><strong>− ${money(b.discount)}</strong></p>` : ""}<p class="bk-total"><span>Total TTC</span><strong>${money(b.total)}</strong></p></div>
+      <div class="bk-totals"><p><span>Sous-total TTC</span><strong>${money(b.subtotal)}</strong></p>${Number(b.packDiscount) > 0 ? `<p><span>Remise pack (offerte par Atlas Voyage)</span><strong>− ${money(b.packDiscount)}</strong></p>` : ""}${Number(b.discount) > 0 ? `<p><span>Remise ${esc(b.promoCode || "")}</span><strong>− ${money(b.discount)}</strong></p>` : ""}<p class="bk-total"><span>Total TTC</span><strong>${money(b.total)}</strong></p></div>
       ${role === "CLIENT" && ["PENDING", "CONFIRMED"].includes(b.status) ? `<p class="bk-note">${b.scheduleChangedAt ? "Annulation sans frais possible jusqu’au départ (changement d’horaire)." : b.cancellationHours < 0 ? "Réservation non annulable (conditions de l’offre)." : `Annulation gratuite jusqu’à ${b.cancellationHours} h avant le début du service.`}</p>` : ""}
       <p class="bk-payline"><span>Méthode : ${b.paymentMethod === "PAY_ON_ARRIVAL" ? "Paiement à l’arrivée" : "Paiement en ligne"}</span><span>Paiement : ${payBadge(b)}</span></p>
       ${b.status === "PENDING" && b.expiresAt ? `<p class="bk-info">À confirmer avant le ${clockDate(b.expiresAt)}. La capacité sera libérée après ce délai.${role === "CLIENT" ? " Finalisez votre paiement sandbox avant cette échéance." : ""}</p>` : ""}
@@ -267,6 +268,7 @@ ${role === "CLIENT" && b.scheduleChangedAt && ["PENDING", "CONFIRMED"].includes(
         if (action === "confirm") { await api.post("/api/bookings/" + b.id + "/confirm", {}); notify("Réservation confirmée"); reload(); }
         if (action === "print") await printSheet(b);
         if (["check-in", "no-show", "collect", "vehicle-returned"].includes(action)) await arrivalAction(b, action, reload);
+        if (action === "modify") { await modifyAtCounter(b); return; }
         if (action === "accept-change") { await api.post("/api/bookings/" + b.id + "/accept-schedule-change", {}); notify("Nouvel horaire accepté"); reload(); }
       } catch (err) { feedback.textContent = err.message; }
       finally { button.disabled = false; }
@@ -292,7 +294,7 @@ ${role === "CLIENT" && b.scheduleChangedAt && ["PENDING", "CONFIRMED"].includes(
     const staff = ["ADMIN", "AGENT"].includes(role), scope = staff ? "/admin" : role === "SUPPLIER" ? "/supplier" : "";
     let currentPage = 0, pageSize = 10, revision = 0;
     root.classList.add("bk-module");
-    root.innerHTML = `<header class="bk-heading"><div>${lean(role) ? "" : "<small>VOS VOYAGES ATLAS VOYAGE</small>"}${staff ? "" : `<h1>${role === "SUPPLIER" ? "Réservations reçues" : "Mes réservations"}</h1>`}</div></header>
+    root.innerHTML = `<header class="bk-heading"><div>${lean(role) ? "" : "<small>VOS VOYAGES ATLAS VOYAGE</small>"}${staff ? `<small>AGENCE ATLAS VOYAGE</small><h1>Réservations</h1><p class="bk-sub">Toutes les réservations des clients, tous fournisseurs confondus.</p>` : `<h1>${role === "SUPPLIER" ? "Réservations reçues" : "Mes réservations"}</h1>`}</div></header>
       <div class="bk-tabs" role="group" aria-label="Filtrer par statut">${[["", "Toutes"], ["PENDING", "En attente"], ["CONFIRMED", "Confirmées"], ["COMPLETED", "Terminées"], ["CANCELLED", "Annulées"], ["EXPIRED", "Expirées"]].map(([s, label]) => `<button type="button" data-bk-status="${s}" class="${s ? "" : "active"}">${label}</button>`).join("")}</div>
       <form class="bk-filters"><input type="hidden" name="status"><label>Référence ou client<input name="search" placeholder="Rechercher…"></label>
       ${isHotelSupplier(role)
@@ -305,10 +307,13 @@ ${role === "CLIENT" && b.scheduleChangedAt && ["PENDING", "CONFIRMED"].includes(
         ? '<label>Courses du<input type="date" name="rideFrom"></label><label>au<input type="date" name="rideTo"></label><label>Transfert<select name="offerId"><option value="">Tous les transferts</option></select></label>'
         : isCarSupplier(role)
         ? '<label>Prise en charge du<input type="date" name="arrivalFrom"></label><label>au<input type="date" name="arrivalTo"></label><label>Retour du<input type="date" name="departureFrom"></label><label>au<input type="date" name="departureTo"></label><label>Véhicule<select name="offerId"><option value="">Tous les véhicules</option></select></label>'
+        : staff
+        ? '<label>Service du<input type="date" name="arrivalFrom"></label><label>au<input type="date" name="arrivalTo"></label><label>Prestation<select name="offerType"><option value="">Toutes</option><option value="HOTEL">Hôtels & riads</option><option value="FLIGHT">Vols</option><option value="CAR">Location de voiture</option><option value="TAXI_TRANSFER">Taxis & transferts</option><option value="EXCURSION">Excursions</option></select></label><label>Réservée du<input type="date" name="from"></label><label>au<input type="date" name="to"></label>'
         : '<label>Réservée du<input type="date" name="from"></label><label>au<input type="date" name="to"></label>'}
       ${staff ? '<label>Paiement<select name="paymentStatus"><option value="">Tous</option><option value="PENDING">En attente</option><option value="PAID">Payé</option><option value="FAILED">Échec</option><option value="PROCESSING">En cours</option><option value="CANCELLED">Paiement annulé</option><option value="PARTIALLY_REFUNDED">Partiellement remboursé</option><option value="REFUNDED">Remboursé</option></select></label>' + (role === "AGENT" || role === "ADMIN" ? "" : '<label>Client (nom ou email)<input name="client"></label>') + '<label>Fournisseur<select name="supplierId"><option value="">Tous</option></select></label>' : ""}
       ${lean(role) ? "" : '<label>Tri<select name="sort"><option value="createdAt,desc">Plus récentes</option><option value="createdAt,asc">Plus anciennes</option><option value="serviceStartAt,asc">Date du service</option><option value="reference,asc">Référence</option></select></label>'}<div class="bk-filter-actions"><button class="bk-button">${window.AtlasIcons ? AtlasIcons.html("search") : ""}Rechercher</button><button type="reset" class="bk-button bk-secondary">${window.AtlasIcons ? AtlasIcons.html("rotate-ccw") : ""}Réinitialiser</button></div></form>
       ${isTaxiSupplier(role) ? '<div class="bk-quick" role="group" aria-label="Courses"><span>Courses (aller ou retour) :</span><button type="button" data-bk-rides="0">Aujourd’hui</button><button type="button" data-bk-rides="1">Demain</button><button type="button" data-bk-rides="7">7 prochains jours</button></div>' : ""}
+      ${staff ? '<div class="bk-quick" role="group" aria-label="Date de service"><span>Service :</span><button type="button" data-bk-arrivals="0">Aujourd’hui</button><button type="button" data-bk-arrivals="1">Demain</button><button type="button" data-bk-arrivals="7">7 prochains jours</button></div>' : ""}
       ${isHotelSupplier(role) || isFlightSupplier(role) || isCarSupplier(role) || isExcursionSupplier(role) ? '<div class="bk-quick" role="group" aria-label="Départs"><span>' + (isFlightSupplier(role) || isExcursionSupplier(role) ? "Départs" : isCarSupplier(role) || isTaxiSupplier(role) ? "Prises en charge" : "Arrivées") + ' :</span><button type="button" data-bk-arrivals="0">Aujourd’hui</button><button type="button" data-bk-arrivals="1">Demain</button><button type="button" data-bk-arrivals="7">7 prochains jours</button>' + (isCarSupplier(role) ? '<span>Retours :</span><button type="button" data-bk-returns="0">Aujourd’hui</button><button type="button" data-bk-returns="1">Demain</button>' : "") + '</div>' : ""}
       <div class="bk-results" aria-live="polite"></div>`;
     const form = root.querySelector("form"), results = root.querySelector(".bk-results");
@@ -425,7 +430,7 @@ ${role === "CLIENT" && b.scheduleChangedAt && ["PENDING", "CONFIRMED"].includes(
       <label>Téléphone de contact<input name="contactPhone" type="tel" maxlength="40" autocomplete="tel"></label><label>Note pour l’équipe<textarea name="notes" maxlength="2000"></textarea></label>
       <p class="bk-feedback" role="alert"></p><button class="bk-button" type="submit" ${cart.hasUnavailableItems ? "disabled" : ""}>Créer ma réservation · ${money(cart.total)}</button>
       ${cart.hasUnavailableItems ? '<p role="alert">Une prestation est indisponible. Ajustez votre panier avant de réserver.</p>' : ""}<p>Prix TTC en MAD. Annulation selon le délai applicable avant le premier service.</p></form>
-      <aside><h2>Récapitulatif</h2>${cart.items.map(i => `<div class="bk-item"><span>${esc(i.title)} × ${i.quantity}</span><strong>${money(i.lineTotal)}</strong></div>`).join("")}<div class="bk-totals"><p>Sous-total <strong>${money(cart.subtotal)}</strong></p><p>Remise ${esc(cart.promo?.code || "")}<strong>− ${money(cart.discount)}</strong></p><p class="bk-total">Total <strong>${money(cart.total)}</strong></p></div><a href="${url("panier")}">Retour au panier</a></aside></div>`;
+      <aside><h2>Récapitulatif</h2>${cart.items.map(i => `<div class="bk-item"><span>${esc(i.title)} × ${i.quantity}</span><strong>${money(i.lineTotal)}</strong></div>`).join("")}<div class="bk-totals"><p>Sous-total <strong>${money(cart.subtotal)}</strong></p>${Number(cart.packDiscount) > 0 ? `<p>Remise pack (offerte par Atlas Voyage)<strong>− ${money(cart.packDiscount)}</strong></p>` : ""}<p>Remise ${esc(cart.promo?.code || "")}<strong>− ${money(cart.discount)}</strong></p><p class="bk-total">Total <strong>${money(cart.total)}</strong></p></div><a href="${url("panier")}">Retour au panier</a></aside></div>`;
       const form = root.querySelector("form"); let submitting = false;
       form.onsubmit = async event => {
         event.preventDefault(); if (submitting) return; submitting = true;
@@ -440,6 +445,17 @@ ${role === "CLIENT" && b.scheduleChangedAt && ["PENDING", "CONFIRMED"].includes(
         }
       };
     } catch (err) { error(root, err, () => checkout(root)); }
+  }
+  /** Modification au guichet : rouvre la fiche de l’offre (ou du pack) en mode guichet ; l’ancienne réservation sera remplacée. */
+  async function modifyAtCounter(b) {
+    const clients = await api.get("/api/agent/clients?q=" + encodeURIComponent(b.clientEmail || b.clientName));
+    const client = clients.find(c => c.email === b.clientEmail) || clients[0];
+    if (!client) throw new Error("Client introuvable dans l’annuaire.");
+    const main = (b.items || []).find(i => !i.parentItemId) || {};
+    const target = main.bundleId ? "pack=" + main.bundleId : main.offerId ? "id=" + main.offerId : null;
+    if (!target) throw new Error("Prestation introuvable pour cette réservation.");
+    const q = new URLSearchParams({ pourClient: client.id, clientName: client.fullName, remplace: b.id, remplaceRef: b.reference });
+    location.href = "../offre.html?" + target + "&" + q.toString();
   }
   /** Action d’arrivée depuis une autre page : recharge la réservation puis applique l’action. */
   async function act(id, action, reload) { await arrivalAction(await api.get("/api/bookings/" + id), action, reload); }

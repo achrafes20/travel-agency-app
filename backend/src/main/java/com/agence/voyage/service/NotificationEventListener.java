@@ -46,7 +46,7 @@ public class NotificationEventListener {
    "?page=notifications","USER",e.userId(),e.eventId());
  }
  @TransactionalEventListener(phase=TransactionPhase.AFTER_COMMIT)
- public void created(BookingCreatedEvent e){safe(()->booking(e.eventId(),e.booking(),NotificationType.BOOKING_CREATED,"Nouvelle réservation","",true));}
+ public void created(BookingCreatedEvent e){safe(()->booking(e.eventId(),e.booking(),NotificationType.BOOKING_CREATED,"Nouvelle réservation","",false));}
  @TransactionalEventListener(phase=TransactionPhase.AFTER_COMMIT)
  public void confirmed(BookingConfirmedEvent e){safe(()->booking(e.eventId(),e.booking(),NotificationType.BOOKING_CONFIRMED,"Réservation confirmée","",false));}
  @TransactionalEventListener(phase=TransactionPhase.AFTER_COMMIT)
