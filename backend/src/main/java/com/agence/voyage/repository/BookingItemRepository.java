@@ -44,4 +44,38 @@ public interface BookingItemRepository extends JpaRepository<BookingItem, Long> 
             @Param("roomTypeId") Long roomTypeId,
             @Param("nightDate") LocalDate nightDate
     );
+
+    /** Séjours actifs (en attente ou confirmés) d'un type de chambre chevauchant [from, to[ — lecture seule, sans verrou. */
+    @Query("""
+        SELECT bi
+        FROM BookingItem bi
+        JOIN bi.booking b
+        WHERE bi.hotelRoomType.id = :roomTypeId
+          AND b.status IN (com.agence.voyage.entity.BookingStatus.PENDING, com.agence.voyage.entity.BookingStatus.CONFIRMED)
+          AND bi.checkInDate < :to
+          AND bi.checkOutDate > :from
+    """)
+    List<BookingItem> findActiveStays(
+            @Param("roomTypeId") Long roomTypeId,
+            @Param("from") LocalDate from,
+            @Param("to") LocalDate to
+    );
+
+    /** Séjours d'hôtel d'un fournisseur (en attente, confirmés ou terminés) chevauchant [from, to[. */
+    @Query("""
+        SELECT bi
+        FROM BookingItem bi
+        JOIN FETCH bi.booking b
+        LEFT JOIN FETCH bi.hotelRoomType rt
+        WHERE bi.supplier.id = :supplierId
+          AND bi.hotelRoomType IS NOT NULL
+          AND b.status IN (com.agence.voyage.entity.BookingStatus.PENDING, com.agence.voyage.entity.BookingStatus.CONFIRMED, com.agence.voyage.entity.BookingStatus.COMPLETED)
+          AND bi.checkInDate < :to
+          AND bi.checkOutDate > :from
+        ORDER BY bi.checkInDate ASC
+    """)
+    List<BookingItem> findSupplierHotelStays(@Param("supplierId") Long supplierId, @Param("from") LocalDate from, @Param("to") LocalDate to);
+
+    /** Vrai si au moins une réservation (quel que soit son statut) référence ce type de chambre. */
+    boolean existsByHotelRoomTypeId(Long roomTypeId);
 }

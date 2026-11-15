@@ -1,7 +1,7 @@
 /* Notifications partagées : données du JWT, texte dynamique uniquement via textContent. */
 const NotificationsUI = (() => {
  const categories={BOOKING:"Réservations",PAYMENT:"Paiements",OFFER:"Offres",SUPPORT:"Support",ACCOUNT:"Compte",SYSTEM:"Système"};
- const symbols={BOOKING:"▣",PAYMENT:"◇",OFFER:"◷",SUPPORT:"✉",ACCOUNT:"♙",SYSTEM:"ⓘ"};
+ const symbols={BOOKING:"calendar-check",PAYMENT:"credit-card",OFFER:"briefcase",SUPPORT:"headset",ACCOUNT:"user",SYSTEM:"info"};
  const scriptRoot=new URL("../../",document.currentScript.src);
  let bell=null,panel=null,timer=null,controller=null,count=null,busy=null,generation=0,stopped=true;
  const node=(tag,cls,text)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(text!==undefined)el.textContent=text;return el;};
@@ -65,7 +65,7 @@ const NotificationsUI = (() => {
  }
  function row(value,compact=false,reload){
   const item=node(compact?"div":"article","ntf-row"+(value.read?"":" ntf-unread"));
-  const icon=node("span","ntf-icon",symbols[value.category]||"ⓘ");icon.setAttribute("aria-hidden","true");item.append(icon);
+  const icon=node("span","ntf-icon");icon.innerHTML=window.AtlasIcons?AtlasIcons.html(symbols[value.category]||"info"):"";icon.setAttribute("aria-hidden","true");item.append(icon);
   const open=button("","ntf-open");if(compact)open.setAttribute("role","menuitem");
   open.append(node("strong","",value.title),node("p","",compact?value.message.slice(0,140):value.message));
   const time=node("time","",relative(value.createdAt));time.dateTime=value.createdAt;open.append(time);

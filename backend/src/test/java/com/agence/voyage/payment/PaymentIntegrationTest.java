@@ -117,8 +117,17 @@ class PaymentIntegrationTest extends PaymentTestSupport {
   var online=queries.forBooking(client.getId(),booking(PaymentMethod.ONLINE).id()).getFirst();
   error(ErrorCode.CASH_PAYMENT_NOT_ALLOWED,()->service.collect(agent.getId(),online.id(),key(),new CashCollectionRequest(online.amount(),null),null));
  }
- @Test void cashForbiddenForClientAndSupplier(){
-  var p=cash();for(User u:List.of(client,supplier))assertThrows(ForbiddenException.class,()->service.collect(u.getId(),p.id(),key(),new CashCollectionRequest(p.amount(),null),null));
+ @Test void cashForbiddenForClientAndOtherSupplier(){
+  var p=cash();User stranger=tx(()->account(Role.SUPPLIER));
+  for(User u:List.of(client,stranger))assertThrows(ForbiddenException.class,()->service.collect(u.getId(),p.id(),key(),new CashCollectionRequest(p.amount(),null),null));
+ }
+ /** L’établissement qui fournit toute la réservation encaisse lui-même le paiement à l’arrivée. */
+ @Test void cashCollectedByOwningSupplier(){
+  var p=cash();
+  assertEquals(p.id(),queries.pendingCashPaymentId(p.bookingId()),"Le paiement espèces en attente de la réservation est retrouvé");
+  var reply=service.collect(supplier.getId(),p.id(),key(),new CashCollectionRequest(p.amount(),"Encaissé à la réception"),null);
+  assertEquals(PaymentStatus.PAID,reply.body().status());
+  assertThrows(BusinessException.class,()->queries.pendingCashPaymentId(p.bookingId()),"Plus rien à encaisser");
  }
  @Test void cashSelectionRevalidatesOffers(){
   var b=booking(PaymentMethod.ONLINE);tx(()->{offers.findById(hotel.getId()).orElseThrow().setAllowsPayOnArrival(false);return null;});

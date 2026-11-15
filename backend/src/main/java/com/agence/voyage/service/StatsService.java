@@ -12,6 +12,9 @@ import java.util.*;
 public class StatsService {
  private final StatsRepository repository;private final UserRepository users;private final StatsAdminCache adminCache;private final Clock clock;
  public StatsService(StatsRepository repository,UserRepository users,StatsAdminCache adminCache,Clock clock){this.repository=repository;this.users=users;this.adminCache=adminCache;this.clock=clock;}
+ private HotelStatsCalculator hotelStats;
+ @org.springframework.beans.factory.annotation.Autowired(required=false)
+ public void setHotelStats(HotelStatsCalculator hotelStats){this.hotelStats=hotelStats;}
  private User require(Long id,Role...roles){
   User u=users.findById(id).orElseThrow(()->new ResourceNotFoundException("Utilisateur introuvable"));
   if(u.isArchived())throw new UnauthorizedException(ErrorCode.ACCOUNT_ARCHIVED,"Ce compte est désactivé");
@@ -40,7 +43,8 @@ public class StatsService {
   return new Supplier(p.code(),p.from(),p.to(),generated(clock),"Africa/Casablanca","MAD",u.getFullName(),repository.offers(actor),
    kpi(current.count(),before.count()),kpi(repository.totals(month,actor,null).count(),repository.totals(lastMonth,actor,null).count()),
    kpi(current.revenue(),before.revenue()),round(repository.series(StatsPeriod.sixMonths(clock),actor,null)),
-   repository.availability(actor,LocalDateTime.now(clock)),repository.recent(p,actor,null,false,LocalDateTime.now(clock)),repository.activities(actor,false));
+   repository.availability(actor,LocalDateTime.now(clock)),repository.recent(p,actor,null,false,LocalDateTime.now(clock)),repository.activities(actor,false),
+   u.getSupplierCategory()==OfferType.HOTEL&&hotelStats!=null?hotelStats.compute(actor,today,today.plusDays(30),today):null);
  }
  public Agent agent(Long actor,String period){
   require(actor,Role.AGENT,Role.ADMIN);var p=StatsPeriod.resolve(period,clock);

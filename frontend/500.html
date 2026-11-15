@@ -7,53 +7,49 @@
     <meta name="description" content="Une interruption temporaire est survenue sur notre serveur. Nos équipes techniques s'en occupent activement." />
     <link rel="icon" type="image/png" href="images/favicon.png" />
     <link rel="stylesheet" href="css/av.css" />
-    <script src="js/shared/theme.js"></script>
     <script src="js/core/config.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Noto+Sans+Arabic:wght@400;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="vendor/fontawesome/css/all.min.css" />
+    <!-- Design system Tailwind (compilé : npm run css:build) : toujours la dernière feuille de style. -->
+    <link rel="stylesheet" href="css/app.css?v=17" />
+    <script src="js/shared/icons.js?v=1"></script>
   </head>
-  <body style="min-height: 100vh; display: flex; flex-direction: column;">
+  <body class="flex min-h-screen flex-col bg-canvas font-sans text-ink antialiased">
     <a href="#main-content" class="av-skip-link">Aller au contenu principal</a>
 
-    <!-- Simple Header -->
-    <header style="background: var(--av-color-surface); border-bottom: 1px solid var(--av-color-border-subtle); padding: var(--av-space-4) 0;">
-      <div class="av-container" style="display: flex; align-items: center; justify-content: space-between;">
-        <a href="accueil.html" class="av-brand" aria-label="Atlas Voyage - Accueil">
-          <img src="images/logo.png" alt="Atlas Voyage" style="height: 40px; width: auto;" />
+    <header class="bg-gradient-to-r from-brand-950 via-brand-900 to-brand-700">
+      <div class="mx-auto flex h-20 max-w-6xl items-center justify-between px-6">
+        <a href="accueil.html" class="inline-flex" aria-label="Atlas Voyage - Accueil">
+          <img src="images/logo.png" alt="Atlas Voyage" class="h-11 w-auto" />
         </a>
+        <a href="connexion.html" class="btn btn-light btn-sm">Se connecter</a>
       </div>
     </header>
 
-    <main id="main-content" style="flex: 1; display: flex; align-items: center; justify-content: center; padding: var(--av-space-12) var(--av-space-4); text-align: center;">
-      <div style="max-width: 600px;">
-        <div style="font-size: clamp(4rem, 12vw, 8rem); font-weight: 900; line-height: 1; color: var(--av-color-brand); margin-bottom: var(--av-space-2); letter-spacing: -0.05em;">
-          500
+    <main id="main-content" class="flex flex-1 items-center justify-center px-5 py-16">
+      <div class="w-full max-w-2xl text-center">
+        <div class="relative mx-auto mb-8 grid h-28 w-28 place-items-center rounded-[2rem] bg-white text-4xl text-brand-700 shadow-pop ring-1 ring-line">
+          <i class="fa-solid fa-wind" aria-hidden="true"></i>
+          <span class="absolute -bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-brand-900 px-3 py-1 text-xs font-extrabold tracking-widest text-accent-400">500</span>
         </div>
-        <div class="av-badge av-badge--danger" style="margin-bottom: var(--av-space-4);" data-i18n="errors.serverError">
-          Interruption de service temporaire
-        </div>
-        <h1 class="av-heading-2" style="margin-bottom: var(--av-space-3);" data-i18n="errors.http500.title">
-          Une tempête de sable passagère
-        </h1>
-        <p style="color: var(--av-color-text-subtle); font-size: var(--av-text-base); line-height: 1.6; margin-bottom: var(--av-space-8);" data-i18n="errors.http500.desc">
-          Notre serveur rencontre une difficulté imprévue. Nos chameliers du numérique travaillent déjà à rétablir la connexion au plus vite.
-        </p>
+        <span class="mb-4 inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-bold ring-1 ring-inset bg-red-50 text-red-700 ring-red-200" data-i18n="errors.serverError">Interruption de service temporaire</span>
+        <h1 class="mx-auto mb-3 max-w-xl text-3xl font-extrabold tracking-tight text-ink sm:text-4xl" data-i18n="errors.http500.title">Une tempête de sable passagère</h1>
+        <p class="mx-auto mb-8 max-w-lg text-base leading-relaxed text-ink-muted" data-i18n="errors.http500.desc">Notre serveur rencontre une difficulté imprévue. Nos équipes travaillent déjà à rétablir le service au plus vite.</p>
 
-        <div id="service-status" style="font-size: var(--av-text-xs); color: var(--av-color-text-subtle); margin-bottom: var(--av-space-6);" aria-live="polite">
-          Vérification de l'état des services en cours...
+        <div class="flex flex-wrap justify-center gap-3">
+          <a href="accueil.html" class="btn btn-primary"><i class="fa-solid fa-house" aria-hidden="true"></i><span>Retourner à l'accueil</span></a>
+          <button type="button" class="btn btn-outline" onclick="location.reload()"><i class="fa-solid fa-rotate" aria-hidden="true"></i><span>Réessayer</span></button>
         </div>
-
-        <div style="display: flex; flex-wrap: wrap; justify-content: center; gap: var(--av-space-4);">
-          <button type="button" class="av-btn av-btn--primary" onclick="window.location.reload()" data-i18n="common.actions.retry">
-            Réessayer la page
-          </button>
-          <a href="accueil.html" class="av-btn av-btn--outline" data-i18n="errors.http404.button">
-            Retourner à l'accueil
-          </a>
-        </div>
+        <p id="service-status" class="mt-8 text-xs font-medium text-ink-muted" role="status"></p>
       </div>
     </main>
 
+    <footer class="border-t border-line bg-white py-5 text-center text-xs text-ink-muted">© Atlas Voyage — Voyages &amp; tourisme au Maroc</footer>
+
     <script src="js/shared/i18n.js?v=14"></script>
-    <script src="js/shared/currency.js?v=14"></script>
+    <script src="js/shared/currency.js?v=15"></script>
     <script>
       const apiBase = window.APP_CONFIG?.apiBase || 'http://localhost:8080';
 

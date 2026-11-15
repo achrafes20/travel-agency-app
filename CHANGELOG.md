@@ -5,6 +5,96 @@ Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 
 ---
 
+## [Non publié] - 2026-11-14 (Espace hôtelier : réception, planning, documents et cartes de profil)
+
+### Ajouté
+- **Carte de profil** dans le menu latéral de tous les espaces (admin, agent, fournisseur, client) : avatar, nom, rôle et, pour un fournisseur, sa spécialité (Hôtels & Riads, Vols, Taxis & transferts…), rappelée aussi sous le bouton de compte.
+- **Planning d'occupation** (fournisseur hôtelier > Disponibilités) : chambres libres par type de chambre et par nuit, 14 nuits navigables, code couleur, prix au survol. Endpoint `GET /api/offers/{hotelId}/occupancy` (propriétaire ou administrateur).
+- **Tableau de bord hôtelier** : taux d'occupation des 30 prochains jours, nuitées vendues, arrivées des 7 prochains jours et liste des prochaines arrivées.
+- **Réservations reçues (hôtelier)** : colonnes Chambre, Séjour (arrivée → départ, nuits) et Voyageurs ; filtres « Arrivée du / au » et par chambre ; raccourcis Aujourd'hui / Demain / 7 jours ; téléphone et note du client dans le détail.
+- API des réservations : `offerTypes` et `stay` dans les listes, détail de séjour par ligne, `contactPhone` et `notes` ; filtres `arrivalFrom`, `arrivalTo`, `roomTypeId`.
+- **Réception (hôtelier)** : nouvelle page « Réception » avec les arrivées, départs et clients présents d’un jour (navigation par date, impression), compteurs et montant à encaisser.
+- **Arrivée des clients** : « Client arrivé », « Non présenté » (annule la réservation et remet les nuits en vente) et « Encaisser » le paiement à l’arrivée, depuis le détail d’une réservation ou la Réception. API : `POST /api/bookings/{id}/check-in`, `POST /api/bookings/{id}/no-show`, `POST /api/payments/for-booking/{bookingId}/collect-cash` (établissement fournissant toute la réservation, agent ou admin). Nouvelles colonnes `bookings.checked_in_at` et `no_show_at` (script `scripts/migrations/V10__booking_arrival_tracking.sql` pour la prod).
+- **Planning modifiable** : un clic sur une nuit ouvre un éditeur (plage de nuits, ouvertes ou fermées, chambres ouvertes, prix, séjour minimum). API `PUT /api/room-types/{id}/nights` : découpe les périodes côté serveur, refuse les nuits passées et la fermeture de nuits réservées, fusionne les périodes identiques.
+- **Avis clients** : page dédiée (note moyenne, répartition, avis sans réponse, réponse ou modification de la réponse).
+- **Tableau de bord hôtelier** : prix moyen par nuit vendue, revenu par chambre disponible (RevPAR) et graphique d’occupation des 30 prochains jours ; 6 indicateurs sur une grille 3 × 2.
+- Filtres de réservations `departureFrom` / `departureTo`.
+- **Voucher PDF client** entièrement redessiné : bandeau Atlas Voyage avec logo, cartes Voyageur / Réservation, tableau du séjour (arrivée, départ, nuits, chambres, voyageurs), récapitulatif de règlement (« Règlement reçu » ou « À régler à l’arrivée »), totaux, demande du client, QR code signé et conditions, pied de page paginé (logo embarqué dans `backend/src/main/resources/branding/atlas-logo.png`).
+- Fiche fournisseur : bandeau Atlas Voyage avec logo, carte « Établissement » (logo de l’établissement s’il existe), couleurs conservées à l’impression.
+- **Fiche de réservation fournisseur** (« Imprimer / PDF ») : document A4 avec en-tête légal de l’entreprise (raison sociale, adresse, RC, ICE, IF), client et téléphone, séjour (arrivée, départ, nuits, chambres, voyageurs), tarif par chambre et par nuit, totaux, montant à encaisser à l’arrivée, demande du client, zones de visa et de cachet.
+- Réservations : statut et paiement regroupés dans une colonne « Statut · paiement » avec des libellés de paiement distincts (« Paiement annulé », « Paiement à l’arrivée »…).
+
+### Modifié
+- Le **type de prestation** n'est plus affiché au fournisseur (une seule spécialité) ; il l'est pour l'admin, l'agent et le client (colonne « Prestation »).
+- « Mes offres » : prix « dès … / nuit » (unité selon la prestation), résumé « N types de chambre · M chambres », filtre et colonne Type masqués pour un fournisseur mono-spécialité ; dates des périodes d'hôtel sans heure.
+- Tableau de bord client : colonne « Client » retirée (redondante).
+- Assistant « Nouvelle offre » / « Modifier l’offre » : plus de cartes de choix du type pour un fournisseur mono-spécialité (étape 1 « Informations générales ») ; l’aperçu n’affiche plus le type et indique l’unité de prix (« / nuit »).
+- Le fournisseur propriétaire de toutes les prestations d’une réservation peut encaisser le paiement à l’arrivée (auparavant réservé à l’agent et à l’admin) ; un autre fournisseur reste refusé.
+- **Catalogue par type d’offre** : un seul moteur, mais chaque onglet (Hôtels & riads, Vols, Location de voiture, Taxis & transferts, Excursions) a son titre, son fil d’Ariane, son compteur (« 2 vols disponibles »), ses tris (vols : départ le plus tôt, durée ; hôtels : étoiles ; voitures : places ; excursions : durée) et ses informations clés sur les cartes (horaires, aéroports, compagnie, numéro et durée du vol ; boîte, places et lieu de prise en charge ; trajet et véhicule ; durée, guide, transport ; types de chambre et formule). Le filtre « Type d’offre » ne s’affiche plus que sur « Toutes les offres ». Nouveaux filtres : note des clients (hôtels), horaire de départ (vols). Recherche d’hôtel datée : estimation du séjour (« 3 nuits : dès 2.850 MAD »). Unité de prix explicite (« / nuit », « par réservation », « par location », « par trajet »).
+- Catalogue « Vols » : 0 résultat par défaut (le filtre du bandeau de recherche s’appliquait sans recherche), corrigé.
+- **Application en français uniquement** : l’onglet « Préférences » (langue de l’interface) est retiré du profil pour tous les rôles ; la langue reste forcée à fr. Les préférences de notifications (e-mails) sont conservées.
+- **Devise unique : MAD.** Le sélecteur de devise (EUR, USD, GBP indicatifs) est retiré de toutes les barres du haut ; `js/shared/currency.js` affiche toujours en MAD (même API, plus d’appel aux taux de change) et efface l’ancienne préférence `atlas-cur`. Préférences du compte : « Langue » seule. Administration : réglage « Devise par défaut » retiré.
+- **Disponibilités (hôtelier)** : la liste « offres affichées » est remplacée par un bloc **Périodes de vente** par type de chambre (dates, chambres ouvertes, prix standard ou de saison, séjour minimum, statut) avec un bouton « Modifier chambres et périodes » qui ouvre l’assistant à l’étape des tarifs ; **alertes** au-dessus du planning (chambre sans période à venir, ventes ouvertes moins de 60 jours, nuits complètes ou fermées). Les autres spécialités gardent la liste.
+- Montants de l’espace fournisseur au format des autres espaces (1.092,50 MAD).
+- Réservations reçues : état vide avec l’icône de la spécialité du fournisseur (et non plus un avion) ; boutons « Rechercher » et « Réinitialiser » sur la même ligne que les filtres.
+- Planning d’occupation : « Aujourd’hui » à gauche, période affichée entre les flèches ; les 14 nuits tiennent dans la carte.
+- Espace fournisseur : en-tête identique (fil d’Ariane, titre, sous-titre) sur Réservations, Tickets et Profil ; filtres de « Disponibilités » non tronqués.
+
+### Corrigé
+- Recette E2E : la connexion entre deux rôles échouait (403) car les cookies de l’API n’étaient pas effacés ; les scénarios suivants tournaient sur la page de connexion. Les cas fournisseur visaient aussi des pages inexistantes (`availabilities`, `stats`). Ajout de 6 cas hôteliers avec assertions.
+- Espace fournisseur : suppression d’un tiroir de réservation de démonstration (données fictives codées en dur) ; affichage mobile du planning, des périodes de vente, de la Réception et des filtres de réservations.
+- Détail de réservation : bouton de fermeture fixé en haut à droite, remise masquée quand elle est nulle, libellé de paiement explicite.
+- Base de développement : hôtel de test #12 et notifications de test supprimés. Les hôtels #14, #15 et #17 restent désactivés : leurs réservations annulées portent un historique de paiement immuable (`payment_events` en ajout seul).
+
+---
+
+## [Non publié] - 2026-11-14 (Hôtels & riads : inventaire par chambre, recherche fiable)
+
+### Corrigé
+- **Un hôtel créé avec l'assistant ne pouvait pas être réservé** : les périodes étaient rattachées à l'établissement et non aux types de chambre. L'assistant gère désormais les périodes **par type de chambre** (dates, chambres disponibles, prix de saison, séjour minimum).
+- **Un hôtel à plusieurs types de chambre ne pouvait plus être enregistré** (« périodes qui se chevauchent ») et un enregistrement remplaçait les périodes existantes : synchronisation par identifiant, sans perte.
+- « Petit-déjeuner inclus » envoyait `BREAKFAST` (refusé) : code `BREAKFAST_INCLUDED`, ancien code toujours accepté.
+- « Prix saison » et « Séjour min » n'étaient pas envoyés ; une chambre retirée n'était pas supprimée.
+- **La recherche affichait des hôtels complets ou sans période** : elle tient compte des réservations existantes, nuit par nuit, et des voyageurs (adultes, enfants, chambres). Nouveaux paramètres `adults`, `children`, `rooms` sur `GET /api/offers/search`.
+- **Sécurité** : un type de chambre doit appartenir à l'hôtel réservé (panier et réservation).
+- Une période contenant des réservations ne peut plus être supprimée, raccourcie ni réduite sous l'occupation ; une chambre réservée retirée est désactivée et non supprimée.
+- Devis : occupation réelle et durée maximale paramétrée (au lieu de 30 nuits fixes) ; hôtel inactif refusé.
+- Validations : prix > 0, capacités, chevauchement des périodes, heures « HH:mm » (message clair au lieu d'une erreur 500).
+- Les messages d'erreur métier précis s'affichent (ils étaient remplacés par « Requête invalide »).
+- La modération d'une offre par l'admin renvoyait une erreur 500 (chargement différé hors transaction).
+- Fiche hôtel : motif affiché et réservation bloquée quand la chambre choisie ne convient pas ; devis recalculé à chaque changement de voyageurs ; formule repas en clair.
+- Bouton « Actif » et « Modifier » du fournisseur : repartent de l'offre complète (chambres, périodes, équipements).
+
+### Ajouté
+- Recherche hôtel : adultes, enfants et chambres (au lieu de combinaisons figées), transmis jusqu'à la fiche.
+- Assistant : équipements de l'établissement et des chambres, description de chambre, récapitulatif tarifs et disponibilités.
+- `HotelOccupancy` (occupation nuit par nuit) et `HotelInventoryRules` (règles partagées assistant / API des chambres) ; tests `HotelInventoryIntegrationTest`.
+
+### Modifié
+- Seuls le fournisseur propriétaire et l'administrateur modifient l'inventaire d'un hôtel (l'agent ne le peut plus).
+- Scripts `catalogue_filter_check` et `catalogue_features_test` : attentes calculées depuis les données réelles, icônes Font Awesome.
+
+---
+
+## [Non publié] - 2026-11-14 (Design system Tailwind CSS, Font Awesome et Docker)
+
+### Ajouté
+- **Docker** : `docker-compose.yml` (MariaDB 10.11, Mailpit, backend, frontend nginx, tests Maven) et `docker-compose.dev.yml` (backend recompilé et redémarré à chaque sauvegarde via Spring Boot DevTools, CSS Tailwind recompilé automatiquement).
+- **Tailwind CSS 3.4** : design system compilé (`frontend/css/app.css`, `frontend/css/tw-base.css`), sources dans `frontend/css/tailwind/`, configuration `tailwind.config.js`, scripts `npm run css:build` / `css:watch`.
+- **Font Awesome 6 Free** auto-hébergé (`frontend/vendor/fontawesome`) et module d'icônes unique `frontend/js/shared/icons.js`.
+
+### Modifié
+- Structure générale identique pour les espaces client, fournisseur, agent et admin (barre du haut, menu latéral, sélecteur de devise, menus déroulants), responsive sous 1 024 px.
+- Composants unifiés dans toute l'application : boutons, cartes, badges/statuts, KPI, tableaux, pagination, formulaires, onglets, modales.
+- Police unique Plus Jakarta Sans (au lieu de Montserrat, Poppins, Manrope, DM Sans, Arial) et échelle typographique commune (fin des textes de 7 à 9 px).
+- Les 5 systèmes d'icônes (Lucide, SVG intégrés par espace, caractères Unicode) sont remplacés par Font Awesome.
+- Pages « mot de passe oublié », « réinitialisation », « vérification de l'e-mail », 404 et 500 redessinées.
+
+### Supprimé
+- `frontend/css/supplier-utilities.css` et `frontend/css/agent-utilities.css` (utilitaires écrits à la main, remplacés par Tailwind) ; script Lucide chargé depuis unpkg.
+
+---
+
 ## [Non publié] - 2026-11-12 (Refonte Hôtels : Établissement parent, Types de chambres & Inventaire par nuit)
 
 ### Ajouté

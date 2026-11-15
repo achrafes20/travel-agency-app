@@ -88,11 +88,15 @@ public class OfferRequest {
     }
 
     public static class AvailabilityInput {
+        /** Identifiant d'une période existante (modification) ; absent pour une nouvelle période. */
+        private Long id;
         @NotNull private LocalDateTime startAt;
         @NotNull private LocalDateTime endAt;
         @NotNull @jakarta.validation.constraints.PositiveOrZero private Integer capacity;
         private java.math.BigDecimal customPricePerNight;
         private Integer minStayNights;
+        public Long getId() { return id; }
+        public void setId(Long id) { this.id = id; }
         public LocalDateTime getStartAt() { return startAt; }
         public void setStartAt(LocalDateTime startAt) { this.startAt = startAt; }
         public LocalDateTime getEndAt() { return endAt; }

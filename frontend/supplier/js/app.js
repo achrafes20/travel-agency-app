@@ -30,7 +30,8 @@ const MAX_IMAGES = 5;
 let offerUploader=null;
 
 const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const money = value => `${Number(value || 0).toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} MAD`;
+// Même format que les autres espaces (fr-MA : 1.092,50 MAD)
+const money = value => `${new Intl.NumberFormat("fr-MA", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(value || 0))} MAD`;
 const dateTime = value => value ? new Intl.DateTimeFormat("fr-MA", { dateStyle: "short", timeStyle: "short" }).format(new Date(value)) : "—";
 const offerImage = o => o.images?.[0] || OFFER_TYPES[o.type]?.image || images.hotel;
 const offerStatus = o => (o.active ? "Active" : "Inactive");
@@ -45,6 +46,11 @@ const state = {
   editingId: null,
   offerDraft: null,
   offerView: "table",
+  // Pagination des tableaux (pages numérotées à partir de 0)
+  offerPage: 0,
+  offerSize: 10,
+  inventoryPage: 0,
+  inventorySize: 10,
   profileTab: "company",
 };
 
@@ -54,7 +60,7 @@ state.offerDraft = newDraft();
 
 const pageContent = $("#page-content");
 const badgeTone = status => status === "Confirmée" || status === "Active" ? "success" : status === "En attente" ? "warning" : status === "Annulée" || status === "Admin" ? "danger" : status === "Terminée" ? "info" : "neutral";
-const icon = name => `<i data-lucide="${name}"></i>`;
+const icon = name => AtlasIcons.html(name);
 const button = (label, iconName = "", variant = "primary", attrs = "") => `<button class="btn btn-${variant}" ${attrs}>${iconName ? icon(iconName) : ""}<span>${label}</span></button>`;
 const badge = (label, tone = "neutral") => `<span class="badge badge-${tone}">${label}</span>`;
 
@@ -81,7 +87,7 @@ function renderOffers() {
     ${pageHeader("Catalogue", "Mes offres", "Gérez vos prestations, leur visibilité et leurs disponibilités.", button("Nouvelle offre", "plus", "primary", 'data-page="new-offer"'))}
     <div class="card toolbar mb-4">
       <label class="search-field">${icon("search")}<input id="offer-search" placeholder="Rechercher une offre…" /></label>
-      <select id="offer-type-filter" class="control"><option value="">${availableTypes.length === 1 ? availableTypes[0][1].label : "Tous les types"}</option>${availableTypes.length > 1 ? availableTypes.map(([key, t]) => `<option value="${key}">${t.label}</option>`).join("") : ""}</select>
+      ${availableTypes.length > 1 ? `<select id="offer-type-filter" class="control"><option value="">Tous les types</option>${availableTypes.map(([key, t]) => `<option value="${key}">${t.label}</option>`).join("")}</select>` : ""}
       <select id="offer-status-filter" class="control"><option value="">Tous les statuts</option><option value="Active">Active</option><option value="Inactive">Inactive</option></select>
       <select id="offer-sort" class="control"><option value="recent">Plus récentes</option><option value="price">Prix croissant</option></select>
       <div class="flex rounded-lg bg-gray-100 p-1">
@@ -89,10 +95,10 @@ function renderOffers() {
         <button class="offer-view grid h-8 w-8 place-items-center rounded-md ${state.offerView === "grid" ? "bg-white text-atlas-royal shadow" : "text-gray-500"}" data-view="grid">${icon("layout-grid")}</button>
       </div>
     </div>
-    <div id="offers-results"><div class="card py-16 text-center text-[10px] text-atlas-muted">Chargement des offres…</div></div>`;
+    <div id="offers-results"><div class="card py-16 text-center text-[13px] text-atlas-muted">Chargement des offres…</div></div>`;
   ["offer-search", "offer-type-filter", "offer-status-filter", "offer-sort"].forEach(id => {
-    $(`#${id}`).addEventListener("input", renderOfferResults);
-    $(`#${id}`).addEventListener("change", renderOfferResults);
+    $(`#${id}`)?.addEventListener("input", () => { state.offerPage = 0; renderOfferResults(); });
+    $(`#${id}`)?.addEventListener("change", () => { state.offerPage = 0; renderOfferResults(); });
   });
   loadOffers().then(renderOfferResults).catch(err => renderLoadError("#offers-results", err));
 }
@@ -100,7 +106,7 @@ function renderOffers() {
 function renderLoadError(selector, err) {
   const root = $(selector);
   if (!root) return;
-  root.innerHTML = `<div class="card py-16 text-center"><span class="mx-auto grid h-14 w-14 place-items-center rounded-full bg-red-50 text-red-600">${icon("circle-x")}</span><h2 class="mt-4 text-sm font-bold">Impossible de charger les offres</h2><p class="mt-2 text-[10px] text-atlas-muted">${esc(err.message)}</p><div class="mt-5">${button("Réessayer", "refresh-cw", "primary", 'id="retry-offers"')}</div></div>`;
+  root.innerHTML = `<div class="card py-16 text-center"><span class="mx-auto grid h-14 w-14 place-items-center rounded-full bg-red-50 text-red-600">${icon("circle-x")}</span><h2 class="mt-4 text-sm font-bold">Impossible de charger les offres</h2><p class="mt-2 text-[13px] text-atlas-muted">${esc(err.message)}</p><div class="mt-5">${button("Réessayer", "refresh-cw", "primary", 'id="retry-offers"')}</div></div>`;
   lucide.createIcons();
 }
 
@@ -127,11 +133,16 @@ function renderOfferResults() {
     lucide.createIcons();
     return;
   }
-  const count = `<div class="pagination"><span>${filtered.length} offre${filtered.length > 1 ? "s" : ""} sur ${state.offers.length}</span></div>`;
   if (state.offerView === "grid") {
     root.innerHTML = `<div class="grid grid-cols-3 gap-4">${filtered.map(offerCard).join("")}</div>`;
   } else {
-    root.innerHTML = `<div class="card overflow-hidden"><div class="table-wrap"><table class="data-table"><thead><tr><th>Offre</th><th>Type</th><th>Prix de base</th><th>Disponibilités</th><th>Actif</th><th class="th-center">Actions</th></tr></thead><tbody>${filtered.map(offerRow).join("")}</tbody></table></div>${count}</div>`;
+    const view = AtlasTablePagination.slice(filtered, state.offerPage, state.offerSize);
+    state.offerPage = view.page;
+    root.innerHTML = `<div class="table-card"><div class="table-wrap"><table class="data-table"><thead><tr><th>Offre</th>${singleSpecialty() ? "" : "<th>Type</th>"}<th>Prix de base</th><th>${allowedOfferTypes()[0]?.[0] === "HOTEL" && singleSpecialty() ? "Inventaire" : "Disponibilités"}</th><th>Actif</th><th class="th-center">Actions</th></tr></thead><tbody>${view.items.map(offerRow).join("")}</tbody></table></div>${AtlasTablePagination.render(view)}</div>`;
+    AtlasTablePagination.bind(root, {
+      onPage: page => { state.offerPage = page; renderOfferResults(); },
+      onSize: size => { state.offerSize = size; state.offerPage = 0; renderOfferResults(); },
+    });
   }
   lucide.createIcons();
 }
@@ -142,16 +153,16 @@ function offerRow(o) {
   const t = OFFER_TYPES[o.type];
   return `<tr>
     <td><div class="offer-cell"><img src="${esc(offerImage(o))}" alt=""><div><strong>${esc(o.title)}</strong><span>${esc(o.cityName)}</span></div></div></td>
-    <td><span class="flex items-center gap-1.5 font-semibold text-atlas-royal">${icon(t.icon)} ${t.label}</span></td>
-    <td><strong>${money(o.basePrice)}</strong><small class="block text-[7px] text-atlas-muted">/ unité</small></td>
-    <td>${o.availabilities?.length || 0} période${o.availabilities?.length === 1 ? "" : "s"}</td>
+    ${singleSpecialty() ? "" : `<td><span class="flex items-center gap-1.5 font-semibold text-atlas-royal">${icon(t.icon)} ${t.label}</span></td>`}
+    <td><strong>${o.type === "HOTEL" ? "dès " : ""}${money(o.basePrice)}</strong><small class="block text-[11px] text-atlas-muted">${PRICE_UNITS[o.type] || "/ unité"}</small></td>
+    <td>${inventorySummary(o)}</td>
     <td><button class="switch ${o.active ? "on" : ""}" data-toggle-offer="${o.id}" aria-label="Changer le statut"></button></td>
     <td class="table-actions-cell">${offerActions(o)}</td>
   </tr>`;
 }
 function offerCard(o) {
   const t = OFFER_TYPES[o.type];
-  return `<article class="card overflow-hidden"><div class="relative h-44"><img src="${esc(offerImage(o))}" alt="" class="h-full w-full object-cover"><span class="absolute right-3 top-3">${badge(offerStatus(o), badgeTone(offerStatus(o)))}</span></div><div class="p-5"><span class="eyebrow">${t.label.toUpperCase()} · ${esc(o.cityName).toUpperCase()}</span><h2 class="mt-2 text-sm font-bold">${esc(o.title)}</h2><p class="mt-2 text-[9px] leading-5 text-atlas-muted">${esc(o.description || "Aucune description.")}</p><div class="mt-4 flex items-end justify-between border-t border-atlas-border pt-4"><span class="text-[8px] text-atlas-muted">À partir de</span><strong class="text-sm text-atlas-royal">${money(o.basePrice)}</strong></div><div class="mt-3 flex justify-end">${offerActions(o)}</div></div></article>`;
+  return `<article class="card overflow-hidden"><div class="relative h-44"><img src="${esc(offerImage(o))}" alt="" class="h-full w-full object-cover"><span class="absolute right-3 top-3">${badge(offerStatus(o), badgeTone(offerStatus(o)))}</span></div><div class="p-5"><span class="eyebrow">${singleSpecialty() ? "" : t.label.toUpperCase() + " · "}${esc(o.cityName).toUpperCase()}${o.type === "HOTEL" && o.stars ? " · " + "★".repeat(o.stars) : ""}</span><h2 class="mt-2 text-sm font-bold">${esc(o.title)}</h2><p class="mt-2 text-[12px] leading-5 text-atlas-muted">${esc(o.description || "Aucune description.")}</p><div class="mt-4 flex items-end justify-between border-t border-atlas-border pt-4"><span class="text-[12px] text-atlas-muted">À partir de</span><strong class="text-sm text-atlas-royal">${money(o.basePrice)} <small class="font-medium text-atlas-muted">${PRICE_UNITS[o.type] || ""}</small></strong></div><p class="mt-2 text-[12px] text-atlas-muted">${inventorySummary(o)}</p><div class="mt-3 flex justify-end">${offerActions(o)}</div></div></article>`;
 }
 
 async function ensureSupplier() {
@@ -163,7 +174,7 @@ function renderSupplierBootstrapError(error) {
   pageContent.innerHTML = `<div class="card py-16 text-center">
     <span class="mx-auto grid h-14 w-14 place-items-center rounded-full bg-red-50 text-red-600">${icon("circle-x")}</span>
     <h1 class="mt-4 text-base font-bold">Impossible de charger l’espace fournisseur</h1>
-    <p class="mx-auto mt-2 max-w-xl text-[10px] leading-5 text-atlas-muted">${esc(error.message || "Une erreur inattendue est survenue.")}</p>
+    <p class="mx-auto mt-2 max-w-xl text-[13px] leading-5 text-atlas-muted">${esc(error.message || "Une erreur inattendue est survenue.")}</p>
     <div class="mt-5 flex justify-center gap-2">
       ${button("Réessayer", "refresh-cw", "primary", 'id="retry-supplier-bootstrap"')}
       ${button("Se reconnecter", "log-in", "secondary", 'id="supplier-relogin"')}
@@ -177,11 +188,28 @@ function allowedOfferTypes() {
   return category && OFFER_TYPES[category] ? [[category, OFFER_TYPES[category]]] : Object.entries(OFFER_TYPES);
 }
 
+/** Vrai quand le fournisseur n'a qu'une spécialité : le type d'offre n'apporte alors aucune information. */
+function singleSpecialty() { return allowedOfferTypes().length === 1; }
+function isHotelOnly() { return singleSpecialty() && allowedOfferTypes()[0][0] === "HOTEL"; }
+/** Unité de prix selon la prestation. */
+const PRICE_UNITS = { HOTEL: "/ nuit", FLIGHT: "/ passager", CAR: "/ jour", TAXI_TRANSFER: "/ trajet", EXCURSION: "/ personne" };
+/** Résumé d'inventaire : chambres pour un hôtel, périodes pour les autres prestations. */
+function inventorySummary(o) {
+  if (o.type === "HOTEL" && o.roomTypes?.length) {
+    const active = o.roomTypes.filter(r => r.active !== false);
+    const rooms = active.reduce((sum, r) => sum + (Number(r.totalRooms) || 0), 0);
+    return `${active.length} type${active.length > 1 ? "s" : ""} de chambre · ${rooms} chambre${rooms > 1 ? "s" : ""}`;
+  }
+  const n = o.availabilities?.length || 0;
+  return `${n} période${n === 1 ? "" : "s"}`;
+}
+
 function showSupplierIdentity() {
   const supplier = Auth.getUser();
   if (!supplier) return;
   $("#supplier-name").textContent = supplier.fullName;
   $("#supplier-initials").textContent = supplier.fullName.split(/\s+/).map(w => w[0]).join("").slice(0, 2).toUpperCase();
+  AtlasProfile.mount({ ...supplier, ...(state.supplier || {}) });
 }
 
 async function loadOffers() {
@@ -191,16 +219,43 @@ async function loadOffers() {
 }
 
 const toRequest = o => Object.fromEntries(REQUEST_FIELDS.map(k => [k, o[k]]));
-const saveOffer = (offer, changes) => api.put(`/api/offers/${offer.id}`, { ...toRequest(offer), ...changes });
+// La liste ne contient pas tout (chambres, périodes, équipements) : on repart de l'offre complète.
+const saveOffer = async (offer, changes) => {
+  const full = await api.get(`/api/offers/${offer.id}`);
+  const request = { ...toRequest(full), ...changes };
+  if (full.type === "HOTEL") {
+    // Hôtel : les chambres et leurs périodes (avec identifiants) sont renvoyées telles quelles ;
+    // les périodes ne sont jamais portées par l'établissement lui-même.
+    request.availabilities = [];
+    request.roomTypes = full.roomTypes || [];
+  }
+  return api.put(`/api/offers/${offer.id}`, request);
+};
 
 /* ---------- Brouillon du formulaire (création / modification) ---------- */
+
+/* Hôtellerie : chaque type de chambre porte ses propres périodes (dates, chambres, prix de saison, séjour minimum). */
+function isoDate(offsetDays = 0) { const d = new Date(); d.setDate(d.getDate() + offsetDays); return d.toISOString().slice(0, 10); }
+function defaultRoomPeriod(totalRooms = 1) {
+  return { id: null, startDate: isoDate(1), endDate: isoDate(181), capacity: totalRooms, customPricePerNight: "", minStayNights: 1 };
+}
+function defaultRoomType() {
+  return { id: null, name: "Chambre Standard", description: "", maxAdults: 2, maxChildren: 0, totalRooms: 3, pricePerNight: "",
+    mealPlan: "ROOM_ONLY", roomSizeSqm: "", bedType: "", active: true, amenities: [], availabilities: [defaultRoomPeriod(3)] };
+}
+function roomPeriodFromApi(a) {
+  const endDate = (a.endAt || "").slice(0, 10);
+  // Période terminée : conservée (historique) et renvoyée telle quelle, mais masquée dans le formulaire.
+  return { id: a.id ?? null, startDate: (a.startAt || "").slice(0, 10), endDate, capacity: a.capacity ?? 1,
+    customPricePerNight: a.customPricePerNight ?? "", minStayNights: a.minStayNights ?? 1, past: Boolean(endDate) && endDate <= isoDate(0) };
+}
 
 function newDraft(type = "HOTEL") {
   type = state.supplier?.supplierCategory || type;
   return {
     type, title: "", description: "", cityId: "", cityName: "", cityLatitude: "", cityLongitude: "", cityCountry: "Maroc", cityCountryCode: "MA", cityHasAirport: false,
     basePrice: "", availabilities: [{ startAt: "", endAt: "", capacity: 1 }], allowsPayOnArrival: false, active: true, images: Array(MAX_IMAGES).fill(""),
-    stars: 3, roomType: "", address: "", checkInTime: "14:00", checkOutTime: "12:00", cancellationPolicy: "Annulation gratuite jusqu'à 48h avant l'arrivée.", childPolicy: "Enfants bienvenus.", hotelAmenities: [], roomTypes: [],
+    stars: 3, roomType: "", address: "", checkInTime: "14:00", checkOutTime: "12:00", cancellationPolicy: "Annulation gratuite jusqu'à 48h avant l'arrivée.", childPolicy: "Enfants bienvenus.", hotelAmenities: [], roomTypes: type === "HOTEL" ? [defaultRoomType()] : [],
     roundTrip: false, cabinClass: "ECONOMY", departureSelected: false, pickupSelected: false, dropoffSelected: false, dropoffLocations: [""], dropoffSelections: [false], allowsDifferentDropoff: false, minimumDriverAge: 21, maximumDriverAge: 75, includesGuide: false, includesTransport: false
   };
 }
@@ -229,8 +284,14 @@ function draftFromOffer(o) {
       roomSizeSqm: rt.roomSizeSqm || "",
       bedType: rt.bedType || "",
       active: rt.active !== false,
-      amenities: rt.amenities ? [...rt.amenities] : []
+      amenities: rt.amenities ? [...rt.amenities] : [],
+      availabilities: (rt.availabilities || []).map(roomPeriodFromApi)
     }));
+  }
+  if (o.type === "HOTEL") {
+    // Les périodes d'un hôtel appartiennent à ses types de chambre (jamais à l'établissement).
+    draft.availabilities = [];
+    draft.hotelAmenities = o.hotelAmenities ? [...o.hotelAmenities] : [];
   }
   return draft;
 }
@@ -244,11 +305,12 @@ function startNewOffer() {
     ar: { title: "", description: "" }
   };
 }
-async function startEditOffer(id) {
-  const offer = state.offers.find(o => o.id === id);
-  if (!offer) return;
+async function startEditOffer(id, step = 1) {
+  if (!state.offers.some(o => o.id === id)) return;
+  // Offre complète (types de chambre, périodes, équipements) : la liste n'en contient qu'un résumé.
+  const offer = await api.get(`/api/offers/${id}`);
   state.editingId = id;
-  state.offerStep = 1;
+  state.offerStep = step;
   state.offerDraft = draftFromOffer(offer);
   state.offerDraft.activeTransTab = "fr";
   state.offerDraft.translations = {
@@ -284,7 +346,64 @@ function buildPayload() {
   payload.stock = 0;
   payload.roundTrip = d.roundTrip === true || d.roundTrip === "true";
   payload.supplierId = state.supplier.id;
+  if (d.type === "HOTEL") {
+    const num = v => (v === "" || v == null ? null : Number(v));
+    payload.availabilities = [];
+    payload.hotelAmenities = [...(d.hotelAmenities || [])];
+    payload.roomTypes = (d.roomTypes || []).map(rt => ({
+      id: rt.id ?? null,
+      name: String(rt.name || "").trim(),
+      description: String(rt.description || "").trim() || null,
+      maxAdults: num(rt.maxAdults), maxChildren: num(rt.maxChildren), totalRooms: num(rt.totalRooms),
+      pricePerNight: num(rt.pricePerNight), mealPlan: rt.mealPlan || "ROOM_ONLY",
+      roomSizeSqm: num(rt.roomSizeSqm), bedType: String(rt.bedType || "").trim() || null,
+      active: rt.active !== false, amenities: [...(rt.amenities || [])],
+      availabilities: (rt.availabilities || []).map(p => ({
+        id: p.id ?? null, startAt: `${p.startDate}T00:00`, endAt: `${p.endDate}T00:00`, capacity: num(p.capacity),
+        customPricePerNight: num(p.customPricePerNight), minStayNights: num(p.minStayNights) || 1,
+      })),
+    }));
+    const prices = payload.roomTypes.filter(r => r.active && r.pricePerNight > 0).map(r => r.pricePerNight);
+    if (prices.length) payload.basePrice = Math.min(...prices);
+  }
   return payload;
+}
+
+/** Règles identiques au serveur (HotelInventoryRules) pour un message immédiat et précis. */
+function validateHotelRooms(d) {
+  const rooms = d.roomTypes || [];
+  if (!rooms.length) return "Ajoutez au moins un type de chambre à votre établissement.";
+  if (!rooms.some(r => r.active !== false)) return "Au moins un type de chambre doit être actif à la vente.";
+  const names = new Set();
+  for (let i = 0; i < rooms.length; i++) {
+    const rt = rooms[i];
+    const name = String(rt.name || "").trim();
+    const label = name ? `« ${name} »` : `#${i + 1}`;
+    if (!name) return `Renseignez le nom du type de chambre #${i + 1}.`;
+    if (names.has(name.toLowerCase())) return `Deux types de chambre portent le même nom : ${label}.`;
+    names.add(name.toLowerCase());
+    if (!(Number(rt.pricePerNight) > 0)) return `Indiquez un prix par nuit supérieur à 0 pour ${label}.`;
+    const total = Number(rt.totalRooms);
+    if (!Number.isInteger(total) || total < 1 || total > 500) return `Le nombre de chambres de ${label} doit être compris entre 1 et 500.`;
+    if (!(Number(rt.maxAdults) >= 1) || Number(rt.maxAdults) > 20) return `La capacité adultes de ${label} doit être comprise entre 1 et 20.`;
+    if (!(Number(rt.maxChildren) >= 0) || Number(rt.maxChildren) > 20) return `La capacité enfants de ${label} doit être comprise entre 0 et 20.`;
+    const periods = (rt.availabilities || []).filter(p => !p.past);
+    if (rt.active !== false && !periods.length) return `Ajoutez au moins une période de disponibilité à ${label} : sans période, elle ne peut pas être réservée.`;
+    for (const p of periods) {
+      if (!p.startDate || !p.endDate) return `Renseignez les dates de chaque période de ${label}.`;
+      if (p.endDate <= p.startDate) return `Chaque période de ${label} doit couvrir au moins une nuit (fin après le début).`;
+      const cap = Number(p.capacity);
+      if (!Number.isInteger(cap) || cap < 1 || cap > total) return `Les chambres disponibles d'une période de ${label} doivent être comprises entre 1 et ${total}.`;
+      if (p.customPricePerNight !== "" && p.customPricePerNight != null && !(Number(p.customPricePerNight) > 0)) return `Le prix de saison d'une période de ${label} doit être supérieur à 0 (ou laissé vide).`;
+      const min = Number(p.minStayNights || 1);
+      if (!Number.isInteger(min) || min < 1 || min > 60) return `Le séjour minimum d'une période de ${label} doit être compris entre 1 et 60 nuits.`;
+    }
+    const sorted = [...periods].sort((a, b) => a.startDate.localeCompare(b.startDate));
+    for (let k = 1; k < sorted.length; k++) {
+      if (sorted[k].startDate < sorted[k - 1].endDate) return `Deux périodes de ${label} se chevauchent (${sorted[k - 1].startDate} → ${sorted[k - 1].endDate} et ${sorted[k].startDate} → ${sorted[k].endDate}).`;
+    }
+  }
+  return null;
 }
 
 function validateStep(step) {
@@ -306,17 +425,9 @@ function validateStep(step) {
     };
     for (const [key, message] of rules[d.type]) if (blank(key)) return message;
     if (d.type === "HOTEL") {
-      if (d.roomTypes?.length) {
-        for (let i = 0; i < d.roomTypes.length; i++) {
-          const rt = d.roomTypes[i];
-          if (!String(rt.name || "").trim()) return `Renseignez le nom du type de chambre #${i + 1}.`;
-          if (!rt.pricePerNight || Number(rt.pricePerNight) <= 0) return `Indiquez un prix par nuit valide pour « ${rt.name || '#' + (i + 1)} ».`;
-          if (!rt.totalRooms || Number(rt.totalRooms) < 1) return `Indiquez le nombre de chambres pour « ${rt.name} ».`;
-        }
-        d.roomType = d.roomTypes[0].name;
-      } else if (blank("roomType")) {
-        return "Renseignez au moins un type de chambre pour cet établissement.";
-      }
+      const error = validateHotelRooms(d);
+      if (error) return error;
+      d.roomType = d.roomTypes.find(r => r.active !== false)?.name || d.roomTypes[0].name;
     }
     if (d.type === "FLIGHT" && !d.departureSelected) return "Sélectionnez le départ dans les suggestions proposées par l’API.";
     if (d.type === "FLIGHT" && (blank("cityName") || d.cityLatitude === "" || d.cityLongitude === "")) return "Sélectionnez la destination dans les suggestions proposées par l’API.";
@@ -332,11 +443,15 @@ function validateStep(step) {
     if (d.type === "CAR" && (Number(d.minimumDriverAge) < 18 || Number(d.maximumDriverAge) > 99 || Number(d.maximumDriverAge) < Number(d.minimumDriverAge))) return "Indiquez une plage d’âge conducteur valide entre 18 et 99 ans.";
     if (d.type === "CAR" && d.allowsDifferentDropoff && (!d.dropoffLocations.length || d.dropoffLocations.some((v,i) => !v || !d.dropoffSelections[i]))) return "Sélectionnez chaque lieu de restitution dans les suggestions de l’API.";
   }
+  if (step === 4 && d.type === "HOTEL") {
+    // Tarifs et calendrier gérés par type de chambre (étape 2) : on revérifie l'ensemble.
+    const error = validateHotelRooms(d);
+    if (error) return error;
+    const prices = d.roomTypes.filter(r => r.active !== false).map(r => Number(r.pricePerNight) || 0).filter(p => p > 0);
+    if (prices.length) d.basePrice = Math.min(...prices);
+    return null;
+  }
   if (step === 4) {
-    if (d.type === "HOTEL" && d.roomTypes?.length) {
-      const prices = d.roomTypes.map(r => Number(r.pricePerNight) || 0).filter(p => p > 0);
-      if (prices.length) d.basePrice = Math.min(...prices);
-    }
     if (blank("basePrice") || Number(d.basePrice) < 0) return "Indiquez un prix de base valide.";
     if (!d.availabilities.length) return "Ajoutez au moins une période de disponibilité.";
     for (const p of d.availabilities) {
@@ -410,11 +525,11 @@ function paintCitySuggestions(results, error = "") {
   const box = $("#offer-city-suggestions");
   if (!box) return;
   if (error) {
-    box.innerHTML = `<p class="p-3 text-[8px] text-red-600">${esc(error)}</p>`;
+    box.innerHTML = `<p class="p-3 text-[12px] text-red-600">${esc(error)}</p>`;
   } else if (!results.length) {
-    box.innerHTML = '<p class="p-3 text-[8px] text-atlas-muted">Aucune ville trouvée.</p>';
+    box.innerHTML = '<p class="p-3 text-[12px] text-atlas-muted">Aucune ville trouvée.</p>';
   } else {
-    box.innerHTML = results.map((city, index) => `<button type="button" class="block w-full border-b border-atlas-border px-3 py-2 text-left hover:bg-blue-50" data-city-choice="${index}"><strong class="block text-[9px]">${esc(city.name)}</strong><small class="text-[7px] text-atlas-muted">${esc([city.admin1, city.country].filter(Boolean).join(", "))}</small></button>`).join("");
+    box.innerHTML = results.map((city, index) => `<button type="button" class="block w-full border-b border-atlas-border px-3 py-2 text-left hover:bg-blue-50" data-city-choice="${index}"><strong class="block text-[12px]">${esc(city.name)}</strong><small class="text-[11px] text-atlas-muted">${esc([city.admin1, city.country].filter(Boolean).join(", "))}</small></button>`).join("");
   }
   box.classList.remove("hidden");
   box._results = results;
@@ -452,10 +567,10 @@ function scheduleFlightPlaceSearch(mode, value) {
     try {
       const results = await searchCities(value.trim());
       box._results = results;
-      box.innerHTML = results.length ? results.map((city,index)=>`<button type="button" class="block w-full border-b border-atlas-border px-3 py-2 text-left hover:bg-blue-50" data-flight-city-choice="${mode}" data-index="${index}"><strong class="block text-[9px]">${esc(city.name)}</strong><small class="text-[7px] text-atlas-muted">${esc([city.admin1,city.country,city.country_code].filter(Boolean).join(" · "))}</small></button>`).join("") : '<p class="p-3 text-[8px] text-atlas-muted">Aucune ville trouvée.</p>';
+      box.innerHTML = results.length ? results.map((city,index)=>`<button type="button" class="block w-full border-b border-atlas-border px-3 py-2 text-left hover:bg-blue-50" data-flight-city-choice="${mode}" data-index="${index}"><strong class="block text-[12px]">${esc(city.name)}</strong><small class="text-[11px] text-atlas-muted">${esc([city.admin1,city.country,city.country_code].filter(Boolean).join(" · "))}</small></button>`).join("") : '<p class="p-3 text-[12px] text-atlas-muted">Aucune ville trouvée.</p>';
       box.classList.remove("hidden");
     } catch (error) {
-      box.innerHTML=`<p class="p-3 text-[8px] text-red-600">${esc(error.message)}</p>`; box.classList.remove("hidden");
+      box.innerHTML=`<p class="p-3 text-[12px] text-red-600">${esc(error.message)}</p>`; box.classList.remove("hidden");
     }
   }, 350);
 }
@@ -470,11 +585,11 @@ function scheduleOfferPlaceSearch(mode, value) {
       const results = await searchCities(value.trim());
       box._results = results;
       box.innerHTML = results.length
-        ? results.map((city,index)=>`<button type="button" class="block w-full border-b border-atlas-border px-3 py-2 text-left hover:bg-blue-50" data-offer-place-choice="${mode}" data-index="${index}"><strong class="block text-[9px]">${esc(city.name)}</strong><small class="text-[7px] text-atlas-muted">${esc([city.admin1,city.country,city.country_code].filter(Boolean).join(" · "))}</small></button>`).join("")
-        : '<p class="p-3 text-[8px] text-atlas-muted">Aucune ville trouvée.</p>';
+        ? results.map((city,index)=>`<button type="button" class="block w-full border-b border-atlas-border px-3 py-2 text-left hover:bg-blue-50" data-offer-place-choice="${mode}" data-index="${index}"><strong class="block text-[12px]">${esc(city.name)}</strong><small class="text-[11px] text-atlas-muted">${esc([city.admin1,city.country,city.country_code].filter(Boolean).join(" · "))}</small></button>`).join("")
+        : '<p class="p-3 text-[12px] text-atlas-muted">Aucune ville trouvée.</p>';
       box.classList.remove("hidden");
     } catch (error) {
-      box.innerHTML = `<p class="p-3 text-[8px] text-red-600">${esc(error.message)}</p>`;
+      box.innerHTML = `<p class="p-3 text-[12px] text-red-600">${esc(error.message)}</p>`;
       box.classList.remove("hidden");
     }
   }, 350);
@@ -489,10 +604,10 @@ function scheduleCarDropoffSearch(index, value) {
     try {
       const results = await searchCities(value.trim());
       box._results = results;
-      box.innerHTML = results.length ? results.map((city, resultIndex) => `<button type="button" class="block w-full border-b border-atlas-border px-3 py-2 text-left hover:bg-blue-50" data-car-dropoff-choice="${index}" data-result-index="${resultIndex}"><strong class="block text-[9px]">${esc(city.name)}</strong><small class="text-[7px] text-atlas-muted">${esc([city.admin1, city.country].filter(Boolean).join(", "))}</small></button>`).join("") : '<p class="p-3 text-[8px] text-atlas-muted">Aucune ville trouvée.</p>';
+      box.innerHTML = results.length ? results.map((city, resultIndex) => `<button type="button" class="block w-full border-b border-atlas-border px-3 py-2 text-left hover:bg-blue-50" data-car-dropoff-choice="${index}" data-result-index="${resultIndex}"><strong class="block text-[12px]">${esc(city.name)}</strong><small class="text-[11px] text-atlas-muted">${esc([city.admin1, city.country].filter(Boolean).join(", "))}</small></button>`).join("") : '<p class="p-3 text-[12px] text-atlas-muted">Aucune ville trouvée.</p>';
       box.classList.remove("hidden");
     } catch (error) {
-      box.innerHTML = `<p class="p-3 text-[8px] text-red-600">${esc(error.message)}</p>`;
+      box.innerHTML = `<p class="p-3 text-[12px] text-red-600">${esc(error.message)}</p>`;
       box.classList.remove("hidden");
     }
   }, 350);
@@ -507,10 +622,10 @@ function offerPreview() {
   return `<img src="${esc(img)}" alt="" class="h-40 w-full object-cover">
     <div class="p-4">
       ${d.active ? badge("Active", "success") : badge("Inactive", "neutral")}
-      <span class="eyebrow mt-3 block">${esc(t.label.toUpperCase())} · ${esc(city.toUpperCase())}</span>
+      <span class="eyebrow mt-3 block">${singleSpecialty() ? "" : esc(t.label.toUpperCase()) + " · "}${esc(city.toUpperCase())}${d.type === "HOTEL" && d.stars ? " · " + "★".repeat(d.stars) : ""}</span>
       <h2 class="mt-2 text-sm font-bold">${esc(d.title || "Titre de l’offre")}</h2>
-      <p class="mt-2 text-[9px] leading-5 text-atlas-muted">${esc(d.description || "La description de votre offre apparaîtra ici.")}</p>
-      <div class="mt-4 border-t border-atlas-border pt-3"><small class="block text-[8px] text-atlas-muted">À partir de</small><strong class="text-sm text-atlas-royal">${price}</strong></div>
+      <p class="mt-2 text-[12px] leading-5 text-atlas-muted">${esc(d.description || "La description de votre offre apparaîtra ici.")}</p>
+      <div class="mt-4 border-t border-atlas-border pt-3"><small class="block text-[12px] text-atlas-muted">À partir de</small><strong class="text-sm text-atlas-royal">${price}${price !== "—" && PRICE_UNITS[d.type] ? ` <small class="font-medium text-atlas-muted">${PRICE_UNITS[d.type]}</small>` : ""}</strong></div>
     </div>`;
 }
 function updateOfferPreview() {
@@ -521,7 +636,7 @@ function updateOfferPreview() {
 function renderOfferForm() {
   offerUploader?.destroy();offerUploader=null;
   const editing = Boolean(state.editingId);
-  const steps = ["Type & informations", "Détails spécifiques", "Images", "Tarif & disponibilités"];
+  const steps = [singleSpecialty() ? "Informations générales" : "Type & informations", "Détails spécifiques", "Images", "Tarif & disponibilités"];
   pageContent.innerHTML = `
     ${pageHeader("Mes offres", editing ? "Modifier l’offre" : "Créer une nouvelle offre", "Complétez les informations ci-dessous : elles sont enregistrées en base de données.")}
     <div class="card offer-progress mb-4">${steps.map((s,i) => `<div class="step ${state.offerStep === i+1 ? "active" : ""} ${state.offerStep > i+1 ? "done" : ""}"><span class="step-number">${state.offerStep > i+1 ? icon("check") : i+1}</span><span class="step-text"><strong>${s}</strong><small>Étape ${i+1}</small></span>${i<3?'<i class="step-line"></i>':""}</div>`).join("")}</div>
@@ -548,15 +663,17 @@ function offerStepContent() {
   const d = state.offerDraft;
   if (state.offerStep === 1) {
     return `
-      ${formHeader("01", "Type et informations générales", "Choisissez la catégorie qui correspond à votre prestation.")}
-      <div class="mt-5 grid ${allowedOfferTypes().length === 1 ? "max-w-[220px] grid-cols-1" : "grid-cols-5"} gap-2">
-        ${allowedOfferTypes().map(([key, t]) => `<button type="button" class="type-card ${d.type === key ? "selected" : ""}" data-type="${key}" ${(state.editingId || state.supplier?.supplierCategory) ? "disabled" : ""}><span class="type-icon">${icon(t.icon)}</span><strong>${t.cardLabel}</strong></button>`).join("")}
+      ${singleSpecialty()
+        ? formHeader("01", "Informations générales", "Présentez votre prestation : titre, ville et description.")
+        : `${formHeader("01", "Type et informations générales", "Choisissez la catégorie qui correspond à votre prestation.")}
+      <div class="mt-5 grid grid-cols-5 gap-2">
+        ${allowedOfferTypes().map(([key, t]) => `<button type="button" class="type-card ${d.type === key ? "selected" : ""}" data-type="${key}" ${state.editingId ? "disabled" : ""}><span class="type-icon">${icon(t.icon)}</span><strong>${t.cardLabel}</strong></button>`).join("")}
       </div>
-      ${state.editingId ? '<p class="mt-2 text-[8px] text-atlas-muted">Le type d’une offre ne peut pas être modifié après sa création.</p>' : ""}
+      ${state.editingId ? '<p class="mt-2 text-[12px] text-atlas-muted">Le type d’une offre ne peut pas être modifié après sa création.</p>' : ""}`}
 
       <div class="mt-6 grid grid-cols-2 gap-4">
         ${bound("Titre de l’offre", "title", { placeholder: "Suite Bleue avec vue sur la médina", classes: "col-span-2" })}
-        ${d.type === "FLIGHT" ? `<div class="col-span-2 flex gap-2 rounded-lg bg-blue-50 p-3 text-[8px] leading-4 text-blue-800">${icon("info")}<p>Pour un vol, le départ et la destination sont renseignés à l’étape suivante. La destination déterminera automatiquement la ville de l’offre.</p></div>` : `<div class="field relative"><label>Ville</label><input id="offer-city-search" data-f="cityName" value="${esc(d.cityName)}" placeholder="Rechercher une ville dans le monde…" autocomplete="off"><small class="mt-1 block text-[7px] text-atlas-muted">Recherche et coordonnées automatiques via Open-Meteo</small><div id="offer-city-suggestions" class="absolute left-0 right-0 top-full z-50 mt-1 hidden max-h-52 overflow-auto rounded-lg border border-atlas-border bg-white shadow-lg"></div></div>`}
+        ${d.type === "FLIGHT" ? `<div class="col-span-2 flex gap-2 rounded-lg bg-blue-50 p-3 text-[12px] leading-4 text-blue-800">${icon("info")}<p>Pour un vol, le départ et la destination sont renseignés à l’étape suivante. La destination déterminera automatiquement la ville de l’offre.</p></div>` : `<div class="field relative"><label>Ville</label><input id="offer-city-search" data-f="cityName" value="${esc(d.cityName)}" placeholder="Rechercher une ville dans le monde…" autocomplete="off"><small class="mt-1 block text-[11px] text-atlas-muted">Recherche et coordonnées automatiques via Open-Meteo</small><div id="offer-city-suggestions" class="absolute left-0 right-0 top-full z-50 mt-1 hidden max-h-52 overflow-auto rounded-lg border border-atlas-border bg-white shadow-lg"></div></div>`}
         ${bound("Description", "description", { kind: "textarea", placeholder: "Décrivez l’expérience, les points forts et ce qui rend votre offre unique…", classes: "col-span-2" })}
       </div>
     `;
@@ -567,10 +684,25 @@ function offerStepContent() {
   if (state.offerStep === 3) return `
     ${formHeader("03", "Images", `Téléversez jusqu’à ${MAX_IMAGES} photos. Réordonnez-les : la première est l’image principale.`)}
     <div id="offer-images-uploader" class="mt-6"></div>`;
+  if (d.type === "HOTEL") {
+    const rooms = (d.roomTypes || []).filter(r => r.active !== false);
+    return `
+    ${formHeader("04", "Tarifs et disponibilités", "Les prix et le calendrier sont définis par type de chambre (étape 2). Vérifiez le récapitulatif avant de publier.")}
+    <div class="mt-6 overflow-hidden rounded-2xl border border-line bg-white">
+      <table class="data-table"><thead><tr><th>Chambre</th><th>Prix standard</th><th>Chambres</th><th>Périodes</th><th>Prochaine période</th></tr></thead><tbody>
+      ${rooms.map(r => { const next = [...(r.availabilities || [])].sort((a, b) => a.startDate.localeCompare(b.startDate)).find(p => p.endDate > isoDate(0));
+        return `<tr><td><strong>${esc(r.name)}</strong><small>${esc(AtlasCatalog.MEAL_PLANS[r.mealPlan] || "")}</small></td><td>${esc(r.pricePerNight)} MAD</td><td>${esc(r.totalRooms)}</td><td>${(r.availabilities || []).filter(p => !p.past).length}</td><td>${next ? `${esc(next.startDate)} → ${esc(next.endDate)}` : "—"}</td></tr>`; }).join("")}
+      </tbody></table>
+    </div>
+    <div class="mt-5 divide-y divide-atlas-border border-y border-atlas-border">
+      ${switchRow("Autoriser le paiement à l’arrivée", "Le voyageur pourra régler directement sur place.", d.allowsPayOnArrival, "allowsPayOnArrival")}
+      ${switchRow("Offre active", "L’offre sera visible dans le catalogue.", d.active, "active")}
+    </div>`;
+  }
   return `
     ${formHeader("04", "Tarif et disponibilités", "Définissez les périodes pendant lesquelles cette prestation peut être réservée.")}
     <div class="mt-6 grid grid-cols-2 gap-4">${bound("Prix de base (MAD)", "basePrice", { kind: "number", placeholder: "890", classes: "col-span-2" })}</div>
-    <div class="mt-5"><div class="mb-3 flex items-center justify-between"><div><strong class="text-[10px]">Calendrier de disponibilité</strong><p class="mt-1 text-[8px] text-atlas-muted">La capacité correspond aux chambres, places ou véhicules disponibles sur cette période.</p></div><button type="button" class="btn btn-secondary" id="add-availability">${icon("plus")} Ajouter une période</button></div><div id="availability-list" class="space-y-3">${availabilityFields()}</div></div>
+    <div class="mt-5"><div class="mb-3 flex items-center justify-between"><div><strong class="text-[13px]">Calendrier de disponibilité</strong><p class="mt-1 text-[12px] text-atlas-muted">La capacité correspond aux chambres, places ou véhicules disponibles sur cette période.</p></div><button type="button" class="btn btn-secondary" id="add-availability">${icon("plus")} Ajouter une période</button></div><div id="availability-list" class="space-y-3">${availabilityFields()}</div></div>
     <div class="mt-5 divide-y divide-atlas-border border-y border-atlas-border">
       ${switchRow("Autoriser le paiement à l’arrivée", "Le voyageur pourra régler directement sur place.", d.allowsPayOnArrival, "allowsPayOnArrival")}
       ${switchRow("Offre active", "L’offre sera visible dans le catalogue.", d.active, "active")}
@@ -593,43 +725,75 @@ function imageThumbs() {
   return state.offerDraft.images.filter(s => s.trim()).map(url => `<img src="${esc(url)}" class="h-20 w-28 rounded-lg object-cover" alt="" onerror="this.style.display='none'">`).join("");
 }
 
+function amenityChecks(map, selected, attrs) {
+  const set = new Set(selected || []);
+  return `<div class="flex flex-wrap gap-2">${Object.entries(map).map(([code, label]) => `
+    <label class="inline-flex cursor-pointer items-center gap-2 rounded-full border border-line bg-white px-3 py-1.5 text-[13px] font-medium text-ink-soft transition hover:border-brand-300 has-[:checked]:border-brand-600 has-[:checked]:bg-brand-50 has-[:checked]:text-brand-800">
+      <input type="checkbox" class="h-4 w-4 accent-brand-700" ${attrs} value="${code}" ${set.has(code) ? "checked" : ""}><span>${label}</span>
+    </label>`).join("")}</div>`;
+}
+
+function roomPeriodFields(i) {
+  const rt = state.offerDraft.roomTypes[i];
+  const periods = rt.availabilities || [];
+  const pastCount = periods.filter(p => p.past).length;
+  const rows = periods.map((p, j) => p.past ? "" : `
+    <div class="grid grid-cols-6 items-end gap-3 rounded-xl border border-line bg-white p-3">
+      <div class="field col-span-3"><label>Du</label><input type="date" data-room-period="${i}:${j}" data-room-period-key="startDate" value="${esc(p.startDate)}"></div>
+      <div class="field col-span-3"><label>Au (départ)</label><input type="date" data-room-period="${i}:${j}" data-room-period-key="endDate" value="${esc(p.endDate)}"></div>
+      <div class="field col-span-2"><label>Chambres</label><input type="number" min="1" max="${esc(rt.totalRooms || 1)}" step="1" data-room-period="${i}:${j}" data-room-period-key="capacity" value="${esc(p.capacity)}"></div>
+      <div class="field col-span-2"><label>Prix saison (MAD)</label><input type="number" min="1" step="10" placeholder="${esc(rt.pricePerNight || "Standard")}" data-room-period="${i}:${j}" data-room-period-key="customPricePerNight" value="${esc(p.customPricePerNight ?? "")}"></div>
+      <div class="field col-span-1"><label>Séjour min</label><input type="number" min="1" max="60" step="1" data-room-period="${i}:${j}" data-room-period-key="minStayNights" value="${esc(p.minStayNights || 1)}"></div>
+      <button type="button" class="action-btn action-delete col-span-1 justify-self-end mb-0.5" data-remove-room-period="${i}:${j}" title="Supprimer la période" aria-label="Supprimer la période">${icon("trash-2")}</button>
+    </div>`).join("");
+  const history = pastCount ? `<p class="text-xs text-ink-muted">${pastCount} période(s) terminée(s) conservée(s) dans l’historique.</p>` : "";
+  return `<div class="space-y-2">${rows.trim() || `<p class="rounded-xl border border-dashed border-amber-300 bg-amber-50 px-3 py-2 text-[13px] text-amber-800">Aucune période à venir : cette chambre ne pourra pas être réservée.</p>`}${history}</div>`;
+}
+
 function hotelRoomTypeFields() {
   const list = state.offerDraft.roomTypes || [];
   if (!list.length) {
-    return `<div class="rounded-lg border border-dashed border-atlas-border p-4 text-center text-xs text-atlas-muted">Aucun type de chambre défini. Cliquez sur « Ajouter un type de chambre » ci-dessous pour ajouter les chambres de votre établissement.</div>`;
+    return `<div class="rounded-xl border border-dashed border-line p-4 text-center text-[13px] text-ink-muted">Aucun type de chambre. Cliquez sur « Ajouter un type de chambre » pour décrire les chambres de votre établissement.</div>`;
   }
+  const meals = Object.entries(AtlasCatalog.MEAL_PLANS);
   return list.map((rt, i) => `
-    <div class="rounded-lg border border-atlas-border bg-gray-50/50 p-4 space-y-3">
-      <div class="flex items-center justify-between border-b border-atlas-border pb-2">
-        <div class="flex items-center gap-2">
-          <strong class="text-xs font-semibold text-atlas-navy">Type de chambre #${i + 1}</strong>
-          <label class="flex items-center gap-1 text-[8px] text-atlas-muted cursor-pointer">
-            <input type="checkbox" data-room-type-index="${i}" data-room-type-key="active" ${rt.active !== false ? "checked" : ""}>
-            <span>Actif à la vente</span>
+    <div class="space-y-4 rounded-2xl border border-line bg-slate-50/60 p-4">
+      <div class="flex items-center justify-between gap-3 border-b border-line pb-3">
+        <div class="flex items-center gap-3">
+          <span class="grid h-8 w-8 place-items-center rounded-lg bg-brand-50 text-brand-700">${icon("bed")}</span>
+          <strong class="text-sm font-bold text-ink">${esc(rt.name || `Type de chambre #${i + 1}`)}</strong>
+          <label class="inline-flex cursor-pointer items-center gap-2 text-[13px] text-ink-muted">
+            <input type="checkbox" class="h-4 w-4 accent-brand-700" data-room-type-index="${i}" data-room-type-key="active" ${rt.active !== false ? "checked" : ""}>
+            <span>Active à la vente</span>
           </label>
         </div>
-        <button type="button" class="icon-button text-red-500 hover:text-red-700" data-remove-room-type="${i}" title="Supprimer">${icon("trash-2")}</button>
+        <button type="button" class="action-btn action-delete" data-remove-room-type="${i}" title="Supprimer ce type de chambre" aria-label="Supprimer ce type de chambre">${icon("trash-2")}</button>
       </div>
-      <div class="grid grid-cols-3 gap-3">
-        <div class="col-span-2 field"><label>Nom de la chambre</label><input data-room-type-index="${i}" data-room-type-key="name" value="${esc(rt.name || "")}" placeholder="Ex: Suite Deluxe Vue Mer"></div>
-        <div class="field"><label>Prix / nuit (MAD)</label><input type="number" min="0" step="10" data-room-type-index="${i}" data-room-type-key="pricePerNight" value="${esc(rt.pricePerNight || "")}"></div>
-        <div class="field"><label>Nb de chambres</label><input type="number" min="1" step="1" data-room-type-index="${i}" data-room-type-key="totalRooms" value="${esc(rt.totalRooms || 1)}"></div>
-        <div class="field"><label>Capacité adultes</label><input type="number" min="1" max="10" data-room-type-index="${i}" data-room-type-key="maxAdults" value="${esc(rt.maxAdults || 2)}"></div>
-        <div class="field"><label>Capacité enfants</label><input type="number" min="0" max="6" data-room-type-index="${i}" data-room-type-key="maxChildren" value="${esc(rt.maxChildren || 0)}"></div>
-        <div class="field"><label>Formule de repas</label><select data-room-type-index="${i}" data-room-type-key="mealPlan">
-          <option value="ROOM_ONLY" ${rt.mealPlan === "ROOM_ONLY" ? "selected" : ""}>Hébergement seul</option>
-          <option value="BREAKFAST" ${rt.mealPlan === "BREAKFAST" ? "selected" : ""}>Petit-déjeuner inclus</option>
-          <option value="HALF_BOARD" ${rt.mealPlan === "HALF_BOARD" ? "selected" : ""}>Demi-pension</option>
-          <option value="FULL_BOARD" ${rt.mealPlan === "FULL_BOARD" ? "selected" : ""}>Pension complète</option>
-          <option value="ALL_INCLUSIVE" ${rt.mealPlan === "ALL_INCLUSIVE" ? "selected" : ""}>Tout inclus (All inclusive)</option>
+      <div class="grid grid-cols-1 gap-3 md:grid-cols-3">
+        <div class="field md:col-span-2"><label>Nom de la chambre</label><input data-room-type-index="${i}" data-room-type-key="name" value="${esc(rt.name || "")}" placeholder="Ex. Suite Deluxe vue patio"></div>
+        <div class="field"><label>Prix standard / nuit (MAD)</label><input type="number" min="1" step="10" data-room-type-index="${i}" data-room-type-key="pricePerNight" value="${esc(rt.pricePerNight ?? "")}" placeholder="Ex. 950"></div>
+        <div class="field"><label>Nombre de chambres</label><input type="number" min="1" max="500" step="1" data-room-type-index="${i}" data-room-type-key="totalRooms" value="${esc(rt.totalRooms ?? 1)}"></div>
+        <div class="field"><label>Adultes max / chambre</label><input type="number" min="1" max="20" data-room-type-index="${i}" data-room-type-key="maxAdults" value="${esc(rt.maxAdults ?? 2)}"></div>
+        <div class="field"><label>Enfants max / chambre</label><input type="number" min="0" max="20" data-room-type-index="${i}" data-room-type-key="maxChildren" value="${esc(rt.maxChildren ?? 0)}"></div>
+        <div class="field"><label>Formule repas</label><select data-room-type-index="${i}" data-room-type-key="mealPlan">
+          ${meals.map(([code, label]) => `<option value="${code}" ${(rt.mealPlan === code || (code === "BREAKFAST_INCLUDED" && rt.mealPlan === "BREAKFAST")) ? "selected" : ""}>${label}</option>`).join("")}
         </select></div>
-        <div class="field"><label>Superficie (m²)</label><input type="number" min="5" max="500" data-room-type-index="${i}" data-room-type-key="roomSizeSqm" value="${esc(rt.roomSizeSqm || "")}" placeholder="Ex: 35"></div>
-        <div class="field"><label>Configuration des lits</label><input data-room-type-index="${i}" data-room-type-key="bedType" value="${esc(rt.bedType || "")}" placeholder="Ex: 1 grand lit King size"></div>
+        <div class="field"><label>Superficie (m²)</label><input type="number" min="5" max="2000" data-room-type-index="${i}" data-room-type-key="roomSizeSqm" value="${esc(rt.roomSizeSqm ?? "")}" placeholder="Ex. 35"></div>
+        <div class="field"><label>Lits</label><input data-room-type-index="${i}" data-room-type-key="bedType" value="${esc(rt.bedType || "")}" placeholder="Ex. 1 lit king size"></div>
+        <div class="field md:col-span-3"><label>Description</label><textarea rows="2" data-room-type-index="${i}" data-room-type-key="description" placeholder="Vue, ambiance, points forts de la chambre…">${esc(rt.description || "")}</textarea></div>
+      </div>
+      <div><p class="mb-2 text-[13px] font-semibold text-ink-soft">Équipements de la chambre</p>${amenityChecks(AtlasCatalog.ROOM_AMENITIES, rt.amenities, `data-room-amenity="${i}"`)}</div>
+      <div>
+        <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <div><p class="text-[13px] font-semibold text-ink-soft">Périodes de disponibilité et tarifs</p>
+            <p class="text-xs text-ink-muted">Nuits du « Du » inclus au « Au » exclu. Le prix de saison remplace le prix standard ; vide = prix standard.</p></div>
+          <button type="button" class="btn btn-outline btn-sm" data-add-room-period="${i}">${icon("plus")} Ajouter une période</button>
+        </div>
+        <div id="room-periods-${i}">${roomPeriodFields(i)}</div>
       </div>
     </div>
   `).join("");
 }
-
 function specificFields(type) {
   const d = state.offerDraft;
   switch (type) {
@@ -651,7 +815,8 @@ function specificFields(type) {
       bound("Heure de départ (check-out)", "checkOutTime", { placeholder: "12:00" }),
       bound("Politique d’annulation", "cancellationPolicy", { placeholder: "Annulation gratuite jusqu’à 48h avant l’arrivée.", classes: "col-span-2" }),
       bound("Politique enfants", "childPolicy", { placeholder: "Enfants bienvenus.", classes: "col-span-2" }),
-      `<div class="col-span-2 mt-4"><div class="flex items-center justify-between mb-3"><div><h4 class="text-xs font-bold text-atlas-navy">Types de chambre de l’établissement</h4><p class="text-[9px] text-atlas-muted">Chambres proposées avec leurs capacités et tarifs par nuit.</p></div><button type="button" class="btn btn-secondary text-xs" id="add-room-type">${icon("plus")} Ajouter un type de chambre</button></div><div id="room-types-list" class="space-y-3">${hotelRoomTypeFields()}</div></div>`
+      `<div class="col-span-2"><p class="mb-2 text-[13px] font-semibold text-ink-soft">Équipements de l’établissement</p>${amenityChecks(AtlasCatalog.HOTEL_AMENITIES, d.hotelAmenities, 'data-hotel-amenity="1"')}</div>`,
+      `<div class="col-span-2 mt-4"><div class="flex items-center justify-between mb-3"><div><h4 class="text-xs font-bold text-atlas-navy">Types de chambre de l’établissement</h4><p class="text-[12px] text-atlas-muted">Chambres proposées avec leurs capacités et tarifs par nuit.</p></div><button type="button" class="btn btn-secondary text-xs" id="add-room-type">${icon("plus")} Ajouter un type de chambre</button></div><div id="room-types-list" class="space-y-3">${hotelRoomTypeFields()}</div></div>`
     ].join("");
     case "CAR": return [
       bound("Marque", "brand", { placeholder: "Dacia" }),
@@ -679,15 +844,15 @@ function specificFields(type) {
 }
 
 function flightPlaceField(label, key, mode, placeholder) {
-  return `<div class="field relative"><label>${label}</label><input data-flight-place="${mode}" data-f="${key}" value="${esc(state.offerDraft[key] || "")}" placeholder="${placeholder}" autocomplete="off"><small class="mt-1 block text-[7px] text-atlas-muted">Recherche mondiale et coordonnées automatiques via Open-Meteo</small><div id="flight-${mode}-suggestions" class="absolute left-0 right-0 top-full z-50 mt-1 hidden max-h-52 overflow-auto rounded-lg border border-atlas-border bg-white shadow-lg"></div></div>`;
+  return `<div class="field relative"><label>${label}</label><input data-flight-place="${mode}" data-f="${key}" value="${esc(state.offerDraft[key] || "")}" placeholder="${placeholder}" autocomplete="off"><small class="mt-1 block text-[11px] text-atlas-muted">Recherche mondiale et coordonnées automatiques via Open-Meteo</small><div id="flight-${mode}-suggestions" class="absolute left-0 right-0 top-full z-50 mt-1 hidden max-h-52 overflow-auto rounded-lg border border-atlas-border bg-white shadow-lg"></div></div>`;
 }
 
 function offerPlaceField(label, key, mode, placeholder, classes = "") {
-  return `<div class="field relative ${classes}"><label>${label}</label><input data-offer-place="${mode}" data-f="${key}" value="${esc(state.offerDraft[key] || "")}" placeholder="${placeholder}" autocomplete="off"><small class="mt-1 block text-[7px] text-atlas-muted">Recherche mondiale via Open-Meteo — sélectionnez une suggestion</small><div id="offer-${mode}-suggestions" class="absolute left-0 right-0 top-full z-50 mt-1 hidden max-h-52 overflow-auto rounded-lg border border-atlas-border bg-white shadow-lg"></div></div>`;
+  return `<div class="field relative ${classes}"><label>${label}</label><input data-offer-place="${mode}" data-f="${key}" value="${esc(state.offerDraft[key] || "")}" placeholder="${placeholder}" autocomplete="off"><small class="mt-1 block text-[11px] text-atlas-muted">Recherche mondiale via Open-Meteo — sélectionnez une suggestion</small><div id="offer-${mode}-suggestions" class="absolute left-0 right-0 top-full z-50 mt-1 hidden max-h-52 overflow-auto rounded-lg border border-atlas-border bg-white shadow-lg"></div></div>`;
 }
 
 function carDropoffFields() {
-  const fields = state.offerDraft.dropoffLocations.map((value, index) => `<div class="field relative"><label>Lieu autorisé ${index + 1}</label><input data-car-dropoff-index="${index}" value="${esc(value)}" placeholder="Ville, aéroport ou gare" autocomplete="off"><small class="mt-1 block text-[7px] text-atlas-muted">Sélection obligatoire via Open-Meteo</small><div id="car-dropoff-suggestions-${index}" class="absolute left-0 right-0 top-full z-50 mt-1 hidden max-h-52 overflow-auto rounded-lg border border-atlas-border bg-white shadow-lg"></div></div><button type="button" class="icon-button self-center" data-remove-car-dropoff="${index}" title="Supprimer">${icon("trash-2")}</button>`).join("");
+  const fields = state.offerDraft.dropoffLocations.map((value, index) => `<div class="field relative"><label>Lieu autorisé ${index + 1}</label><input data-car-dropoff-index="${index}" value="${esc(value)}" placeholder="Ville, aéroport ou gare" autocomplete="off"><small class="mt-1 block text-[11px] text-atlas-muted">Sélection obligatoire via Open-Meteo</small><div id="car-dropoff-suggestions-${index}" class="absolute left-0 right-0 top-full z-50 mt-1 hidden max-h-52 overflow-auto rounded-lg border border-atlas-border bg-white shadow-lg"></div></div><button type="button" class="icon-button self-center" data-remove-car-dropoff="${index}" title="Supprimer">${icon("trash-2")}</button>`).join("");
   return `<div class="col-span-2"><div class="grid grid-cols-[1fr_36px] items-end gap-3" id="car-dropoff-list">${fields}</div><button type="button" class="btn btn-secondary mt-3" data-add-car-dropoff>${icon("plus")}<span>Ajouter un lieu de restitution</span></button></div>`;
 }
 
@@ -706,7 +871,7 @@ function field(label, placeholder = "", type = "text", classes = "", options = [
   const control = type === "textarea" ? `<textarea placeholder="${placeholder}"></textarea>` : type === "select" ? `<select>${options.map(o=>`<option>${o}</option>`).join("")}</select>` : `<input type="${type}" placeholder="${placeholder}">`;
   return `<div class="field ${classes}"><label>${label}</label>${control}</div>`;
 }
-function switchRow(title, text, on, key = "") { return `<div class="flex items-center justify-between py-4"><div><strong class="block text-[9px]">${title}</strong><span class="mt-1 block text-[8px] text-atlas-muted">${text}</span></div><button type="button" class="switch ${on?"on":""}" ${key ? `data-f="${key}"` : ""}></button></div>`; }
+function switchRow(title, text, on, key = "") { return `<div class="flex items-center justify-between py-4"><div><strong class="block text-[12px]">${title}</strong><span class="mt-1 block text-[12px] text-atlas-muted">${text}</span></div><button type="button" class="switch ${on?"on":""}" ${key ? `data-f="${key}"` : ""}></button></div>`; }
 
 function offerAvailabilityState(offer, now = new Date()) {
   const future = (offer.availabilities || []).filter(p => new Date(p.endAt) > now).sort((a,b) => new Date(a.startAt) - new Date(b.startAt));
@@ -742,39 +907,321 @@ function filteredInventory() {
 }
 
 function inventoryRows(list) {
-  if (!list.length) return `<tr><td colspan="3" class="py-10 text-center text-[10px] text-atlas-muted">Aucune offre à afficher.</td></tr>`;
+  if (!list.length) return `<tr><td colspan="3" class="py-10 text-center text-[13px] text-atlas-muted">Aucune offre à afficher.</td></tr>`;
   return list.map(o => {
     const state = offerAvailabilityState(o), current = state.current, future = state.future;
     return `<tr>
-      <td><div class="offer-cell"><img src="${esc(offerImage(o))}" alt=""><div><strong>${esc(o.title)}</strong><span>${OFFER_TYPES[o.type].label} · ${esc(o.cityName)}</span></div></div></td>
-      <td><div class="stock-level level-${state.tone}"><span class="level-pill">${state.label}</span><small class="text-[7px] text-atlas-muted">${o.availabilities?.length || 0} période${o.availabilities?.length === 1 ? "" : "s"}</small></div></td>
-      <td><strong>${current ? `${dateTime(current.startAt)} — ${dateTime(current.endAt)}` : future[0] ? `${dateTime(future[0].startAt)} — ${dateTime(future[0].endAt)}` : "Aucune période future"}</strong><small class="mt-1 block text-[7px] text-atlas-muted">${current || future[0] ? `Capacité : ${(current || future[0]).capacity}` : "Modifiez l’offre pour ajouter une disponibilité"}</small></td>
+      <td><div class="offer-cell"><img src="${esc(offerImage(o))}" alt=""><div><strong>${esc(o.title)}</strong><span>${singleSpecialty() ? "" : OFFER_TYPES[o.type].label + " · "}${esc(o.cityName)}</span></div></div></td>
+      <td><div class="stock-level level-${state.tone}"><span class="level-pill">${state.label}</span><small class="text-[11px] text-atlas-muted">${o.availabilities?.length || 0} période${o.availabilities?.length === 1 ? "" : "s"}</small></div></td>
+      <td><strong>${current ? `${periodDate(o, current.startAt)} — ${periodDate(o, current.endAt)}` : future[0] ? `${periodDate(o, future[0].startAt)} — ${periodDate(o, future[0].endAt)}` : "Aucune période future"}</strong><small class="mt-1 block text-[11px] text-atlas-muted">${current || future[0] ? `Capacité : ${(current || future[0]).capacity}` : "Modifiez l’offre pour ajouter une disponibilité"}</small></td>
     </tr>`;
   }).join("");
 }
 
+/* Planning d'occupation (hôteliers) : lignes = types de chambre, colonnes = nuits. */
+const PLANNING_NIGHTS = 14;
+function localIso(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }
+function shortDay(iso) { return new Date(iso + "T00:00:00").toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" }); }
+/** Date seule pour les périodes d'hôtel (les nuits n'ont pas d'heure). */
+function periodDate(o, value) { return o.type === "HOTEL" ? (value ? new Date(String(value).slice(0, 10) + "T00:00:00").toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" }) : "—") : dateTime(value); }
+function occupancyCell(n, r) {
+  const past = n.date < localIso(new Date());
+  const data = `data-night="${n.date}" data-room="${r.roomTypeId}" ${past ? "data-past" : ""}`;
+  if (n.capacity == null) return `<td class="occ-cell occ-closed ${past ? "" : "occ-edit"}" ${data} title="${shortDay(n.date)} : fermé à la vente${past ? "" : " · cliquez pour ouvrir"}">—</td>`;
+  const free = Math.max(0, n.capacity - n.booked), ratio = n.capacity ? n.booked / n.capacity : 1;
+  const tone = free === 0 ? "occ-full" : ratio >= 0.7 ? "occ-high" : n.booked > 0 ? "occ-mid" : "occ-free";
+  return `<td class="occ-cell ${tone} ${past ? "" : "occ-edit"}" ${data} title="${shortDay(n.date)} : ${n.booked} réservée${n.booked > 1 ? "s" : ""} sur ${n.capacity}${n.price != null ? " · " + money(n.price) + " / nuit" : ""}${past ? "" : " · cliquez pour modifier"}"><strong>${free}</strong><small>/${n.capacity}</small></td>`;
+}
+async function loadPlanning() {
+  const box = $("#occupancy-planning"); if (!box) return;
+  const hotelId = $("#planning-hotel").value, from = state.planningFrom;
+  const to = new Date(from + "T00:00:00"); to.setDate(to.getDate() + PLANNING_NIGHTS);
+  const toIso = localIso(to);
+  const body = $("#planning-body");
+  body.innerHTML = '<p class="py-8 text-center text-[13px] text-atlas-muted">Chargement du planning…</p>';
+  try {
+    const grid = await api.get(`/api/offers/${hotelId}/occupancy?from=${from}&to=${toIso}`);
+    $("#planning-range").textContent = `${shortDay(grid.from)} → ${shortDay(grid.nights[grid.nights.length - 1])}`;
+    if (!grid.rows.length) { body.innerHTML = '<p class="py-8 text-center text-[13px] text-atlas-muted">Aucun type de chambre pour cet hôtel.</p>'; return; }
+    const weekend = d => [5, 6].includes(new Date(d + "T00:00:00").getDay());
+    body.innerHTML = `<div class="table-wrap"><table class="occ-grid av-table-plain"><thead><tr><th class="occ-room">Chambre</th>${grid.nights.map(d => { const x = new Date(d + "T00:00:00"); return `<th class="${weekend(d) ? "occ-weekend" : ""}"><span>${x.toLocaleDateString("fr-FR", { weekday: "short" })}</span><strong>${x.toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}</strong></th>`; }).join("")}</tr></thead>
+      <tbody>${grid.rows.map(r => `<tr class="${r.active ? "" : "occ-inactive"}"><th class="occ-room"><strong>${esc(r.name)}</strong><small>${r.totalRooms} chambre${r.totalRooms > 1 ? "s" : ""}${r.active ? "" : " · désactivée"}</small></th>${r.nights.map(n => occupancyCell(n, r)).join("")}</tr>`).join("")}</tbody></table></div>`;
+    state.planningGrid = grid;
+    body.querySelectorAll(".occ-edit").forEach(cell => cell.addEventListener("click", () => openNightsEditor(Number(cell.dataset.room), cell.dataset.night)));
+    renderPlanningAlerts(grid);
+  } catch (err) { body.innerHTML = `<p class="py-8 text-center text-[13px] text-red-600">${esc(err.message)}</p>`; }
+}
+
+/* ---- Hôtelier : alertes et périodes de vente par type de chambre ---- */
+const SALES_HORIZON_DAYS = 60;
+function isoOf(value) { return String(value || "").slice(0, 10); }
+function longDay(iso) { return iso ? new Date(iso + "T00:00:00").toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" }) : "—"; }
+function nightsBetween(a, b) { return Math.round((new Date(b + "T00:00:00") - new Date(a + "T00:00:00")) / 86400000); }
+function selectedHotel() { const id = Number($("#planning-hotel")?.value); return state.offers.find(o => o.id === id); }
+function futurePeriods(rt, today) { return (rt.availabilities || []).filter(a => isoOf(a.endAt) > today).sort((x, y) => isoOf(x.startAt).localeCompare(isoOf(y.startAt))); }
+function renderPlanningAlerts(grid) {
+  const box = $("#planning-alerts"), hotel = selectedHotel(); if (!box || !hotel) return;
+  const today = localIso(new Date()), horizon = new Date(); horizon.setDate(horizon.getDate() + SALES_HORIZON_DAYS);
+  const alerts = [];
+  (hotel.roomTypes || []).filter(rt => rt.active !== false).forEach(rt => {
+    const periods = futurePeriods(rt, today);
+    if (!periods.length) { alerts.push(["danger", "circle-x", `<strong>${esc(rt.name)}</strong> : aucune période de vente à venir, cette chambre n’est plus réservable.`]); return; }
+    const lastEnd = periods.map(a => isoOf(a.endAt)).sort().pop();
+    if (lastEnd < localIso(horizon)) alerts.push(["warning", "triangle-alert", `<strong>${esc(rt.name)}</strong> : ventes ouvertes jusqu’au ${longDay(lastEnd)} seulement. Ajoutez une période pour la suite.`]);
+  });
+  grid.rows.filter(r => r.active).forEach(r => {
+    const full = r.nights.filter(n => n.capacity != null && n.booked >= n.capacity).map(n => n.date);
+    const closed = r.nights.filter(n => n.capacity == null).map(n => n.date);
+    if (full.length) alerts.push(["info", "bed", `<strong>${esc(r.name)}</strong> : ${full.length} nuit${full.length > 1 ? "s" : ""} complète${full.length > 1 ? "s" : ""} sur la période affichée (${full.slice(0, 3).map(shortDay).join(", ")}${full.length > 3 ? "…" : ""}).`]);
+    if (closed.length && closed.length < r.nights.length) alerts.push(["warning", "calendar-x", `<strong>${esc(r.name)}</strong> : ${closed.length} nuit${closed.length > 1 ? "s" : ""} fermée${closed.length > 1 ? "s" : ""} à la vente sur la période affichée.`]);
+  });
+  box.innerHTML = alerts.length
+    ? alerts.map(([tone, ic, html]) => `<p class="occ-alert occ-alert--${tone}">${icon(ic)}<span>${html}</span></p>`).join("")
+    : `<p class="occ-alert occ-alert--ok">${icon("circle-check")}<span>Toutes vos chambres sont ouvertes à la vente sur les ${SALES_HORIZON_DAYS} prochains jours.</span></p>`;
+  lucide.createIcons();
+}
+function renderSalePeriods() {
+  const box = $("#sale-periods"), hotel = selectedHotel(); if (!box || !hotel) return;
+  const today = localIso(new Date());
+  const rooms = [...(hotel.roomTypes || [])].sort((a, b) => (b.active !== false) - (a.active !== false));
+  const rows = rooms.flatMap(rt => {
+    const periods = futurePeriods(rt, today);
+    const room = `<td class="sp-room" rowspan="${Math.max(1, periods.length)}"><strong>${esc(rt.name)}</strong><small>${rt.totalRooms} chambre${rt.totalRooms > 1 ? "s" : ""} · ${money(rt.pricePerNight)} / nuit${rt.active === false ? " · désactivée" : ""}</small></td>`;
+    if (!periods.length) return [`<tr class="${rt.active === false ? "sp-inactive" : ""}">${room}<td colspan="5">${badge("Aucune période à venir", "danger")}<small class="mt-1 block text-[11px] text-atlas-muted">Cette chambre n’apparaît plus dans les recherches.</small></td></tr>`];
+    return periods.map((a, i) => {
+      const from = isoOf(a.startAt), to = isoOf(a.endAt), current = from <= today;
+      const season = a.customPricePerNight != null && Number(a.customPricePerNight) !== Number(rt.pricePerNight);
+      return `<tr class="${rt.active === false ? "sp-inactive" : ""}">${i === 0 ? room : ""}
+        <td><strong>${longDay(from)} → ${longDay(to)}</strong><small>${nightsBetween(from, to)} nuits · départ le dernier jour</small></td>
+        <td>${a.capacity} / ${rt.totalRooms}<small>chambres ouvertes</small></td>
+        <td>${money(season ? a.customPricePerNight : rt.pricePerNight)}<small>${season ? "tarif de saison" : "tarif standard"}</small></td>
+        <td>${a.minStayNights > 1 ? a.minStayNights + " nuits" : "1 nuit"}</td>
+        <td>${current ? badge("En cours", "success") : badge("À venir", "info")}</td></tr>`;
+    });
+  });
+  box.innerHTML = `<div class="sp-head"><div><h2>${icon("calendar-range")} Périodes de vente</h2><p>Par type de chambre : dates, chambres ouvertes, prix et séjour minimum. Les périodes passées sont masquées.</p></div>
+    <button type="button" class="btn btn-primary" data-edit-periods="${hotel.id}">${icon("pencil")} Modifier chambres et périodes</button></div>
+    <div class="table-wrap"><table class="data-table sp-table"><thead><tr><th>Chambre</th><th>Période</th><th>Ouvertes</th><th>Prix / nuit</th><th>Séjour min.</th><th>Statut</th></tr></thead><tbody>${rows.join("") || '<tr><td colspan="6" class="py-8 text-center text-atlas-muted">Aucun type de chambre.</td></tr>'}</tbody></table></div>`;
+  box.querySelector("[data-edit-periods]").addEventListener("click", () => startEditOffer(hotel.id, 4));
+  lucide.createIcons();
+}
+function renderHotelInventory() {
+  pageContent.innerHTML = `${pageHeader("Gestion", "Disponibilités & occupation", "Visualisez l’occupation de vos chambres nuit par nuit et gérez vos périodes de vente.")}
+    <div id="hotel-inventory"><div class="card py-12 text-center text-[13px] text-atlas-muted">Chargement…</div></div>`;
+  loadOffers().then(() => {
+    const hotels = state.offers.filter(o => o.type === "HOTEL" && o.active !== false);
+    const root = $("#hotel-inventory");
+    if (!hotels.length) {
+      root.innerHTML = `<div class="card py-14 text-center"><span class="mx-auto grid h-14 w-14 place-items-center rounded-full bg-brand-50 text-brand-700">${icon("hotel")}</span><h2 class="mt-4 text-base font-bold">Aucun établissement actif</h2><p class="mt-1 text-[13px] text-atlas-muted">Créez ou réactivez un hôtel pour suivre son occupation.</p><button type="button" class="btn btn-primary mt-4" data-page="new-offer">${icon("plus")} Nouvelle offre</button></div>`;
+      lucide.createIcons(); return;
+    }
+    root.innerHTML = planningCard(hotels) + '<section class="card sp-card" id="sale-periods"></section>';
+    $("#planning-hotel").addEventListener("change", renderSalePeriods);
+    bindPlanning(); renderSalePeriods(); lucide.createIcons();
+  }).catch(err => { $("#hotel-inventory").innerHTML = `<div class="card py-10 text-center text-[13px] text-red-600">${esc(err.message)}</div>`; });
+}
+/* ---- Planning : ouvrir / fermer / modifier des nuits ---- */
+function addDays(iso, n) { const d = new Date(iso + "T00:00:00"); d.setDate(d.getDate() + n); return localIso(d); }
+function openNightsEditor(roomTypeId, night) {
+  const hotel = selectedHotel(); const rt = hotel?.roomTypes?.find(r => r.id === roomTypeId); if (!rt) return;
+  const row = state.planningGrid?.rows.find(r => r.roomTypeId === roomTypeId);
+  const cell = row?.nights.find(n => n.date === night) || {};
+  const open = cell.capacity != null;
+  showModal(`${esc(rt.name)} · ${shortDay(night)}`, `<form id="nights-form" class="space-y-4">
+    <div class="grid grid-cols-2 gap-3">
+      <label class="field"><span>Première nuit</span><input type="date" name="from" class="control" min="${localIso(new Date())}" value="${night}" required></label>
+      <label class="field"><span>Dernière nuit (incluse)</span><input type="date" name="last" class="control" min="${localIso(new Date())}" value="${night}" required></label>
+    </div>
+    <fieldset class="nights-choice"><label><input type="radio" name="action" value="OPEN" ${open ? "checked" : ""}> Ouvertes à la vente</label><label><input type="radio" name="action" value="CLOSE" ${open ? "" : "checked"}> Fermées à la vente</label></fieldset>
+    <div class="grid grid-cols-3 gap-3" data-open-fields>
+      <label class="field"><span>Chambres ouvertes</span><input type="number" name="capacity" class="control" min="1" max="${rt.totalRooms}" value="${cell.capacity ?? rt.totalRooms}"></label>
+      <label class="field"><span>Prix / nuit (MAD)</span><input type="number" name="price" class="control" min="1" step="0.01" placeholder="${Number(rt.pricePerNight)} (standard)" value="${cell.price != null && Number(cell.price) !== Number(rt.pricePerNight) ? Number(cell.price) : ""}"></label>
+      <label class="field"><span>Séjour minimum</span><input type="number" name="minStay" class="control" min="1" max="30" value="1"></label>
+    </div>
+    <p class="text-[12px] text-atlas-muted">${cell.booked ? `${cell.booked} chambre${cell.booked > 1 ? "s" : ""} déjà réservée${cell.booked > 1 ? "s" : ""} cette nuit-là : elles restent garanties.` : "Aucune chambre réservée cette nuit-là."} Prix vide = tarif standard (${money(rt.pricePerNight)}).</p>
+    <p class="form-error text-[12px] text-red-600" role="alert"></p>
+    <div class="flex justify-end gap-2"><button type="button" class="btn btn-ghost" data-close-modal>Annuler</button><button type="submit" class="btn btn-primary">${icon("check")} Enregistrer</button></div>
+  </form>`);
+  const form = $("#nights-form"), toggle = () => { form.querySelector("[data-open-fields]").hidden = form.elements.action.value === "CLOSE"; };
+  form.querySelectorAll('input[name="action"]').forEach(r => r.addEventListener("change", toggle)); toggle();
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+    const v = Object.fromEntries(new FormData(form)), error = form.querySelector(".form-error");
+    if (v.last < v.from) { error.textContent = "La dernière nuit doit suivre la première."; return; }
+    const submit = form.querySelector('[type="submit"]'); submit.disabled = true; error.textContent = "";
+    try {
+      await api.put(`/api/room-types/${roomTypeId}/nights`, { from: v.from, to: addDays(v.last, 1), action: v.action,
+        capacity: v.action === "OPEN" ? Number(v.capacity) : null, price: v.action === "OPEN" && v.price ? Number(v.price) : null,
+        minStayNights: v.action === "OPEN" ? Number(v.minStay || 1) : null });
+      closeModal();
+      toast("Planning mis à jour", v.action === "CLOSE" ? "Les nuits sont fermées à la vente." : "Les nuits sont ouvertes à la vente.");
+      await loadOffers(); renderSalePeriods(); loadPlanning();
+    } catch (err) { error.textContent = err.message; submit.disabled = false; }
+  });
+}
+
+/* ---- Réception : arrivées, départs et clients présents d'une journée ---- */
+const ACTIVE_STATUSES = ["PENDING", "CONFIRMED", "COMPLETED"];
+async function receptionList(params) {
+  const page = await api.get(`/api/bookings/supplier?size=100&sort=serviceStartAt,asc&${params}`);
+  const active = (page.content || []).filter(b => ACTIVE_STATUSES.includes(b.status) || b.noShowAt);
+  return Promise.all(active.map(b => api.get(`/api/bookings/${b.id}`).then(d => ({ ...b, detail: d }))));
+}
+function receptionRow(b, kind) {
+  const d = b.detail, stay = b.stay || {};
+  const state = b.noShowAt ? badge("Non présenté", "danger") : b.checkedInAt ? badge("Arrivé", "success") : kind === "arrival" ? badge("Attendu", "warning") : kind === "departure" ? badge("Départ", "info") : badge("Présent", "success");
+  const PAY = { PENDING: "Paiement en attente", PROCESSING: "Paiement en cours", PAID: "Payé", FAILED: "Paiement échoué", CANCELLED: "Paiement annulé", REFUNDED: "Remboursé", PARTIALLY_REFUNDED: "Partiellement remboursé" };
+  const due = d.paymentMethod === "PAY_ON_ARRIVAL" && d.paymentStatus === "PENDING" ? `<small class="block text-[11px] font-semibold text-amber-700">À encaisser</small>` : `<small class="block text-[11px] text-atlas-muted">${esc(PAY[d.paymentStatus] || d.paymentStatus)}</small>`;
+  const actions = [
+    d.canCheckIn ? `<button type="button" class="btn btn-primary btn-sm" data-rc="check-in" data-id="${b.id}">${icon("circle-check")} Arrivé</button>` : "",
+    d.canCollect ? `<button type="button" class="btn btn-sm rc-collect" data-rc="collect" data-id="${b.id}">${icon("banknote")} Encaisser</button>` : "",
+    d.canMarkNoShow && kind === "arrival" ? `<button type="button" class="btn btn-ghost btn-sm text-red-700" data-rc="no-show" data-id="${b.id}">Non présenté</button>` : "",
+    `<button type="button" class="btn btn-ghost btn-sm" data-rc="open" data-id="${b.id}">Détail</button>`].join("");
+  return `<tr><td><strong>${esc(b.clientName)}</strong><small class="block text-[11px] text-atlas-muted">${esc(b.reference)}</small></td>
+    <td><strong>${esc(stay.roomTypeName || "—")}</strong><small class="block text-[11px] text-atlas-muted">${stay.rooms || 1} chambre${(stay.rooms || 1) > 1 ? "s" : ""} · ${stay.adults || 1} adulte${(stay.adults || 1) > 1 ? "s" : ""}${stay.children ? " · " + stay.children + " enfant" + (stay.children > 1 ? "s" : "") : ""}</small></td>
+    <td>${stay.checkInDate ? `${shortDay(stay.checkInDate)} → ${shortDay(stay.checkOutDate)}<small class="block text-[11px] text-atlas-muted">${stay.nights} nuit${stay.nights > 1 ? "s" : ""}</small>` : "—"}</td>
+    <td><strong>${money(b.total)}</strong>${due}</td><td>${state}</td><td><div class="rc-actions">${actions}</div></td></tr>`;
+}
+function receptionSection(id, title, iconName, rows, kind, empty) {
+  return `<section class="card rc-card" id="${id}"><div class="rc-head"><h2>${icon(iconName)} ${title}</h2><span class="rc-count">${rows.length}</span></div>
+    ${rows.length ? `<div class="table-wrap"><table class="data-table rc-table"><thead><tr><th>Client</th><th>Chambre</th><th>Séjour</th><th>Montant</th><th>État</th><th>Actions</th></tr></thead><tbody>${rows.map(r => receptionRow(r, kind)).join("")}</tbody></table></div>` : `<p class="rc-empty">${empty}</p>`}</section>`;
+}
+async function loadReception() {
+  const day = state.receptionDay, root = $("#reception-body"); if (!root) return;
+  root.innerHTML = '<div class="card py-12 text-center text-[13px] text-atlas-muted">Chargement…</div>';
+  try {
+    const [arrivals, departures, inHouse] = await Promise.all([
+      receptionList(`arrivalFrom=${day}&arrivalTo=${day}`),
+      receptionList(`departureFrom=${day}&departureTo=${day}`),
+      receptionList(`arrivalTo=${addDays(day, -1)}&departureFrom=${addDays(day, 1)}`),
+    ]);
+    const dueTotal = arrivals.filter(b => b.detail.canCollect).reduce((sum, b) => sum + Number(b.total || 0), 0);
+    root.innerHTML = `<div class="rc-kpis">
+        <div><span>Arrivées</span><strong>${arrivals.filter(b => !b.noShowAt).length}</strong><small>${arrivals.filter(b => b.checkedInAt).length} déjà arrivée(s)</small></div>
+        <div><span>Départs</span><strong>${departures.filter(b => !b.noShowAt).length}</strong><small>chambres à libérer</small></div>
+        <div><span>Clients présents</span><strong>${inHouse.filter(b => !b.noShowAt).length}</strong><small>séjours en cours</small></div>
+        <div><span>À encaisser à l’arrivée</span><strong>${money(dueTotal)}</strong><small>paiements en attente</small></div></div>
+      ${receptionSection("rc-arrivals", "Arrivées", "log-in", arrivals, "arrival", "Aucune arrivée prévue ce jour-là.")}
+      ${receptionSection("rc-departures", "Départs", "log-out", departures, "departure", "Aucun départ prévu ce jour-là.")}
+      ${receptionSection("rc-inhouse", "Clients présents", "bed", inHouse, "inhouse", "Aucun client en séjour cette nuit-là.")}`;
+    root.querySelectorAll("[data-rc]").forEach(btn => btn.addEventListener("click", async () => {
+      const id = Number(btn.dataset.id), action = btn.dataset.rc;
+      if (action === "open") { BookingsUI.drawer(id, "SUPPLIER", loadReception); return; }
+      btn.disabled = true;
+      try { await BookingsUI.act(id, action, loadReception); } catch (err) { toast("Action impossible", err.message, "error"); } finally { btn.disabled = false; }
+    }));
+    lucide.createIcons();
+  } catch (err) { root.innerHTML = `<div class="card py-10 text-center text-[13px] text-red-600">${esc(err.message)}</div>`; }
+}
+function renderReception() {
+  state.receptionDay = state.receptionDay || localIso(new Date());
+  pageContent.innerHTML = `${pageHeader("Activité", "Réception", "Arrivées, départs et clients présents du jour : enregistrez les arrivées et encaissez les paiements.",
+    `<div class="rc-controls"><button type="button" class="btn btn-ghost" id="rc-today">${icon("calendar")} Aujourd’hui</button><div class="occ-nav"><button type="button" id="rc-prev" aria-label="Jour précédent">${icon("chevron-left")}</button><input type="date" id="rc-day" value="${state.receptionDay}" aria-label="Jour affiché"><button type="button" id="rc-next" aria-label="Jour suivant">${icon("chevron-right")}</button></div><button type="button" class="btn btn-ghost" id="rc-print">${icon("printer")} Imprimer</button></div>`)}
+    <div id="reception-body"></div>`;
+  const go = day => { state.receptionDay = day; $("#rc-day").value = day; loadReception(); };
+  $("#rc-today").addEventListener("click", () => go(localIso(new Date())));
+  $("#rc-prev").addEventListener("click", () => go(addDays(state.receptionDay, -1)));
+  $("#rc-next").addEventListener("click", () => go(addDays(state.receptionDay, 1)));
+  $("#rc-day").addEventListener("change", e => e.target.value && go(e.target.value));
+  $("#rc-print").addEventListener("click", () => window.print());
+  loadReception(); lucide.createIcons();
+}
+
+/* ---- Avis clients : note moyenne, avis et réponses de l'établissement ---- */
+function stars(n) { return `<span class="rv-stars" aria-label="${n} sur 5">${"★".repeat(n)}<span>${"★".repeat(5 - n)}</span></span>`; }
+async function loadReviews() {
+  const id = Number($("#rv-offer").value), root = $("#reviews-body");
+  root.innerHTML = '<div class="card py-12 text-center text-[13px] text-atlas-muted">Chargement…</div>';
+  try {
+    const [summary, page] = await Promise.all([api.get(`/api/offers/${id}/reviews/summary`), api.get(`/api/offers/${id}/reviews?size=50&sort=recent`)]);
+    const list = page.content || [], toAnswer = list.filter(r => !r.supplierReply).length;
+    const dist = [5, 4, 3, 2, 1].map(n => `<div class="rv-bar"><span>${n} ★</span><div><i style="width:${Number(summary.distributionPercentages?.[n] || 0)}%"></i></div><small>${summary.distribution?.[n] || 0}</small></div>`).join("");
+    root.innerHTML = `<div class="rv-top card"><div class="rv-score"><strong>${summary.reviewCount ? Number(summary.averageRating).toFixed(1) : "—"}</strong>${stars(Math.round(summary.averageRating || 0))}<small>${summary.reviewCount || 0} avis publié${summary.reviewCount > 1 ? "s" : ""}</small></div><div class="rv-dist">${dist}</div>
+      <div class="rv-todo">${!list.length ? "Aucun avis à traiter pour le moment." : toAnswer ? `<strong>${toAnswer}</strong> avis sans réponse` : "Vous avez répondu à tous les avis."}</div></div>
+      ${list.length ? list.map(r => `<article class="card rv-item"><header><div><strong>${esc(r.clientName || "Client")}</strong>${r.verifiedBooking ? badge("Séjour vérifié", "success") : ""}<small>${new Date(r.createdAt).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })}</small></div>${stars(r.rating)}</header>
+        ${r.title ? `<h3>${esc(r.title)}</h3>` : ""}<p>${esc(r.comment || "")}</p>
+        ${r.supplierReply ? `<div class="rv-reply"><strong>Votre réponse</strong><p>${esc(r.supplierReply)}</p><button type="button" class="btn btn-ghost btn-sm" data-rv-edit="${r.id}">${icon("pencil")} Modifier</button></div>` : ""}
+        <form class="rv-form" data-rv-form="${r.id}" ${r.supplierReply ? "hidden" : ""}><textarea name="reply" maxlength="1000" required placeholder="Remerciez le client, répondez à ses remarques…">${esc(r.supplierReply || "")}</textarea><div class="flex items-center justify-between gap-3"><small class="form-error text-red-600"></small><button type="submit" class="btn btn-primary btn-sm">${icon("send")} Publier la réponse</button></div></form></article>`).join("")
+      : `<div class="card py-12 text-center text-[13px] text-atlas-muted">Aucun avis publié pour cet établissement.</div>`}`;
+    root.querySelectorAll("[data-rv-edit]").forEach(b => b.addEventListener("click", () => { root.querySelector(`[data-rv-form="${b.dataset.rvEdit}"]`).hidden = false; b.closest(".rv-reply").hidden = true; }));
+    root.querySelectorAll("[data-rv-form]").forEach(form => form.addEventListener("submit", async e => {
+      e.preventDefault(); const btn = form.querySelector("button"); btn.disabled = true;
+      try { await api.post(`/api/reviews/${form.dataset.rvForm}/reply`, { reply: form.elements.reply.value.trim() }); toast("Réponse publiée", "Elle est visible sur la fiche de l’offre."); loadReviews(); }
+      catch (err) { form.querySelector(".form-error").textContent = err.message; btn.disabled = false; }
+    }));
+    lucide.createIcons();
+  } catch (err) { root.innerHTML = `<div class="card py-10 text-center text-[13px] text-red-600">${esc(err.message)}</div>`; }
+}
+function renderReviews() {
+  pageContent.innerHTML = `${pageHeader("Activité", "Avis clients", "Consultez les avis laissés sur vos offres et répondez-y : vos réponses sont publiques.")}<div id="reviews-head"></div><div id="reviews-body"><div class="card py-12 text-center text-[13px] text-atlas-muted">Chargement…</div></div>`;
+  loadOffers().then(offers => {
+    if (!offers.length) { $("#reviews-body").innerHTML = '<div class="card py-12 text-center text-[13px] text-atlas-muted">Aucune offre pour le moment.</div>'; return; }
+    $("#reviews-head").innerHTML = `<div class="card mb-4 flex flex-wrap items-center gap-3 p-4"><label class="text-[13px] font-semibold" for="rv-offer">Offre</label><select id="rv-offer" class="control">${offers.map(o => `<option value="${o.id}">${esc(o.title)}${o.active === false ? " (inactive)" : ""}</option>`).join("")}</select></div>`;
+    $("#rv-offer").addEventListener("change", loadReviews); loadReviews();
+  }).catch(err => { $("#reviews-body").innerHTML = `<div class="card py-10 text-center text-[13px] text-red-600">${esc(err.message)}</div>`; });
+}
+
+function planningCard(hotels) {
+  if (!hotels.length) return "";
+  return `<section class="card occ-card mb-4" id="occupancy-planning">
+    <div class="occ-head"><div><h2>${icon("calendar-days")} Planning d’occupation</h2><p>Chambres libres par nuit (libres / ouvertes). Cliquez sur une case pour ouvrir, fermer ou changer le prix de nuits.</p></div>
+      <div class="occ-controls"><select id="planning-hotel" class="control" ${hotels.length > 1 ? "" : "hidden"}>${hotels.map(h => `<option value="${h.id}">${esc(h.title)}</option>`).join("")}</select>
+        <button type="button" class="btn btn-ghost occ-today" data-planning="0">${icon("calendar")} Aujourd’hui</button><div class="occ-nav"><button type="button" data-planning="-1" aria-label="14 nuits précédentes">${icon("chevron-left")}</button><span id="planning-range" class="occ-range"></span><button type="button" data-planning="1" aria-label="14 nuits suivantes">${icon("chevron-right")}</button></div></div></div>
+    <div id="planning-alerts" class="occ-alerts"></div>
+    <div id="planning-body"></div>
+    <div class="occ-legend"><span class="occ-free">Libre</span><span class="occ-mid">Partiellement réservée</span><span class="occ-high">Presque complète (≥ 70 %)</span><span class="occ-full">Complète</span><span class="occ-closed">Fermée à la vente</span></div>
+  </section>`;
+}
+function bindPlanning() {
+  if (!$("#occupancy-planning")) return;
+  state.planningFrom = state.planningFrom || localIso(new Date());
+  $("#planning-hotel").addEventListener("change", loadPlanning);
+  document.querySelectorAll("[data-planning]").forEach(b => b.addEventListener("click", () => {
+    const step = Number(b.dataset.planning);
+    if (step === 0) state.planningFrom = localIso(new Date());
+    else { const d = new Date(state.planningFrom + "T00:00:00"); d.setDate(d.getDate() + step * PLANNING_NIGHTS); state.planningFrom = localIso(d); }
+    loadPlanning();
+  }));
+  loadPlanning();
+}
+
 function renderInventory() {
+  if (isHotelOnly()) { state.refreshInventory = null; renderHotelInventory(); return; }
   const cities = [...new Set(state.offers.map(o => o.cityName).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"fr"));
   pageContent.innerHTML = `
     ${pageHeader("Gestion", "Périodes de disponibilité", "Suivez les périodes réservables de toutes vos offres.")}
-    <div class="card inventory-filters mb-4"><label class="search-field">${icon("search")}<input id="inventory-search" placeholder="Titre, ville ou type…"></label><select id="inventory-type" class="control"><option value="">Tous les types</option>${Object.entries(OFFER_TYPES).map(([key,t])=>`<option value="${key}">${t.label}</option>`).join("")}</select><select id="inventory-city" class="control"><option value="">Toutes les villes</option>${cities.map(c=>`<option>${esc(c)}</option>`).join("")}</select><select id="inventory-status" class="control"><option value="">Tous les statuts</option><option value="current">Disponible maintenant</option><option value="upcoming">À venir</option><option value="none">Sans disponibilité</option><option value="inactive">Offres inactives</option></select><select id="inventory-period" class="control"><option value="0">Toutes les périodes</option><option value="7">Dans les 7 jours</option><option value="30">Dans les 30 jours</option><option value="90">Dans les 90 jours</option></select><select id="inventory-sort" class="control"><option value="title">Tri : titre</option><option value="date">Tri : prochaine date</option><option value="capacity">Tri : capacité</option><option value="city">Tri : ville</option></select><button type="button" class="btn btn-ghost" id="inventory-reset">${icon("rotate-ccw")} Réinitialiser</button></div>
+    <div class="card inventory-filters mb-4"><label class="search-field">${icon("search")}<input id="inventory-search" placeholder="${singleSpecialty() ? "Titre ou ville…" : "Titre, ville ou type…"}"></label>${singleSpecialty() ? "" : `<select id="inventory-type" class="control"><option value="">Tous les types</option>${allowedOfferTypes().map(([key,t])=>`<option value="${key}">${t.label}</option>`).join("")}</select>`}<select id="inventory-city" class="control"><option value="">Toutes les villes</option>${cities.map(c=>`<option>${esc(c)}</option>`).join("")}</select><select id="inventory-status" class="control"><option value="">Tous les statuts</option><option value="current">Disponible maintenant</option><option value="upcoming">À venir</option><option value="none">Sans disponibilité</option><option value="inactive">Offres inactives</option></select><select id="inventory-period" class="control"><option value="0">Toutes les périodes</option><option value="7">Dans les 7 jours</option><option value="30">Dans les 30 jours</option><option value="90">Dans les 90 jours</option></select><select id="inventory-sort" class="control"><option value="title">Tri : titre</option><option value="date">Tri : prochaine date</option><option value="capacity">Tri : capacité</option><option value="city">Tri : ville</option></select><button type="button" class="btn btn-ghost" id="inventory-reset">${icon("rotate-ccw")} Réinitialiser</button></div>
     <div class="inventory-summary"><span id="inventory-count">0 offre</span><small>Les filtres s’appliquent aux périodes futures et en cours.</small></div>
-    <div class="card overflow-hidden"><table class="data-table"><thead><tr><th>Offre</th><th>Statut</th><th>Période actuelle ou prochaine</th></tr></thead><tbody id="inventory-body"><tr><td colspan="3" class="py-10 text-center text-[10px] text-atlas-muted">Chargement…</td></tr></tbody></table></div>`;
-  const refresh = () => { const list=filteredInventory(); $("#inventory-body").innerHTML=inventoryRows(list); $("#inventory-count").textContent=`${list.length} offre${list.length>1?"s":""} affichée${list.length>1?"s":""}`; lucide.createIcons(); };
+    <div class="table-card"><div class="table-wrap"><table class="data-table"><thead><tr><th>Offre</th><th>Statut</th><th>Période actuelle ou prochaine</th></tr></thead><tbody id="inventory-body"><tr><td colspan="3" class="py-10 text-center text-[13px] text-atlas-muted">Chargement…</td></tr></tbody></table></div><div id="inventory-pagination"></div></div>`;
+  const refresh = (keepPage = false) => {
+    const list = filteredInventory();
+    if (keepPage !== true) state.inventoryPage = 0; // un événement (input/change) revient à la page 1
+    const view = AtlasTablePagination.slice(list, state.inventoryPage, state.inventorySize);
+    state.inventoryPage = view.page;
+    $("#inventory-body").innerHTML = inventoryRows(view.items);
+    $("#inventory-count").textContent = `${list.length} offre${list.length>1?"s":""} affichée${list.length>1?"s":""}`;
+    const pager = $("#inventory-pagination");
+    pager.innerHTML = list.length ? AtlasTablePagination.render(view) : "";
+    AtlasTablePagination.bind(pager, {
+      onPage: page => { state.inventoryPage = page; refresh(true); },
+      onSize: size => { state.inventorySize = size; state.inventoryPage = 0; refresh(true); },
+    });
+    lucide.createIcons();
+  };
   $("#inventory-search").addEventListener("input", refresh);
-  ["inventory-type","inventory-city","inventory-status","inventory-period","inventory-sort"].forEach(id => $("#"+id).addEventListener("change", refresh));
-  $("#inventory-reset").addEventListener("click",()=>{ const url=new URL(location.href);url.searchParams.delete("offerId");history.replaceState({},"",url); $("#inventory-search").value=""; ["inventory-type","inventory-city","inventory-status","inventory-period","inventory-sort"].forEach(id=>$("#"+id).selectedIndex=0); refresh(); });
+  ["inventory-type","inventory-city","inventory-status","inventory-period","inventory-sort"].forEach(id => $("#"+id)?.addEventListener("change", refresh));
+  $("#inventory-reset").addEventListener("click",()=>{ const url=new URL(location.href);url.searchParams.delete("offerId");history.replaceState({},"",url); $("#inventory-search").value=""; ["inventory-type","inventory-city","inventory-status","inventory-period","inventory-sort"].forEach(id=>{ if ($("#"+id)) $("#"+id).selectedIndex=0; }); refresh(); });
   state.refreshInventory = refresh;
   loadOffers().then(()=>{
     const select=$("#inventory-city"), current=select.value;
     const loadedCities=[...new Set(state.offers.map(o=>o.cityName).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"fr"));
     select.innerHTML=`<option value="">Toutes les villes</option>${loadedCities.map(c=>`<option ${c===current?"selected":""}>${esc(c)}</option>`).join("")}`;
     refresh();
-  }).catch(err => { $("#inventory-body").innerHTML = `<tr><td colspan="3" class="py-10 text-center text-[10px] text-red-600">${esc(err.message)}</td></tr>`; });
+  }).catch(err => { $("#inventory-body").innerHTML = `<tr><td colspan="3" class="py-10 text-center text-[13px] text-red-600">${esc(err.message)}</td></tr>`; });
 }
 
 function renderBookings() {
-  pageContent.innerHTML = '<div id="booking-module"></div>';
+  pageContent.innerHTML = `${pageHeader("Activité", "Réservations reçues", isHotelOnly() ? "Suivez les séjours de vos clients : arrivées, chambres, voyageurs et paiements." : "Suivez les réservations de vos clients et leurs paiements.")}<div id="booking-module" class="embedded-module"></div>`;
   BookingsUI.list(document.getElementById("booking-module"), "SUPPLIER");
 }
 
@@ -783,24 +1230,9 @@ function renderNotifications() {
  NotificationsUI.page(document.getElementById("notification-module"));
 }
 
-function renderProfile() { pageContent.innerHTML='<div id="profile-module"></div>'; AccountUI.mount(document.getElementById("profile-module"),"SUPPLIER"); }
+function renderProfile() { pageContent.innerHTML=`${pageHeader("Compte", "Profil fournisseur", "Vos informations d’entreprise figurent sur les fiches de réservation remises à vos clients.")}<div id="profile-module" class="embedded-module"></div>`; AccountUI.mount(document.getElementById("profile-module"),"SUPPLIER"); }
 
-function pagination() { return `<div class="pagination"><span>Affichage de 1 à 5 sur 41 éléments</span><div><button>‹</button><button class="active">1</button><button>2</button><button>3</button><button>…</button><button>9</button><button>›</button></div></div>`; }
-function emptyState(iconName,title,text,action,id) { return `<div class="card py-20 text-center"><span class="mx-auto grid h-16 w-16 place-items-center rounded-full bg-blue-50 text-atlas-royal">${icon(iconName)}</span><h2 class="mt-5 text-lg font-bold">${title}</h2><p class="mt-2 text-[10px] text-atlas-muted">${text}</p><div class="mt-5">${button(action,"","primary",`id="${id}"`)}</div></div>`; }function openBookingDrawer(reference) {
-  $("#modal-root").innerHTML = `<div class="drawer-backdrop" data-close-modal><aside class="drawer" onclick="event.stopPropagation()">
-    <div class="flex items-start justify-between"><div><span class="eyebrow">DÉTAIL DE LA RÉSERVATION</span><h2 class="mt-2 text-xl font-bold">${reference}</h2></div><button class="icon-button" data-close-modal>${icon("x")}</button></div>
-    <div class="mt-3 flex gap-2 border-b border-atlas-border pb-5">${badge("Confirmée","success")}${badge("Paiement reçu","success")}</div>
-    <h3 class="mb-3 mt-5 text-xs font-bold">Informations client</h3>
-    <div class="flex gap-3 rounded-xl bg-gray-50 p-4"><span class="grid h-10 w-10 place-items-center rounded-lg bg-atlas-amber text-xs font-bold text-atlas-navy">SM</span><div><strong class="block text-[10px]">Sofia Martin</strong><span class="mt-1 block text-[8px] text-atlas-muted">+33 6 12 34 56 78</span><span class="mt-1 block text-[8px] text-atlas-muted">sofia.martin@email.fr</span></div></div>
-    <h3 class="mb-3 mt-5 text-xs font-bold">Votre prestation</h3>
-    <div class="flex gap-3 rounded-xl border border-atlas-border p-3"><img src="${images.hotel}" class="h-28 w-28 rounded-lg object-cover"><div>${badge("Bundle Week-end Nord","purple")}<strong class="mt-2 block text-[10px]">Riad Atlas — Chambre Safran</strong><p class="mt-2 text-[8px] text-atlas-muted">12/10/2026 → 15/10/2026 · 3 nuits</p><p class="mt-1 text-[8px] text-atlas-muted">1 chambre · 2 adultes</p><b class="mt-3 block text-xs text-atlas-royal">2 670,00 MAD</b></div></div>
-    <h3 class="mb-3 mt-5 text-xs font-bold">Historique</h3>
-    <div class="space-y-4 border-l border-gray-300 pl-4 text-[9px]"><div><strong>Réservation confirmée</strong><small class="mt-1 block text-[7px] text-atlas-muted">06/10/2026 à 10:42</small></div><div><strong>Paiement reçu</strong><small class="mt-1 block text-[7px] text-atlas-muted">06/10/2026 à 10:41</small></div><div><strong>Réservation créée</strong><small class="mt-1 block text-[7px] text-atlas-muted">06/10/2026 à 10:40</small></div></div>
-    <div class="mt-5 flex gap-2 rounded-lg bg-blue-50 p-3 text-[8px] text-blue-800">${icon("lock")}La validation et l’annulation sont gérées par un agent Atlas Voyage.</div>
-    <div class="mt-4">${button("Imprimer le voucher","printer","secondary",'class="w-full"')}</div>
-  </aside></div>`;
-  lucide.createIcons();
-}
+function emptyState(iconName,title,text,action,id) { return `<div class="card py-20 text-center"><span class="mx-auto grid h-16 w-16 place-items-center rounded-full bg-blue-50 text-atlas-royal">${icon(iconName)}</span><h2 class="mt-5 text-lg font-bold">${title}</h2><p class="mt-2 text-[13px] text-atlas-muted">${text}</p><div class="mt-5">${button(action,"","primary",`id="${id}"`)}</div></div>`; }
 function showModal(title, content) {
   $("#modal-root").innerHTML = `<div class="modal-backdrop" data-close-modal><div class="modal-box" onclick="event.stopPropagation()"><div class="mb-4 flex items-center justify-between border-b border-atlas-border pb-3"><h2 class="text-base font-bold">${title}</h2><button class="icon-button" data-close-modal>${icon("x")}</button></div>${content}</div></div>`;
   lucide.createIcons();
@@ -809,15 +1241,16 @@ function closeModal() { $("#modal-root").innerHTML = ""; }
 let toastTimer;
 function toast(title, text, tone = "success") {
   const error = tone === "error";
-  $("#toast-root").innerHTML = `<div class="toast"><span class="icon-box ${error ? "bg-red-100 text-red-600" : "bg-green-100 text-green-600"}">${icon(error ? "circle-x" : "check")}</span><div><strong class="block text-[10px]">${esc(title)}</strong><p class="mt-1 text-[8px] text-atlas-muted">${esc(text)}</p></div></div>`;
+  $("#toast-root").innerHTML = `<div class="toast"><span class="icon-box ${error ? "bg-red-100 text-red-600" : "bg-green-100 text-green-600"}">${icon(error ? "circle-x" : "check")}</span><div><strong class="block text-[13px]">${esc(title)}</strong><p class="mt-1 text-[12px] text-atlas-muted">${esc(text)}</p></div></div>`;
   lucide.createIcons();
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => $("#toast-root").innerHTML = "", error ? 4500 : 2800);
 }
 
 function renderTickets() {
-  pageContent.innerHTML = '<div id="tickets-module"></div>';
+  pageContent.innerHTML = `${pageHeader("Assistance", "Tickets de support", "Échangez avec l’équipe Atlas Voyage pour toute question sur vos offres ou vos réservations.", `<button type="button" class="btn btn-primary" id="supplier-new-ticket">${icon("plus")} Nouveau ticket</button>`)}<div id="tickets-module" class="embedded-module"></div>`;
   TicketsUI.supplier(document.getElementById("tickets-module"));
+  $("#supplier-new-ticket").addEventListener("click", () => document.querySelector("#tickets-module #btn-create-ticket")?.click());
 }
 
 const supplierPages = {
@@ -826,6 +1259,8 @@ const supplierPages = {
   "new-offer": renderOfferForm,
   inventory: renderInventory,
   bookings: renderBookings,
+  reception: renderReception,
+  reviews: renderReviews,
   tickets: renderTickets,
   notifications: renderNotifications,
   profile: renderProfile,
@@ -854,8 +1289,6 @@ document.addEventListener("click", event => {
   if (pageButton) { if (pageButton.dataset.page === "new-offer") startNewOffer(); navigate(pageButton.dataset.page); return; }
   const viewButton = event.target.closest(".offer-view");
   if (viewButton) { state.offerView = viewButton.dataset.view; renderOffers(); lucide.createIcons(); return; }
-  const booking = event.target.closest(".booking-row");
-  if (booking) { openBookingDrawer(booking.dataset.booking); return; }
   const type = event.target.closest(".type-card");
   if (type) { if (!state.editingId) { const previous=state.offerDraft.type; state.offerDraft.type = type.dataset.type; if (previous !== "FLIGHT" && state.offerDraft.type === "FLIGHT") { state.offerDraft.cityId=""; state.offerDraft.cityName=""; state.offerDraft.cityLatitude=""; state.offerDraft.cityLongitude=""; } renderOfferForm(); lucide.createIcons(); } return; }
   const profileTab = event.target.closest(".profile-tab");
@@ -863,7 +1296,7 @@ document.addEventListener("click", event => {
   const switchButton = event.target.closest(".switch");
   if (switchButton && !switchButton.disabled) switchButton.classList.toggle("on");
   if (event.target.closest("[data-close-modal]")) closeModal();
-  if (event.target.closest("#clear-offer-filters")) { $("#offer-search").value = ""; $("#offer-type-filter").value = ""; $("#offer-status-filter").value = ""; $("#offer-sort").value = "recent"; renderOfferResults(); }
+  if (event.target.closest("#clear-offer-filters")) { $("#offer-search").value = ""; if ($("#offer-type-filter")) $("#offer-type-filter").value = ""; $("#offer-status-filter").value = ""; $("#offer-sort").value = "recent"; renderOfferResults(); }
 
 });
 
@@ -888,6 +1321,32 @@ function onDraftInput(event) {
   if (availabilityInput) {
     const period = state.offerDraft.availabilities[Number(availabilityInput.dataset.availabilityIndex)];
     period[availabilityInput.dataset.availabilityKey] = availabilityInput.value;
+    return;
+  }
+  const periodInput = event.target.closest("[data-room-period]");
+  if (periodInput) {
+    const [i, j] = periodInput.dataset.roomPeriod.split(":").map(Number);
+    const period = state.offerDraft.roomTypes?.[i]?.availabilities?.[j];
+    if (period) period[periodInput.dataset.roomPeriodKey] = periodInput.value;
+    return;
+  }
+  const roomAmenity = event.target.closest("[data-room-amenity]");
+  if (roomAmenity) {
+    if (event.type !== "change") return;
+    const rt = state.offerDraft.roomTypes?.[Number(roomAmenity.dataset.roomAmenity)];
+    if (rt) {
+      const set = new Set(rt.amenities || []);
+      roomAmenity.checked ? set.add(roomAmenity.value) : set.delete(roomAmenity.value);
+      rt.amenities = [...set];
+    }
+    return;
+  }
+  const hotelAmenity = event.target.closest("[data-hotel-amenity]");
+  if (hotelAmenity) {
+    if (event.type !== "change") return;
+    const set = new Set(state.offerDraft.hotelAmenities || []);
+    hotelAmenity.checked ? set.add(hotelAmenity.value) : set.delete(hotelAmenity.value);
+    state.offerDraft.hotelAmenities = [...set];
     return;
   }
   const roomTypeInput = event.target.closest("[data-room-type-index]");
@@ -991,18 +1450,9 @@ document.addEventListener("click", async event => {
 
   if (target.closest("#add-room-type")) {
     state.offerDraft.roomTypes = state.offerDraft.roomTypes || [];
-    state.offerDraft.roomTypes.push({
-      name: "Chambre Standard",
-      description: "Chambre confortable avec salle de bain privée",
-      maxAdults: 2,
-      maxChildren: 0,
-      totalRooms: 3,
-      pricePerNight: 800,
-      mealPlan: "ROOM_ONLY",
-      roomSizeSqm: 25,
-      bedType: "1 lit Queen",
-      active: true
-    });
+    const fresh = defaultRoomType();
+    fresh.name = `Chambre ${state.offerDraft.roomTypes.length + 1}`;
+    state.offerDraft.roomTypes.push(fresh);
     const rtList = $("#room-types-list");
     if (rtList) rtList.innerHTML = hotelRoomTypeFields();
     if (window.lucide) lucide.createIcons();
@@ -1010,6 +1460,24 @@ document.addEventListener("click", async event => {
     if (prices.length) state.offerDraft.basePrice = Math.min(...prices);
     updateOfferPreview();
     return;
+  }
+  const addRoomPeriod = target.closest("[data-add-room-period]");
+  if (addRoomPeriod) {
+    const i = Number(addRoomPeriod.dataset.addRoomPeriod);
+    const rt = state.offerDraft.roomTypes[i];
+    const periods = rt.availabilities = rt.availabilities || [];
+    // La nouvelle période commence là où finit la dernière (aucun chevauchement par défaut).
+    const lastEnd = periods.map(p => p.endDate).filter(Boolean).sort().pop();
+    const start = lastEnd && lastEnd > isoDate(1) ? lastEnd : isoDate(1);
+    const end = new Date(start); end.setMonth(end.getMonth() + 3);
+    periods.push({ ...defaultRoomPeriod(Number(rt.totalRooms) || 1), startDate: start, endDate: end.toISOString().slice(0, 10) });
+    $(`#room-periods-${i}`).innerHTML = roomPeriodFields(i); lucide.createIcons(); return;
+  }
+  const removeRoomPeriod = target.closest("[data-remove-room-period]");
+  if (removeRoomPeriod) {
+    const [i, j] = removeRoomPeriod.dataset.removeRoomPeriod.split(":").map(Number);
+    state.offerDraft.roomTypes[i].availabilities.splice(j, 1);
+    $(`#room-periods-${i}`).innerHTML = roomPeriodFields(i); lucide.createIcons(); return;
   }
   const removeRoomType = target.closest("[data-remove-room-type]");
   if (removeRoomType) {
@@ -1107,7 +1575,7 @@ document.addEventListener("click", async event => {
   const del = target.closest("[data-delete-offer]");
   if (del) {
     const offer = find(del.dataset.deleteOffer);
-    showModal("Supprimer l’offre ?", `<p class="text-[10px] leading-5 text-atlas-muted">« ${esc(offer.title)} » sera supprimée définitivement. Cette action est irréversible.</p><div class="mt-5 flex justify-end gap-2">${button("Annuler", "", "ghost", "data-close-modal")}${button("Supprimer", "trash-2", "danger", `id="confirm-delete-offer" data-id="${offer.id}"`)}</div>`);
+    showModal("Supprimer l’offre ?", `<p class="text-[13px] leading-5 text-atlas-muted">« ${esc(offer.title)} » sera supprimée définitivement. Cette action est irréversible.</p><div class="mt-5 flex justify-end gap-2">${button("Annuler", "", "ghost", "data-close-modal")}${button("Supprimer", "trash-2", "danger", `id="confirm-delete-offer" data-id="${offer.id}"`)}</div>`);
     return;
   }
 
@@ -1121,7 +1589,7 @@ document.addEventListener("click", async event => {
       toast("Offre supprimée", `« ${offer.title} » a été supprimée.`);
     } catch (err) {
       closeModal();
-      showModal("Suppression impossible", `<div class="flex gap-3 rounded-lg bg-red-50 p-4 text-red-700">${icon("circle-x")}<p class="text-[9px] leading-4">${esc(err.message)}</p></div><div class="mt-5 flex justify-end gap-2">${button("Fermer", "", "ghost", "data-close-modal")}${button("Désactiver à la place", "", "danger", `data-deactivate-offer="${offer.id}"`)}</div>`);
+      showModal("Suppression impossible", `<div class="flex gap-3 rounded-lg bg-red-50 p-4 text-red-700">${icon("circle-x")}<p class="text-[12px] leading-4">${esc(err.message)}</p></div><div class="mt-5 flex justify-end gap-2">${button("Fermer", "", "ghost", "data-close-modal")}${button("Désactiver à la place", "", "danger", `data-deactivate-offer="${offer.id}"`)}</div>`);
     }
     return;
   }
@@ -1201,6 +1669,8 @@ if (window.I18n) {
     state.supplier = await api.get("/api/auth/me");
     if (state.supplier.role !== "SUPPLIER") throw new Error("Ce compte n’est pas un compte fournisseur.");
     if (!state.supplier.supplierCategory) throw new Error("Aucune spécialité n’est affectée à ce fournisseur. Affectez-lui une catégorie depuis l’administration.");
+    window.AtlasSupplierCategory = state.supplier.supplierCategory; // lu par BookingsUI (vue hôtelière)
+    document.querySelectorAll("[data-hotel-only]").forEach(el => { el.hidden = state.supplier.supplierCategory !== "HOTEL"; });
     showSupplierIdentity();
     if (state.supplier.supplierCategory && state.offerDraft) state.offerDraft.type = state.supplier.supplierCategory;
     navigate(requestedPage in supplierPages ? requestedPage : "dashboard");

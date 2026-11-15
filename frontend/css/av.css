@@ -4,6 +4,9 @@
 
 @layer reset, tokens, base, components, utilities, legacy;
 
+/* Réinitialisation Tailwind (preflight), compilée dans tw-base.css : couche la plus faible. */
+@import url("./tw-base.css") layer(reset);
+
 @import url("./design-system/tokens.css") layer(tokens);
 @import url("./design-system/themes.css") layer(tokens);
 @import url("./design-system/base.css") layer(base);

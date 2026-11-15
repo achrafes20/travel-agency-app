@@ -2,6 +2,16 @@
 
 Interface **HTML / CSS / JavaScript vanilla** (sans framework), conforme au cahier des charges.
 
+## Design system
+
+- **Tailwind CSS 3.4** : sources dans `css/tailwind/`, compilées dans `css/app.css` (chargée en dernier sur chaque page) et `css/tw-base.css` (réinitialisation, importée par `av.css` dans la couche de plus faible priorité). Commandes : `npm run css:watch` / `npm run css:build` depuis la racine.
+- **Structure commune des 4 espaces** : classes `av-topbar`, `av-sidebar`, `av-nav-item`, `av-main`, `av-dropdown`, `av-avatar` (`css/tailwind/shell.css`). Responsive : sous 1 024 px le menu passe en mode icônes.
+- **Composants communs** (`css/tailwind/components.css`) : boutons (`.btn` / `.button` + `-primary`, `-outline`, `-ghost`, `-danger`…), cartes, badges et statuts, KPI, tableaux, pagination, formulaires, onglets, modales.
+- **Tableaux et pagination uniques** : tout tableau est placé dans une `.table-card` (en-têtes, lignes, survol et badges de statut identiques partout) et paginé avec `AtlasTablePagination` (`js/shared/pagination.js`) : `render({ page, totalPages, totalElements, size })`, `bind(conteneur, { onPage, onSize })`, et `slice(liste, page, size)` pour une liste déjà chargée. Les statuts utilisent `.badge-*`, `.bk-<STATUT>` ou `.ticket-status-*`, qui ont le même rendu.
+- **Police unique** : Plus Jakarta Sans (Noto Sans Arabic en RTL).
+- **Icônes** : Font Awesome 6 Free auto-hébergé (`vendor/fontawesome`), via `js/shared/icons.js` (`AtlasIcons.html(nom)`).
+- **Palette** : bleu Majorelle (`brand-*`) et ambre (`accent-*`) définis dans `tailwind.config.js` ; les anciennes variables de chaque espace (`--primary-900`, `--navy`, `--amber`…) pointent vers cette palette.
+
 ## Site public
 
 | Page | Fichier | Rôle |
@@ -47,7 +57,7 @@ Redirection : `agent.html` → `agent/index.html`. Navigation : `?page=bookings`
 | Entrée | Fichier | Rôle |
 |---|---|---|
 | **Shell admin** | `admin/index.html` | Dashboard, navigation, modules (UI maquette) |
-| Styles | `css/admin.css` | Styles de l’admin (Montserrat, layout) |
+| Styles | `css/admin.css` | Styles propres aux modules admin (structure générale : `css/tailwind/shell.css`) |
 | Logique | `admin/js/app.js` | Navigation SPA + API pour les utilisateurs et codes promo |
 
 Réservé au rôle `ADMIN` (comme les pages `pages/admin/`).

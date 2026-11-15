@@ -71,10 +71,11 @@ const StatsUI = (() => {
   renderChart(canvas,{type,data:{labels:names,datasets:[{label,data:values,backgroundColor:type==="doughnut"?colors:"#1965c4",borderColor:"#0b4fa8",borderWidth:1,tension:.3,fill:type==="line"}]},
    options:{plugins:{legend:{display:type==="doughnut",position:"bottom"}},...(type==="doughnut"?{}:{scales:{y:{beginAtZero:true}}})}});
  }
- function bookingTable(card,rows,role){
-  table(card,["Réservation","Client","Date de service","Statut","Montant TTC"],rows,b=>[
+ function bookingTable(card,rows,role,stays=false){
+  const client=role!=="CLIENT";
+  table(card,["Réservation",...(client?["Client"]:[]),stays?"Arrivée":"Date de service","Statut","Montant TTC"],rows,b=>[
    link(role,role==="CLIENT"?"reservation":role==="AGENT"?"booking":"bookings",b.reference,role==="ADMIN"||role==="SUPPLIER"?undefined:b.id),
-   b.clientName,time(b.serviceStartAt),labels[b.status]||b.status,money(b.total)],"Aucune réservation sur cette période.");
+   ...(client?[b.clientName]:[]),stays&&b.serviceStartAt?new Date(b.serviceStartAt).toLocaleDateString("fr-FR",{weekday:"short",day:"numeric",month:"short",year:"numeric"}):time(b.serviceStartAt),el("span","bk-badge bk-"+b.status,labels[b.status]||b.status),money(b.total)],"Aucune réservation sur cette période.");
  }
  function activities(card,items){
   if(!items.length){empty(card,"Aucune activité récente à afficher.");return;}
@@ -91,13 +92,37 @@ const StatsUI = (() => {
   const destinations=panel("Destinations les plus réservées");table(destinations,["Ville","Réservations","CA TTC"],data.topDestinations,d=>[d.name,number(d.bookings),money(d.revenue)],"Aucune destination réservée sur cette période.");lists.append(destinations);
   const offers=panel("Offres les plus réservées");table(offers,["Offre","Type","Ville","Réservations","CA TTC"],data.topOffers,o=>[o.title,labels[o.type]||o.type,o.city,number(o.bookings),money(o.revenue)],"Aucune offre confirmée sur cette période.");lists.append(offers);
  }
+ const day=value=>value?new Date(value+"T00:00:00").toLocaleDateString("fr-FR",{weekday:"short",day:"numeric",month:"short"}):"—";
+ const plural=(n,word)=>n+" "+word+(n>1?"s":"");
  function supplier(data,blocks){
+  const h=data.hotel;
   kpi(blocks[0],"Revenu de mes prestations",data.revenue,money);kpi(blocks[0],"Réservations de la période",data.bookings);
-  metric(blocks[0],"Panier moyen",data.bookings.value>0?data.revenue.value/data.bookings.value:null,v=>v===null?"—":money(v));
-  metric(blocks[0],"Offres actives",data.offers.active+" sur "+(data.offers.active+data.offers.inactive),String);
+  if(data.hotel){
+   blocks[0].classList.add("st-kpis--six");
+   // Hôtelier : occupation à venir et arrivées imminentes plutôt que panier moyen / offres actives
+   const occ=metric(blocks[0],"Taux d’occupation · 30 prochains jours",h.occupancyRate,v=>new Intl.NumberFormat("fr-FR",{maximumFractionDigits:1}).format(Number(v||0))+" %");
+   occ.append(el("small","st-muted",h.roomNightsAvailable?number(h.roomNightsSold)+" nuitées vendues sur "+number(h.roomNightsAvailable)+" ouvertes":"Aucune chambre ouverte à la vente sur cette période"));
+   const meter=el("div","st-meter");const fill=el("span");fill.style.width=Math.min(100,Number(h.occupancyRate||0))+"%";meter.append(fill);occ.append(meter);
+   const arr=metric(blocks[0],"Arrivées · 7 prochains jours",h.arrivalsNext7Days);arr.append(link("SUPPLIER","reception","Ouvrir la réception"));
+   const adr=metric(blocks[0],"Prix moyen par nuit vendue",h.averageDailyRate,money);adr.append(el("small","st-muted","Revenu des nuits vendues ÷ nuits vendues (30 prochains jours)"));
+   const revpar=metric(blocks[0],"Revenu par chambre disponible",h.revPar,money);revpar.append(el("small","st-muted","RevPAR : revenu ÷ chambres ouvertes à la vente"));
+  }else{
+   metric(blocks[0],"Panier moyen",data.bookings.value>0?data.revenue.value/data.bookings.value:null,v=>v===null?"—":money(v));
+   metric(blocks[0],"Offres actives",data.offers.active+" sur "+(data.offers.active+data.offers.inactive),String);
+  }
   const revenue=panel("Vos revenus sur six mois","Somme des prix de vos lignes confirmées ou terminées, avant la promotion globale du panier");
   chart(revenue,"bar",data.revenueSixMonths.map(p=>p.label),data.revenueSixMonths.map(p=>p.revenue),"Revenus fournisseur en MAD");blocks[1].append(revenue);
-  const recent=panel("Dernières réservations reçues");bookingTable(recent,data.recentBookings,"SUPPLIER");blocks[1].append(recent);blocks[1].classList.add("st-split");
+  const recent=panel("Dernières réservations reçues");bookingTable(recent,data.recentBookings,"SUPPLIER",Boolean(data.hotel));blocks[1].append(recent);blocks[1].classList.add("st-split");
+  if(data.hotel){
+   const occ=panel("Occupation des 30 prochains jours","Part des chambres ouvertes déjà vendues, nuit par nuit");occ.classList.add("st-wide");
+   chart(occ,"bar",(h.nights||[]).map(n=>new Date(n.date+"T00:00:00").toLocaleDateString("fr-FR",{day:"numeric",month:"short"})),(h.nights||[]).map(n=>n.available?Math.round(n.sold*1000/n.available)/10:0),"Taux d’occupation (%)");
+   (blocks[2]||blocks[1]).append(occ);
+   const next=panel("Prochaines arrivées","Séjours en attente ou confirmés débutant dans les 7 prochains jours");next.classList.add("st-wide");
+   table(next,["Réservation","Client","Chambre","Arrivée","Départ","Séjour","Statut"],data.hotel.upcomingArrivals,a=>[
+    link("SUPPLIER","bookings",a.reference),a.clientName,a.roomTypeName||a.hotel,day(a.checkInDate),day(a.checkOutDate),
+    plural(a.nights,"nuit")+" · "+plural(a.rooms,"chambre"),el("span","bk-badge bk-"+a.status,labels[a.status]||a.status)],"Aucune arrivée prévue dans les 7 prochains jours.");
+   next.append(link("SUPPLIER","reception","Ouvrir la réception"),document.createTextNode(" · "),link("SUPPLIER","inventory","Ouvrir le planning d’occupation"));(blocks[2]||blocks[1]).append(next);
+  }
  }
  function agent(data,blocks){
   kpi(blocks[0],"Réservations en attente · période",data.pendingBookings);

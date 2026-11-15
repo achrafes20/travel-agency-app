@@ -4,65 +4,15 @@
    Compatible espace client, fournisseur, agent et administrateur.
    ============================================================================= */
 
-/* ---- Variables et Badges ---- */
-.ticket-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 3px 8px;
-  border-radius: 9999px;
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 1.2;
-}
+/* ---- Badges : voir css/tailwind/components.css (.ticket-badge) ---- */
 
-.ticket-status-open {
-  background-color: #eff6ff;
-  color: #1d4ed8;
-  border: 1px solid #bfdbfe;
-}
 
-.ticket-status-in_progress {
-  background-color: #fffbeb;
-  color: #b45309;
-  border: 1px solid #fde68a;
-}
 
-.ticket-status-resolved {
-  background-color: #ecfdf5;
-  color: #047857;
-  border: 1px solid #a7f3d0;
-}
 
-.ticket-status-closed {
-  background-color: #f1f5f9;
-  color: #475569;
-  border: 1px solid #cbd5e1;
-}
 
-.ticket-priority-low {
-  background-color: #f8fafc;
-  color: #64748b;
-  border: 1px solid #e2e8f0;
-}
 
-.ticket-priority-medium {
-  background-color: #f0fdf4;
-  color: #15803d;
-  border: 1px solid #bbf7d0;
-}
 
-.ticket-priority-high {
-  background-color: #fff7ed;
-  color: #c2410c;
-  border: 1px solid #fed7aa;
-}
 
-.ticket-priority-urgent {
-  background-color: #fef2f2;
-  color: #b91c1c;
-  border: 1px solid #fecaca;
-}
 
 /* ---- Filtres et Barre d'actions ---- */
 .ticket-toolbar {

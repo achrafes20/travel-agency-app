@@ -25,35 +25,9 @@ const photos = {
 
 const bookings = [];
 
-const iconPaths = {
-  home: '<path d="m3 11 9-8 9 8"/><path d="M5 10v11h14V10M9 21v-7h6v7"/>',
-  plane: '<path d="m2 16 20-8-7 7 2 6-3 1-4-5-4 2Z"/><path d="m10 17-3 4"/>',
-  bed: '<path d="M2 20v-9h20v9M4 11V5h7a3 3 0 0 1 3 3v3"/><path d="M2 17h20"/>',
-  car: '<path d="m5 16 1-5 2-3h8l2 3 1 5"/><path d="M3 16h18v4h-3v-2H6v2H3Z"/>',
-  taxi: '<path d="M7 7h10l3 5v7H4v-7Z"/><path d="M9 7V4h6v3M4 14h16"/>',
-  compass: '<circle cx="12" cy="12" r="9"/><path d="m15 9-2 4-4 2 2-4Z"/>',
-  gift: '<rect x="3" y="8" width="18" height="13" rx="2"/><path d="M12 8v13M3 12h18"/>',
-  map: '<path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3Z"/><path d="M9 3v15M15 6v15"/>',
-  bell: '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/>',
-  cart: '<circle cx="9" cy="20" r="1"/><circle cx="18" cy="20" r="1"/><path d="M3 4h2l2.5 11h11l2-7H7"/>',
-  calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/>',
-  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
-  ticket: '<path d="M3 6h18v5a2 2 0 0 0 0 4v5H3v-5a2 2 0 0 0 0-4Z"/><path d="M13 8v2M13 14v2"/>',
-  search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',
-  arrow: '<path d="M5 12h14M14 7l5 5-5 5"/>',
-  check: '<path d="m5 12 4 4L19 6"/>',
-  shield: '<path d="M12 3 4 6v5c0 5 3.4 8.6 8 10 4.6-1.4 8-5 8-10V6Z"/><path d="m8 12 3 3 5-6"/>',
-  menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
-  help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.6 2.6 0 1 1 3.5 2.5c-1 .4-1 1-1 2M12 17h.01"/>',
-  trash: '<path d="M4 7h16M9 7V4h6v3M7 7l1 14h8l1-14"/>',
-  plus: '<path d="M12 5v14M5 12h14"/>',
-  minus: '<path d="M5 12h14"/>',
-  download: '<path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 19v2h16v-2"/>',
-  heart: '<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>',
-};
 
-function icon(name, size = 20) {
-  return `<svg class="svg-icon" width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true">${iconPaths[name] || iconPaths.help}</svg>`;
+function icon(name, size) {
+  return AtlasIcons.html(name, "svg-icon", size);
 }
 
 function logo() {
@@ -69,29 +43,28 @@ function status(label, type = "success") {
   return `<span class="status ${type}"><i></i>${label}</span>`;
 }
 
-function header() {
+function header(withMenuToggle = false) {
   const i18nSwitchers = window.AtlasCurrency ? window.AtlasCurrency.renderCurrencySwitcher() : '<span class="currency">MAD</span>';
 
-  return `<header>
-    <div class="topbar"><div class="header-inner">
-      ${logo()}
-      <div class="header-actions">
-        ${i18nSwitchers}
-        <button class="icon-label" data-page="panier">${icon("cart")}<span>Panier</span>${cartBadge("i")}</button>
-        <div class="relative"><button id="notification-toggle" class="round-action" aria-label="Notifications">${icon("bell")}</button><div id="notification-dropdown" hidden></div></div>
-        <div class="relative">
-          <button class="account" data-action="account"><span class="avatar">${esc(me.initials)}</span><span><small>Bonjour,</small><b>${esc(me.firstName)}</b></span><span>⌄</span></button>
-          <div id="account-menu" class="dropdown account-menu nav-user-menu">
-            <button data-page="dashboard">${icon("home",18)} Mon dashboard</button>
-            <button data-page="reservations">${icon("calendar",18)} Mes réservations</button>
-            <button data-page="favorites">${icon("heart",18)} Mes favoris</button>
-            <button data-page="tickets">${icon("ticket",18)} Mes tickets</button>
-            <button data-page="profil">${icon("user",18)} Mon profil</button>
-            <hr><button class="logout" data-action="logout">Déconnexion</button>
-          </div>
+  return `<header class="av-topbar">
+    <div class="av-topbar__brand">${withMenuToggle ? `<button type="button" class="av-iconbtn av-iconbtn--plain" data-action="sidebar-toggle" aria-label="${state.sidebarCollapsed ? "Déplier le menu" : "Replier le menu"}">${icon("menu")}</button>` : ""}${logo()}</div>
+    <div class="av-topbar__actions">
+      ${i18nSwitchers}
+      <button class="av-iconbtn" data-page="panier" aria-label="Panier" title="Panier">${icon("cart")}${cartBadge("i")}</button>
+      <div class="relative"><button id="notification-toggle" class="av-iconbtn" aria-label="Notifications">${icon("bell")}</button><div id="notification-dropdown" class="av-dropdown av-dropdown--wide" hidden></div></div>
+      <span class="av-topbar__divider"></span>
+      <div class="relative">
+        <button class="av-account" data-action="account" aria-haspopup="true"><span class="av-avatar">${esc(me.initials)}</span><span><strong>${esc(me.fullName)}</strong><small>Espace client</small></span>${icon("chevron-down")}</button>
+        <div id="account-menu" class="av-dropdown nav-user-menu">
+          <button data-page="dashboard">${icon("home")} Mon tableau de bord</button>
+          <button data-page="reservations">${icon("calendar")} Mes réservations</button>
+          <button data-page="favorites">${icon("heart")} Mes favoris</button>
+          <button data-page="tickets">${icon("ticket")} Mes tickets</button>
+          <button data-page="profil">${icon("user")} Mon profil</button>
+          <hr><button class="logout" data-action="logout">${icon("logout")} Déconnexion</button>
         </div>
       </div>
-    </div></div>
+    </div>
   </header>`;
 }
 
@@ -104,16 +77,17 @@ function sidebar(active) {
     ["ticket","Mes tickets","tickets"],
     ["user","Mon profil","profil"]
   ];
-  return `<aside class="sidebar">
-    <div class="side-top"><button type="button" class="side-toggle" data-action="sidebar-toggle" aria-label="${state.sidebarCollapsed ? "Déplier le menu" : "Replier le menu"}">${icon("menu", 20)}</button></div>
-    <div class="side-user"><span class="avatar big">${esc(me.initials)}</span><div><b>${esc(me.fullName)}</b><small>Compte client</small></div></div>
-    <div class="side-label">MON ESPACE</div>
-    ${items.map(([name,label,page]) => `<button class="${active === page ? "active" : ""}" data-page="${page}" title="${label}">${icon(name,19)}<i class="side-text">${label}</i>${page === "panier" ? cartBadge("span") : ""}</button>`).join("")}
+  return `<aside class="av-sidebar${state.sidebarCollapsed ? " collapsed" : ""}">
+    <p class="av-sidebar__label">Espace client</p>
+    <div class="av-sidebar__profile"><span class="av-avatar">${esc(me.initials)}</span><div><strong>${esc(me.fullName)}</strong><small>Compte client</small></div></div>
+    <nav class="av-sidebar__nav">
+    ${items.map(([name,label,page]) => `<button class="av-nav-item ${active === page ? "active" : ""}" data-page="${page}" title="${label}">${icon(name)}<span>${label}</span>${page === "panier" ? cartBadge("b") : ""}</button>`).join("")}
+    </nav>
   </aside>`;
 }
 
 function shell(content, active = state.page) {
-  return `${header()}<div class="client-layout static-page${state.sidebarCollapsed ? " collapsed" : ""}">${sidebar(active)}<main class="client-main">${content}</main></div>`;
+  return `${header(true)}<div class="client-layout${state.sidebarCollapsed ? " collapsed" : ""}">${sidebar(active)}<main class="client-main av-main${state.sidebarCollapsed ? " expanded" : ""}">${content}</main></div>`;
 }
 
 function dashboard() { return shell('<div id="stats-module"></div>',"dashboard");
@@ -518,13 +492,13 @@ async function initFavorites(container, page = 0) {
       content.innerHTML = `
         <div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;padding:48px 24px;text-align:center;max-width:560px;margin:32px auto">
           <div style="width:64px;height:64px;border-radius:50%;background:#fff1f2;color:#e11d48;display:inline-flex;align-items:center;justify-content:center;margin-bottom:16px">
-            <svg viewBox="0 0 24 24" width="32" height="32" stroke="currentColor" stroke-width="2" fill="none"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>
+            <i class="av-icon fa-regular fa-heart" style="font-size:32px" aria-hidden="true"></i>
           </div>
           <h2 style="font-size:20px;font-weight:700;color:#0f172a;margin:0 0 8px">Vous n'avez aucun favori pour le moment</h2>
           <p style="color:#64748b;font-size:14px;line-height:1.5;margin:0 0 24px">Explorez notre catalogue d'hôtels, de vols et d'excursions, et cliquez sur le cœur d'une offre pour l'enregistrer ici.</p>
           <a href="../catalogue.html" class="btn btn-primary" style="display:inline-flex;align-items:center;gap:8px;text-decoration:none">
             <span>Explorer les offres</span>
-            <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none"><path d="M5 12h14M14 7l5 5-5 5"/></svg>
+            <i class="av-icon fa-solid fa-arrow-right" style="font-size:14px" aria-hidden="true"></i>
           </a>
         </div>
       `;
@@ -548,7 +522,7 @@ async function initFavorites(container, page = 0) {
           <div style="position:relative;height:180px;background:#f1f5f9;overflow:hidden">
             <img src="${esc(img)}" alt="${esc(item.title)}" style="width:100%;height:100%;object-fit:cover" onerror="this.src='../images/marrakech.jpg'">
             <button type="button" class="fav-remove-btn" data-remove-fav="${item.offerId}" title="Retirer des favoris" style="position:absolute;top:10px;right:10px;width:34px;height:34px;border-radius:50%;background:#ffffff;border:1px solid #e2e8f0;display:flex;align-items:center;justify-content:center;cursor:pointer;color:#e11d48;box-shadow:0 2px 4px rgba(0,0,0,0.1)">
-              <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="#e11d48"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>
+              <i class="av-icon fa-solid fa-heart text-rose-600" style="font-size:15px" aria-hidden="true"></i>
             </button>
           </div>
           <div style="padding:16px;flex:1;display:flex;flex-direction:column">
@@ -562,7 +536,7 @@ async function initFavorites(container, page = 0) {
               </div>
               <a href="../offre.html?id=${item.offerId}" style="display:inline-flex;align-items:center;gap:4px;padding:6px 12px;border-radius:6px;background:#081b45;color:#fff;font-size:13px;font-weight:600;text-decoration:none">
                 <span>Voir</span>
-                <svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2" fill="none"><path d="M5 12h14M14 7l5 5-5 5"/></svg>
+                <i class="av-icon fa-solid fa-arrow-right" style="font-size:13px" aria-hidden="true"></i>
               </a>
             </div>
           </div>
@@ -709,6 +683,8 @@ document.addEventListener("click", (event) => {
   if (action === "sidebar-toggle") {
     state.sidebarCollapsed = !state.sidebarCollapsed;
     document.querySelector(".client-layout")?.classList.toggle("collapsed", state.sidebarCollapsed);
+    document.querySelector(".client-layout .av-sidebar")?.classList.toggle("collapsed", state.sidebarCollapsed);
+    document.querySelector(".client-layout .av-main")?.classList.toggle("expanded", state.sidebarCollapsed);
     target.setAttribute("aria-label", state.sidebarCollapsed ? "Déplier le menu" : "Replier le menu");
   }
   if (action === "account") document.getElementById("account-menu")?.classList.toggle("open");

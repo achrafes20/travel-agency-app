@@ -26,5 +26,18 @@ services:
       - backend-work:/work
       - maven-cache:/root/.m2
 
+  # Recompile le CSS Tailwind (frontend/css/app.css) à chaque modification du HTML, du JS ou des sources CSS.
+  css:
+    image: node:22-alpine
+    working_dir: /app
+    command: sh -c "npm ci --no-audit --no-fund --ignore-scripts && npm run css:watch"
+    environment:
+      TAILWIND_POLL: "1"
+    volumes:
+      - .:/app
+      # node_modules Linux isolé de celui de l'hôte Windows
+      - css-node-modules:/app/node_modules
+
 volumes:
   backend-work:
+  css-node-modules:

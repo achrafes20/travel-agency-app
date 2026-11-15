@@ -25,6 +25,12 @@ public class PaymentQueries {
   User u=actor(userId);Payment p=payments.findById(id).orElseThrow(()->new BusinessException(ErrorCode.PAYMENT_NOT_FOUND,HttpStatus.NOT_FOUND,"Paiement introuvable"));
   accessible(u,p.getBooking());return PaymentResponse.from(p);
  }
+ /** Paiement espèces en attente d’une réservation (l’autorisation est vérifiée lors de l’encaissement). */
+ public Long pendingCashPaymentId(Long bookingId){
+  return payments.findByBookingIdOrderByIdAsc(bookingId).stream()
+   .filter(p->p.getMethod()==PaymentMethod.CASH_ON_ARRIVAL&&p.getStatus()==PaymentStatus.PENDING).map(Payment::getId).reduce((a,b)->b)
+   .orElseThrow(()->new BusinessException(ErrorCode.CASH_PAYMENT_NOT_ALLOWED,HttpStatus.CONFLICT,"Aucun paiement à l’arrivée en attente pour cette réservation"));
+ }
  public List<PaymentResponse> forBooking(Long userId,Long bookingId){
   User u=actor(userId);Booking b=bookings.findById(bookingId).orElseThrow(()->new BusinessException(ErrorCode.PAYMENT_NOT_FOUND,HttpStatus.NOT_FOUND,"Réservation introuvable"));
   accessible(u,b);return payments.findByBookingIdOrderByIdAsc(bookingId).stream().map(PaymentResponse::from).toList();

@@ -29,7 +29,14 @@ public final class StatsDtos {
   List<PromoWatch> promoCodes,List<Alert> alerts){}
  public record Supplier(String period,LocalDate from,LocalDate to,OffsetDateTime generatedAt,String timezone,String currency,
   String fullName,OfferCounts offers,Kpi bookings,Kpi bookingsThisMonth,Kpi revenue,List<Point> revenueSixMonths,
-  AvailabilityStats availabilityChecks,List<RecentBooking> recentBookings,List<Activity> recentActivity){}
+  AvailabilityStats availabilityChecks,List<RecentBooking> recentBookings,List<Activity> recentActivity,HotelStats hotel){}
+ /** Indicateurs d'un fournisseur hôtelier : occupation sur la période, nuitées vendues, arrivées imminentes. */
+ public record HotelStats(BigDecimal occupancyRate,long roomNightsSold,long roomNightsAvailable,long arrivalsNext7Days,List<Arrival> upcomingArrivals,
+  BigDecimal averageDailyRate,BigDecimal revPar,List<NightOccupancy> nights){}
+ /** Occupation d'une nuit : chambres vendues / chambres ouvertes. */
+ public record NightOccupancy(LocalDate date,long sold,long available){}
+ public record Arrival(Long bookingId,String reference,String clientName,String hotel,String roomTypeName,LocalDate checkInDate,LocalDate checkOutDate,
+  int nights,int rooms,String status){}
  public record Agent(String period,LocalDate from,LocalDate to,OffsetDateTime generatedAt,String timezone,String currency,
   Kpi pendingBookings,long cashPendingCount,BigDecimal cashPendingAmount,TicketStats tickets,Kpi bookingsToday,
   List<RecentBooking> recentBookings,List<CashPayment> upcomingPayments){}

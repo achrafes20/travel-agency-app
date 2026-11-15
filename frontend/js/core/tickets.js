@@ -113,7 +113,7 @@ const TicketsUI = (() => {
             <h1 class="text-2xl font-bold text-slate-800">Mes tickets de support</h1>
             <p class="text-sm text-slate-500">Échangez directement avec notre équipe locale pour toute question.</p>
           </div>
-          <button type="button" class="btn btn-primary px-4 py-2 bg-sky-600 text-white rounded-lg font-semibold hover:bg-sky-700 transition" id="btn-create-ticket">
+          <button type="button" class="btn btn-primary" id="btn-create-ticket">
             + Nouveau ticket
           </button>
         </div>
@@ -173,7 +173,7 @@ const TicketsUI = (() => {
               ${Object.entries(CATEGORIES).map(([k, v]) => `<option value="${esc(k)}" ${state.category === k ? "selected" : ""}>${esc(v)}</option>`).join("")}
             </select>
           </div>
-          <button type="button" class="btn btn-outline text-sm px-3 py-1.5 border border-slate-300 rounded-lg hover:bg-slate-50" id="client-filter-reset">Réinitialiser</button>
+          <button type="button" class="btn btn-outline btn-sm" id="client-filter-reset">Réinitialiser</button>
         </div>
 
         <div id="client-tickets-content"></div>
@@ -233,7 +233,7 @@ const TicketsUI = (() => {
         listContainer.innerHTML = `
           <div class="ticket-error-state">
             <p><strong>Erreur :</strong> ${esc(state.error)}</p>
-            <button type="button" class="btn btn-primary mt-3 px-4 py-2 bg-red-600 text-white rounded-lg" id="btn-retry-client">Réessayer</button>
+            <button type="button" class="btn btn-danger mt-3" id="btn-retry-client">Réessayer</button>
           </div>
         `;
         listContainer.querySelector("#btn-retry-client").onclick = loadData;
@@ -247,7 +247,7 @@ const TicketsUI = (() => {
               <span class="ticket-empty-icon">✉</span>
               <h4>Aucun ticket de support</h4>
               <p>Vous n'avez pas de ticket correspondant à vos critères actuels.</p>
-              <button type="button" class="btn btn-primary px-4 py-2 bg-sky-600 text-white rounded-lg" id="btn-empty-new-ticket">Ouvrir une nouvelle demande</button>
+              <button type="button" class="btn btn-primary" id="btn-empty-new-ticket">Ouvrir une nouvelle demande</button>
             </div>
           </div>
         `;
@@ -280,7 +280,7 @@ const TicketsUI = (() => {
 
       listContainer.innerHTML = `
         <div class="ticket-table-wrapper">
-          <table class="ticket-table">
+          <div class="table-wrap"><table class="ticket-table">
             <thead>
               <tr>
                 <th>Référence</th>
@@ -295,15 +295,8 @@ const TicketsUI = (() => {
             <tbody>
               ${rows}
             </tbody>
-          </table>
-          <div class="flex items-center justify-between p-4 border-t border-slate-200 text-xs text-slate-600">
-            <span>Affichage de ${state.tickets.length} sur ${state.total} ticket(s)</span>
-            <div class="flex items-center gap-2">
-              <button type="button" class="btn btn-outline px-2 py-1 border rounded disabled:opacity-50" id="btn-page-prev" ${state.page === 0 ? "disabled" : ""}>Précédent</button>
-              <span>Page ${state.page + 1} / ${totalPages}</span>
-              <button type="button" class="btn btn-outline px-2 py-1 border rounded disabled:opacity-50" id="btn-page-next" ${state.page >= totalPages - 1 ? "disabled" : ""}>Suivant</button>
-            </div>
-          </div>
+          </table></div>
+          ${AtlasTablePagination.render({ page: state.page, totalPages, totalElements: state.total, size: state.size })}
         </div>
       `;
 
@@ -312,10 +305,10 @@ const TicketsUI = (() => {
         tr.onclick = () => openTicketDetail(tr.dataset.ticketId);
       });
 
-      const prevBtn = listContainer.querySelector("#btn-page-prev");
-      if (prevBtn) prevBtn.onclick = () => { if (state.page > 0) { state.page--; loadData(); } };
-      const nextBtn = listContainer.querySelector("#btn-page-next");
-      if (nextBtn) nextBtn.onclick = () => { if (state.page < totalPages - 1) { state.page++; loadData(); } };
+      AtlasTablePagination.bind(listContainer, {
+        onPage: page => { if (page >= 0 && page < totalPages) { state.page = page; loadData(); } },
+        onSize: size => { state.size = size; state.page = 0; loadData(); }
+      });
     }
 
     async function openTicketDetail(ticketId) {
@@ -396,7 +389,7 @@ const TicketsUI = (() => {
                 <textarea class="ticket-reply-textarea" id="client-reply-text" placeholder="Écrivez votre message ici..." required minlength="1" maxlength="5000"></textarea>
                 <div class="ticket-reply-controls">
                   <span class="text-xs text-slate-400" id="reply-char-count">0 / 5000</span>
-                  <button type="submit" class="btn btn-primary px-4 py-2 bg-sky-600 text-white rounded-lg text-sm font-semibold hover:bg-sky-700 transition" id="btn-send-reply">
+                  <button type="submit" class="btn btn-primary btn-sm" id="btn-send-reply">
                     Envoyer ma réponse
                   </button>
                 </div>
@@ -535,8 +528,8 @@ const TicketsUI = (() => {
             </div>
           </div>
           <div class="ticket-modal-actions">
-            <button type="button" class="btn btn-outline px-4 py-2 border rounded-lg text-sm" id="btn-cancel-modal">Annuler</button>
-            <button type="submit" class="btn btn-primary px-4 py-2 bg-sky-600 text-white rounded-lg text-sm font-semibold hover:bg-sky-700 transition" id="btn-submit-ticket">Créer le ticket</button>
+            <button type="button" class="btn btn-outline btn-sm" id="btn-cancel-modal">Annuler</button>
+            <button type="submit" class="btn btn-primary btn-sm" id="btn-submit-ticket">Créer le ticket</button>
           </div>
         </form>
       </div>
@@ -614,7 +607,7 @@ const TicketsUI = (() => {
               <span class="eyebrow text-xs font-bold text-sky-600 uppercase tracking-wider">SUPPORT CLIENT</span>
               <h1 class="text-2xl font-bold text-slate-800">File de traitement des tickets</h1>
             </div>
-            <button type="button" class="btn btn-outline text-xs px-3 py-1.5 border rounded-lg hover:bg-slate-50" id="agent-btn-refresh">
+            <button type="button" class="btn btn-outline btn-sm" id="agent-btn-refresh">
               ↻ Actualiser
             </button>
           </div>
@@ -802,7 +795,7 @@ const TicketsUI = (() => {
                 <input type="checkbox" id="agent-toggle-internal" />
                 <span>Note interne (invisible pour le client)</span>
               </label>
-              <button type="submit" class="btn btn-primary px-4 py-2 bg-sky-600 text-white rounded-lg text-xs font-semibold hover:bg-sky-700 transition" id="agent-send-reply">
+              <button type="submit" class="btn btn-primary btn-sm" id="agent-send-reply">
                 Envoyer
               </button>
             </div>
@@ -846,7 +839,7 @@ const TicketsUI = (() => {
           <small>Agent assigné</small>
           <div class="flex items-center justify-between mt-1">
             <strong>${esc(t.assignee ? t.assignee.fullName : "Non assigné")}</strong>
-            ${!isAssignedToMe ? `<button type="button" class="btn btn-outline text-xs px-2 py-1 border rounded bg-sky-50 text-sky-700" id="btn-self-assign">Me l'assigner</button>` : ""}
+            ${!isAssignedToMe ? `<button type="button" class="btn btn-outline btn-sm" id="btn-self-assign">Me l'assigner</button>` : ""}
           </div>
 
           <hr />
@@ -979,7 +972,7 @@ const TicketsUI = (() => {
               <span class="eyebrow text-xs font-bold text-sky-600 uppercase tracking-wider">GESTION DU SUPPORT</span>
               <p class="text-sm text-slate-500">Supervisez l'ensemble des demandes clients, assignez des agents et gérez les priorités.</p>
             </div>
-            <button type="button" class="btn btn-outline text-xs px-3 py-1.5 border rounded-lg hover:bg-slate-50" id="admin-tickets-refresh">
+            <button type="button" class="btn btn-outline btn-sm" id="admin-tickets-refresh">
               ↻ Actualiser
             </button>
           </div>
@@ -1063,7 +1056,7 @@ const TicketsUI = (() => {
               ${state.users.map(u => `<option value="${u.id}" ${state.assigneeId === String(u.id) ? "selected" : ""}>${esc(u.fullName)} (${esc(u.role)})</option>`).join("")}
             </select>
           </div>
-          <button type="button" class="btn btn-outline text-xs px-3 py-1.5 border rounded-lg hover:bg-slate-50" id="admin-reset-filters">Réinitialiser</button>
+          <button type="button" class="btn btn-outline btn-sm" id="admin-reset-filters">Réinitialiser</button>
         </div>
 
         <div id="admin-table-container"></div>
@@ -1128,10 +1121,10 @@ const TicketsUI = (() => {
           <td>${esc(t.assignee ? t.assignee.fullName : "Non assigné")}</td>
           <td class="text-xs text-slate-500">${relativeTime(t.updatedAt || t.createdAt)}</td>
           <td class="text-right whitespace-nowrap">
-            <button type="button" class="btn btn-primary text-xs px-2.5 py-1 bg-sky-600 text-white rounded hover:bg-sky-700" data-admin-view-ticket="${t.id}">
+            <button type="button" class="btn btn-primary btn-sm" data-admin-view-ticket="${t.id}">
               Ouvrir
             </button>
-            <button type="button" class="btn btn-outline text-xs px-2.5 py-1 border border-red-300 text-red-600 rounded hover:bg-red-50 ml-1" data-admin-delete-ticket="${t.id}">
+            <button type="button" class="btn btn-danger-outline btn-sm ml-1" data-admin-delete-ticket="${t.id}">
               Supprimer
             </button>
           </td>
@@ -1142,7 +1135,7 @@ const TicketsUI = (() => {
 
       tableContainer.innerHTML = `
         <div class="ticket-table-wrapper">
-          <table class="ticket-table">
+          <div class="table-wrap"><table class="ticket-table">
             <thead>
               <tr>
                 <th>Réf.</th>
@@ -1159,7 +1152,7 @@ const TicketsUI = (() => {
             <tbody>
               ${rows}
             </tbody>
-          </table>
+          </table></div>
           ${AtlasTablePagination.render({ page: state.page, totalPages, totalElements: state.total, size: state.size })}
         </div>
       `;
@@ -1249,7 +1242,7 @@ const TicketsUI = (() => {
                       <input type="checkbox" id="admin-toggle-internal" />
                       <span>Note interne</span>
                     </label>
-                    <button type="submit" class="btn btn-primary px-4 py-2 bg-sky-600 text-white rounded-lg text-xs font-semibold hover:bg-sky-700 transition" id="admin-send-reply">
+                    <button type="submit" class="btn btn-primary btn-sm" id="admin-send-reply">
                       Envoyer
                     </button>
                   </div>
@@ -1299,7 +1292,7 @@ const TicketsUI = (() => {
 
               <hr />
 
-              <button type="button" class="btn btn-outline w-full py-2 border border-red-300 text-red-600 rounded-lg hover:bg-red-50 text-xs font-semibold" id="admin-btn-delete">
+              <button type="button" class="btn btn-danger-outline btn-sm w-full" id="admin-btn-delete">
                 Supprimer ce ticket
               </button>
             </div>

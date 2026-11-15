@@ -164,9 +164,27 @@ curl -s -X POST "http://localhost:8080/api/auth/login" \
 
 ### 6.3 Rechercher des Offres Disponibles
 ```bash
-curl -s -X GET "http://localhost:8080/api/offers/search?type=HOTEL&cityName=Marrakech&page=0&size=5" \
+curl -s -X GET "http://localhost:8080/api/offers/search?types=HOTEL&page=0&size=5" \
   -H "Accept-Language: fr"
 ```
+
+Recherche hôtelière datée avec voyageurs : seuls les hôtels dont un type de chambre accueille les voyageurs
+(adultes et enfants par chambre) **et** dispose d'assez de chambres libres chaque nuit, réservations existantes
+déduites, sont renvoyés.
+```bash
+curl -s "http://localhost:8080/api/offers/search?types=HOTEL&startAt=2026-12-10T14:00:00&endAt=2026-12-12T12:00:00&adults=2&children=1&rooms=1"
+```
+Le détail du prix d'un séjour (nuit par nuit, prix de saison, séjour minimum, chambres libres) s'obtient par
+`GET /api/room-types/{id}/quote?checkIn=2026-12-10&checkOut=2026-12-12&rooms=1&adults=2&children=1`.
+
+Espace hôtelier (fournisseur propriétaire ou administrateur, JWT requis) :
+- `GET /api/offers/{hotelId}/occupancy?from=2026-12-01&to=2026-12-15` : planning d'occupation — chambres ouvertes (`capacity`, `null` = fermé à la vente), réservées (`booked`) et prix de chaque nuit, par type de chambre (62 nuits au maximum).
+- `GET /api/bookings/supplier?arrivalFrom=2026-12-01&arrivalTo=2026-12-07&roomTypeId=3` : réservations reçues filtrées par date d'arrivée et type de chambre. Chaque réservation expose `offerTypes` et `stay` (chambre, arrivée, départ, nuits, chambres, adultes, enfants) ; le détail ajoute `contactPhone` et `notes`.
+- `PUT /api/room-types/{id}/nights` : corps `{ "from": "2026-12-01", "to": "2026-12-03", "action": "OPEN" | "CLOSE", "capacity": 5, "price": 1200, "minStayNights": 1 }` (nuits [from, to[ ; prix vide = tarif standard).
+- `POST /api/bookings/{id}/check-in` et `POST /api/bookings/{id}/no-show` : arrivée constatée ou client non présenté (à partir du jour d'arrivée). Le détail d'une réservation expose `canCheckIn`, `canMarkNoShow`, `canCollect`, `checkedInAt`, `noShowAt`.
+- `POST /api/payments/for-booking/{bookingId}/collect-cash` (en-tête `Idempotency-Key`, corps `{ "amount": 950.00, "note": "…" }`) : encaissement du paiement à l'arrivée par l'établissement.
+- `GET /api/bookings/supplier?departureFrom=…&departureTo=…` : départs d'une période (Réception).
+- `GET /api/stats/supplier` : pour un hôtelier, bloc `hotel` (taux d'occupation des 30 prochains jours, nuitées vendues / ouvertes, arrivées des 7 prochains jours).
 
 ### 6.4 Obtenir les Taux de Change Indicatifs
 ```bash

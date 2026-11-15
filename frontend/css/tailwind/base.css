@@ -1,0 +1,32 @@
+/*
+ * Atlas Voyage — base Tailwind (preflight + styles d'éléments).
+ * Compilé dans css/tw-base.css, puis importé par av.css dans la couche « reset » :
+ * il ne peut donc jamais écraser un style de composant.
+ */
+@tailwind base;
+
+@layer base {
+  html {
+    font-family: theme("fontFamily.sans");
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+  html[dir="rtl"],
+  html[lang="ar"] {
+    font-family: theme("fontFamily.arabic");
+  }
+  body {
+    @apply bg-canvas text-ink;
+    font-family: inherit;
+  }
+  h1, h2, h3, h4, h5, h6 {
+    @apply font-bold tracking-tight text-ink;
+  }
+  a {
+    @apply text-brand-700;
+  }
+  ::selection {
+    @apply bg-accent-200 text-ink;
+  }
+}

@@ -1,0 +1,26 @@
+/* Icônes Font Awesome (voir js/shared/icons.js). */
+/* Hors @layer : règles toujours émises (classes parfois construites dynamiquement en JS). */
+
+  .av-icon {
+    @apply inline-flex shrink-0 items-center justify-center leading-none;
+    width: 1.25em;
+    font-size: 1.05em;
+  }
+  /* Tailles héritées des anciennes classes utilitaires posées sur les icônes Lucide. */
+  .av-icon.h-3, .av-icon.h-3\.5 { font-size: 12px; }
+  .av-icon.h-4 { font-size: 14px; }
+  .av-icon.h-5 { font-size: 17px; }
+  .av-icon.h-6 { font-size: 20px; }
+  .av-icon.h-8 { font-size: 26px; }
+
+  /* Favoris : cœur contour -> plein quand le bouton porte .active */
+  .fav-heart-btn .av-fav-icon,
+  .detail-fav-btn .av-fav-icon {
+    @apply text-ink-muted transition-colors;
+  }
+  .fav-heart-btn.active .av-fav-icon,
+  .detail-fav-btn.active .av-fav-icon {
+    @apply text-rose-600;
+    font-weight: 900;
+  }
+
