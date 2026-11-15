@@ -1114,19 +1114,17 @@ const TicketsUI = (() => {
           <td><span class="text-xs text-slate-600">${esc(CATEGORIES[t.category] || t.category)}</span></td>
           <td>
             <div>${esc(t.requester ? t.requester.fullName : "")}</div>
-            <small class="text-xs text-slate-400">${esc(t.requester ? t.requester.role : "")}</small>
+            <small class="text-xs text-slate-400">${esc(t.requester ? ({ CLIENT: "Client", SUPPLIER: "Fournisseur", AGENT: "Agent", ADMIN: "Administrateur" })[t.requester.role] || t.requester.role : "")}</small>
           </td>
           <td>${statusBadge(t.status)}</td>
           <td>${priorityBadge(t.priority)}</td>
           <td>${esc(t.assignee ? t.assignee.fullName : "Non assigné")}</td>
           <td class="text-xs text-slate-500">${relativeTime(t.updatedAt || t.createdAt)}</td>
           <td class="text-right whitespace-nowrap">
-            <button type="button" class="btn btn-primary btn-sm" data-admin-view-ticket="${t.id}">
-              Ouvrir
-            </button>
-            <button type="button" class="btn btn-danger-outline btn-sm ml-1" data-admin-delete-ticket="${t.id}">
-              Supprimer
-            </button>
+            <div class="ticket-actions">
+              <button type="button" class="action-btn action-view" data-admin-view-ticket="${t.id}" title="Ouvrir le ticket" aria-label="Ouvrir le ticket ${esc(t.reference)}">${window.AtlasIcons ? AtlasIcons.html("eye") : "Ouvrir"}</button>
+              <button type="button" class="action-btn action-delete" data-admin-delete-ticket="${t.id}" title="Supprimer le ticket" aria-label="Supprimer le ticket ${esc(t.reference)}">${window.AtlasIcons ? AtlasIcons.html("trash-2") : "Supprimer"}</button>
+            </div>
           </td>
         </tr>
       `).join("");

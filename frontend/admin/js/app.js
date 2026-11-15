@@ -8,6 +8,7 @@ const pages = {
   users: "Utilisateurs",
   promos: "Codes promo",
   offers: "Supervision des offres",
+  bundles: "Packs",
   bookings: "Réservations",
   payments: "Paiements",
   tickets: "Tickets de support",
@@ -19,7 +20,7 @@ const pages = {
 
 const navGroups = [
   { label: "Pilotage", items: [["dashboard", "layout-dashboard", "Tableau de bord"]] },
-  { label: "Gestion", items: [["users", "users", "Utilisateurs"], ["promos", "tags", "Codes promo"], ["offers", "briefcase-business", "Offres"]] },
+  { label: "Gestion", items: [["users", "users", "Utilisateurs"], ["promos", "tags", "Codes promo"], ["offers", "briefcase-business", "Offres"], ["bundles", "gift", "Packs"]] },
   { label: "Activité", items: [["bookings", "calendar-days", "Réservations"], ["payments", "credit-card", "Paiements"], ["tickets", "messages-square", "Tickets"], ["audit", "history", "Journal d’audit"]] },
   { label: "Système", items: [["settings", "settings", "Paramètres"]] },
 ];
@@ -96,59 +97,6 @@ async function usersPage() {
     .join("");
   return `<div class="page-actions"><p>Gérez les accès et les rôles des utilisateurs de la plateforme.</p>${button("Créer un compte","plus","primary",'data-modal="create-user"')}</div>${filters("Nom ou email...",[["Tous les rôles","Client","Fournisseur","Agent","Administrateur"],["Utilisateurs actifs","Utilisateurs archivés","Tous les statuts"]])}${table(["Utilisateur","Rôle","Statut",""], rows, "")}`;
 }
-let adminCities = [];
-
-async function syncCitiesApi() {
-  try {
-    const list = await api.get("/api/cities");
-    if (Array.isArray(list)) {
-      adminCities = list.map((c) => ({
-        id: c.id,
-        name: c.name,
-        country: c.country || "Maroc",
-        code: c.countryCode || "MA",
-        latitude: c.latitude != null ? Number(c.latitude).toFixed(4) : "—",
-        longitude: c.longitude != null ? Number(c.longitude).toFixed(4) : "—",
-        airport: c.hasAirport ? "Oui" : "Non",
-        offers: c.offerCount != null ? Number(c.offerCount) : 0,
-        active: true,
-      }));
-    }
-  } catch (err) {
-    console.warn("Backend API /api/cities non disponible :", err);
-  }
-}
-
-async function citiesPage() {
-  await syncCitiesApi();
-  const rows = adminCities
-    .map((c) => {
-      const search = `${c.name} ${c.country} ${c.code} ${c.latitude} ${c.longitude}`.toLowerCase();
-      const airportDisplay = c.airport === "Oui" ? `${icon("plane")} Oui` : "—";
-      return `<tr data-search="${escapeHtml(search)}" data-country="${escapeHtml(c.country)}" data-airport="${c.airport}" data-city-id="${c.id}">
-        <td><strong>${escapeHtml(c.name)}</strong></td>
-        <td>${escapeHtml(c.country)}</td>
-        <td><span class="code">${escapeHtml(c.code)}</span></td>
-        <td>${escapeHtml(c.latitude)}</td>
-        <td>${escapeHtml(c.longitude)}</td>
-        <td>${airportDisplay}</td>
-        <td>${c.offers}</td>
-        <td><button type="button" class="toggle ${c.active ? "active" : ""}" data-toggle-city="${c.id}" aria-label="Statut actif"><span></span></button></td>
-        <td class="table-actions-cell">
-          <div class="row-actions-group">
-            <button type="button" class="action-btn action-view" data-action-city="detail" data-id="${c.id}" title="Voir le détail" aria-label="Voir le détail">${icon("eye")}</button>
-            <button type="button" class="action-btn action-edit" data-action-city="edit" data-id="${c.id}" title="Modifier" aria-label="Modifier">${icon("pencil")}</button>
-            <button type="button" class="action-btn action-delete" data-action-city="delete" data-id="${c.id}" title="Supprimer" aria-label="Supprimer">${icon("trash-2")}</button>
-          </div>
-        </td>
-      </tr>`;
-    })
-    .join("");
-
-  const allCountries = ["Tous les pays", ...Array.from(new Set(adminCities.map(c => c.country).filter(Boolean)))];
-  return `<div class="page-actions"><p>Gérez le référentiel géographique utilisé par les offres.</p>${button("Ajouter une ville", "plus", "primary", 'data-modal="city"')}</div>${filters("Rechercher une ville...", [allCountries, ["Aéroport : Tous", "Oui", "Non"]])}${table(["Ville", "Pays", "Code", "Latitude", "Longitude", "Aéroport", "Offres liées", "Active", "Actions"], rows, `${adminCities.length} villes`)}`;
-}
-
 let adminPromos = [];
 
 const promoStatusLabel = (p) => (!p.active ? "Désactivé" : p.expired ? "Expiré" : "Actif");
@@ -179,6 +127,16 @@ function offerImage(path) {
   try { const url = new URL(path, location.href); if (["localhost", "127.0.0.1"].includes(url.hostname) && url.pathname.startsWith("/images/")) return `../images/${url.pathname.slice(8)}`; } catch (_) { /* chemin relatif */ }
   return path;
 }
+/** Capacité lisible selon le type : véhicules, départs, places ou chambres. */
+function offerCapacity(o) {
+  const now = new Date(), plural = (n, w, p = w + "s") => `${n} ${n > 1 ? p : w}`;
+  const future = (o.availabilities || []).filter(p => new Date(p.endAt) > now);
+  if (o.type === "CAR" || o.type === "TAXI_TRANSFER") return plural(Number(o.fleetSize || 0), "véhicule");
+  if (o.type === "EXCURSION") { const d = future.filter(p => new Date(p.startAt) > now); return `${plural(d.length, "départ")} · ${plural(d.reduce((s, p) => s + Number(p.capacity || 0), 0), "place")}`; }
+  if (o.type === "FLIGHT") return plural(Number(o.availableCapacity ?? future.reduce((s, p) => s + Number(p.capacity || 0), 0)), "place");
+  if (o.type === "HOTEL" && o.roomTypes?.length) return `${plural(o.roomTypes.length, "type")} · ${plural(o.roomTypes.reduce((s, r) => s + Number(r.totalRooms || 0), 0), "chambre")}`;
+  return plural(future.length, "période");
+}
 async function offersPage() {
   try { adminOffers = await api.get("/api/offers"); }
   catch (err) { adminOffers = []; return `${apiErrorBanner(err.message)}<div class="empty-state"><span class="round-icon">${icon("briefcase-business")}</span><h2>Offres indisponibles</h2><p>Vérifiez le backend et votre session administrateur.</p>${button("Réessayer", "refresh-cw", "primary", 'data-action="refresh-offers"')}</div>`; }
@@ -188,22 +146,68 @@ async function offersPage() {
   const rows = adminOffers.map(o => {
     const [label, ico] = offerMeta(o.type), hasFuture = o.availabilities?.some(p => new Date(p.endAt) > new Date()), status = !o.active ? "Désactivée" : hasFuture ? "Disponible" : "Sans disponibilité";
     const search = `${o.title} ${label} ${o.supplierName} ${o.cityName} ${status}`.toLowerCase();
-    return `<tr data-search="${escapeHtml(search)}" data-offer-type="${escapeHtml(label)}" data-offer-supplier="${escapeHtml(o.supplierName)}" data-offer-status="${status}"><td><div class="offer-cell"><img src="${escapeHtml(offerImage(o.images?.[0]))}" alt=""><div><strong>${escapeHtml(o.title)}</strong><span>#${o.id} · ${escapeHtml(o.cityName || "Ville non renseignée")}</span></div></div></td><td>${badge(label,"blue")}</td><td>${escapeHtml(o.supplierName || "—")}</td><td>${escapeHtml(o.cityName || "—")}</td><td><strong>${offerMoney(o.basePrice)}</strong></td><td>${o.availabilities?.length || 0} période${o.availabilities?.length === 1 ? "" : "s"}</td><td>${badge(status, !o.active ? "red" : hasFuture ? "green" : "amber")}</td><td class="table-actions-cell"><div class="row-actions-group"><button class="action-btn action-view" data-offer-view="${o.id}" title="Voir le détail">${icon("eye")}</button><button class="action-btn ${o.active ? "action-delete" : "action-edit"}" data-offer-moderate="${o.id}" title="${o.active ? "Désactiver" : "Réactiver"}">${icon(o.active ? "circle-pause" : "circle-play")}</button></div></td></tr>`;
+    return `<tr data-search="${escapeHtml(search)}" data-offer-type="${escapeHtml(label)}" data-offer-supplier="${escapeHtml(o.supplierName)}" data-offer-status="${status}"><td><div class="offer-cell"><img src="${escapeHtml(offerImage(o.images?.[0]))}" alt=""><div><strong>${escapeHtml(o.title)}</strong><span>#${o.id} · ${escapeHtml(o.cityName || "Ville non renseignée")}</span></div></div></td><td>${badge(label,"blue")}</td><td>${escapeHtml(o.supplierName || "—")}</td><td><strong>${offerMoney(o.basePrice)}</strong></td><td>${escapeHtml(offerCapacity(o))}</td><td>${badge(status, !o.active ? "red" : hasFuture ? "green" : "amber")}</td><td class="table-actions-cell"><div class="row-actions-group"><button class="action-btn action-view" data-offer-view="${o.id}" title="Voir le détail">${icon("eye")}</button><button class="action-btn ${o.active ? "action-delete" : "action-edit"}" data-offer-moderate="${o.id}" title="${o.active ? "Désactiver" : "Réactiver"}">${icon(o.active ? "circle-pause" : "circle-play")}</button></div></td></tr>`;
   }).join("");
   const kpis = `<div class="offer-kpis"><div class="offer-kpi"><span>${icon("briefcase-business")}</span><div><small>Total</small><strong>${adminOffers.length}</strong></div></div><div class="offer-kpi success"><span>${icon("circle-check")}</span><div><small>Actives</small><strong>${active}</strong></div></div><div class="offer-kpi danger"><span>${icon("circle-pause")}</span><div><small>Désactivées</small><strong>${inactive}</strong></div></div><div class="offer-kpi warning"><span>${icon("calendar-x")}</span><div><small>Sans disponibilité</small><strong>${withoutAvailability}</strong></div></div></div>`;
   const filterHtml = filters("Titre, ville ou fournisseur...", [["Tous les types", ...Object.values(offerTypes).map(x=>x[0])], ["Tous les fournisseurs", ...suppliers], ["Tous les statuts", "Disponibles", "Désactivées", "Sans disponibilité"]]);
-  const content = adminOffers.length ? table(["Offre","Type","Fournisseur","Ville","Prix de base","Disponibilités","Statut","Actions"], rows, "") : `<div class="empty-state card"><span class="round-icon">${icon("package-open")}</span><h2>Aucune offre</h2><p>Les offres créées par les fournisseurs apparaîtront ici.</p></div>`;
+  const content = adminOffers.length ? table(["Offre","Type","Fournisseur","Prix de base","Capacité","Statut","Actions"], rows, "") : `<div class="empty-state card"><span class="round-icon">${icon("package-open")}</span><h2>Aucune offre</h2><p>Les offres créées par les fournisseurs apparaîtront ici.</p></div>`;
   return `<div class="page-actions"><p>Consultez et modérez toutes les offres publiées par les fournisseurs.</p>${button("Actualiser", "refresh-cw", "secondary", 'data-action="refresh-offers"')}</div>${kpis}${filterHtml}${content}`;
 }
-function bookingsPage() { return '<div id="booking-module"></div>';
+let adminBundles = [];
+const bundleStatus = (b) => b.active === false ? "Retiré" : !b.stock ? "Complet" : "En vente";
+async function bundlesPage() {
+  try { const r = await api.get("/api/bundles?size=200"); adminBundles = Array.isArray(r) ? r : (r.content || []); }
+  catch (err) { adminBundles = []; return `${apiErrorBanner(err.message)}<div class="empty-state"><span class="round-icon">${icon("gift")}</span><h2>Packs indisponibles</h2><p>Impossible de charger les packs depuis l’API.</p>${button("Réessayer", "refresh-cw", "primary", 'data-action="refresh-bundles"')}</div>`; }
+  const count = (st) => adminBundles.filter(b => bundleStatus(b) === st).length;
+  const agents = [...new Set(adminBundles.map(b => b.createdByName).filter(Boolean))].sort((a, c) => a.localeCompare(c, "fr"));
+  const rows = adminBundles.map(b => {
+    const status = bundleStatus(b), tone = status === "En vente" ? "green" : status === "Complet" ? "amber" : "red";
+    const parts = (b.offers || []).map(o => `<li>${icon(o.type === "FLIGHT" ? "plane" : "compass")} ${escapeHtml(o.title)}${o.active === false ? " " + badge("offre désactivée", "red") : ""}</li>`).join("");
+    const search = `${b.title} ${b.createdByName || ""} ${(b.cities || []).join(" ")} ${(b.offers || []).map(o => o.title).join(" ")}`.toLowerCase();
+    return `<tr data-search="${escapeHtml(search)}" data-bundle-status="${status}" data-bundle-agent="${escapeHtml(b.createdByName || "")}"><td><div class="offer-cell"><img src="${escapeHtml(offerImage((b.offers || []).find(o => o.image)?.image))}" alt=""><div><strong>${escapeHtml(b.title)}</strong><span>#${b.id} · ${escapeHtml((b.cities || []).join(" · ") || "—")}</span></div></div></td>
+      <td>${escapeHtml(b.createdByName || "—")}</td><td><ul class="bundle-parts">${parts}</ul></td><td><strong>${b.discountPercentage ? "−" + Number(b.discountPercentage) + " %" : "—"}</strong></td>
+      <td><div class="bundle-price">${b.discountPercentage ? `<s>${offerMoney(b.sumPrice)}</s>` : ""}<strong>${offerMoney(b.finalPrice)}</strong></div></td><td>${Number(b.stock || 0)}</td>
+      <td>${badge(status, tone)}${b.active === false && b.moderationReason ? `<small class="bundle-reason" title="${escapeHtml(b.moderationReason)}">${escapeHtml(b.moderationReason)}</small>` : ""}</td>
+      <td class="table-actions-cell"><div class="row-actions-group"><a class="action-btn action-view" href="../offre.html?pack=${b.id}" target="_blank" rel="noopener" title="Voir la fiche publique" aria-label="Voir la fiche publique">${icon("eye")}</a><button type="button" class="action-btn ${b.active === false ? "action-edit" : "action-delete"}" data-bundle-moderate="${b.id}" title="${b.active === false ? "Remettre en vente" : "Retirer de la vente"}" aria-label="${b.active === false ? "Remettre en vente" : "Retirer de la vente"}">${icon(b.active === false ? "circle-play" : "circle-pause")}</button><button type="button" class="action-btn action-delete" data-bundle-remove="${b.id}" title="Supprimer" aria-label="Supprimer">${icon("trash-2")}</button></div></td></tr>`;
+  }).join("");
+  const kpis = `<div class="offer-kpis"><div class="offer-kpi"><span>${icon("gift")}</span><div><small>Total</small><strong>${adminBundles.length}</strong></div></div><div class="offer-kpi success"><span>${icon("circle-check")}</span><div><small>En vente</small><strong>${count("En vente")}</strong></div></div><div class="offer-kpi warning"><span>${icon("calendar-x")}</span><div><small>Complets</small><strong>${count("Complet")}</strong></div></div><div class="offer-kpi danger"><span>${icon("circle-pause")}</span><div><small>Retirés</small><strong>${count("Retiré")}</strong></div></div></div>`;
+  const content = adminBundles.length ? table(["Pack", "Agent", "Prestations", "Remise", "Prix adulte", "Places", "Statut", "Actions"], rows, "")
+    : `<div class="empty-state card"><span class="round-icon">${icon("gift")}</span><h2>Aucun pack</h2><p>Les packs créés par les agents apparaîtront ici.</p></div>`;
+  return `<div class="page-actions"><p>Supervisez les packs créés par les agents. La remise d’un pack est prise en charge par Atlas Voyage : chaque fournisseur reçoit son prix habituel.</p>${button("Actualiser", "refresh-cw", "secondary", 'data-action="refresh-bundles"')}</div>${kpis}${filters("Titre, agent, ville ou prestation...", [["Tous les statuts", "En vente", "Complet", "Retiré"], ["Tous les agents", ...agents]])}${content}`;
+}
+
+function openBundleModeration(b) {
+  if (!b) return;
+  const activate = b.active === false;
+  const pills = ["Remise trop élevée", "Prestation indisponible", "Prix incohérent", "Contenu à revoir"];
+  document.querySelector("#modal-root").innerHTML = `<div class="modal-backdrop"><div class="modal"><header class="modal-header"><span class="modal-symbol ${activate ? "" : "danger"}">${icon(activate ? "circle-play" : "triangle-alert")}</span><div><h2>${activate ? "Remettre en vente" : "Retirer de la vente"}</h2><p>${escapeHtml(b.title)} · ${escapeHtml(b.createdByName || "Agent")}</p></div><button data-close-modal>${icon("x")}</button></header>
+    <div class="modal-body">${activate ? "" : `<div class="modal-warning">${icon("triangle-alert")}Le pack disparaîtra du site et ne pourra plus être réservé. Les réservations déjà faites ne sont pas modifiées.</div>`}
+    <label class="field">Motif ${activate ? "(facultatif)" : "(obligatoire, transmis à l’agent)"}<textarea id="bundle-moderation-reason" rows="3" maxlength="500" placeholder="${activate ? "Ex. : remise corrigée" : "Expliquez à l’agent pourquoi le pack est retiré"}"></textarea></label>
+    ${activate ? "" : `<div class="reason-pills">${pills.map(p => `<button type="button">${p}</button>`).join("")}</div>`}</div>
+    <footer class="modal-actions">${button("Annuler", "", "ghost", "data-close-modal")}${button(activate ? "Remettre en vente" : "Retirer le pack", activate ? "circle-play" : "circle-pause", activate ? "primary" : "danger", "data-confirm-bundle-moderation")}</footer></div></div>`;
+  lucide.createIcons();
+  document.querySelectorAll("[data-close-modal]").forEach(x => x.addEventListener("click", closeModal));
+  document.querySelector(".modal-backdrop").addEventListener("click", (e) => { if (e.target === e.currentTarget) closeModal(); });
+  document.querySelectorAll(".reason-pills button").forEach(x => x.addEventListener("click", () => { document.querySelector("#bundle-moderation-reason").value = x.textContent; }));
+  document.querySelector("[data-confirm-bundle-moderation]").addEventListener("click", async (event) => {
+    const reason = document.querySelector("#bundle-moderation-reason").value.trim();
+    if (!activate && !reason) { showToast("Motif requis", "Indiquez pourquoi ce pack est retiré de la vente."); return; }
+    event.currentTarget.disabled = true;
+    try { await api.post(`/api/bundles/${b.id}/moderation`, { active: activate, reason: reason || null }); }
+    catch (err) { event.currentTarget.disabled = false; showToast("Action impossible", err.message); return; }
+    closeModal(); showToast(activate ? "Pack remis en vente" : "Pack retiré", `« ${b.title} » a été mis à jour. L’agent est prévenu.`); renderPage("bundles");
+  });
+}
+
+function bookingsPage() { return '<div class="page-actions"><p>Toutes les réservations des clients, tous fournisseurs confondus.</p></div><div id="booking-module" class="embedded-module"></div>';
 }
 function ticketsPage() { return '<div id="tickets-module"></div>'; }
 function auditPage() { return '<div id="audit-module"></div>'; }
 function settingsPage() { return '<div id="settings-module"></div>'; }
-function notificationsPage() { return '<div id="notification-module"></div>'; }
-function profilePage() { return '<div id="profile-module"></div>'; }
+function notificationsPage() { return '<div id="notification-module" class="embedded-module"></div>'; }
+function profilePage() { return '<div id="profile-module" class="embedded-module"></div>'; }
 
-const renderers={dashboard:dashboardPage,users:usersPage,promos:promosPage,offers:offersPage,bookings:bookingsPage,payments:()=>'<div id="payment-module"></div>',tickets:ticketsPage,audit:auditPage,settings:settingsPage,notifications:notificationsPage,profile:profilePage};
+const renderers={dashboard:dashboardPage,users:usersPage,promos:promosPage,offers:offersPage,bundles:bundlesPage,bookings:bookingsPage,payments:()=>'<div id="payment-module"></div>',tickets:ticketsPage,audit:auditPage,settings:settingsPage,notifications:notificationsPage,profile:profilePage};
 
 async function renderPage(page) {
   StatsUI.dispose(); AccountUI.dispose();
@@ -247,42 +251,6 @@ function bindDynamicEvents() {
     });
   });
 
-  document.querySelectorAll("[data-action-city]").forEach((btn) => {
-    btn.addEventListener("click", async (e) => {
-      e.stopPropagation();
-      const act = btn.dataset.actionCity;
-      const cid = btn.dataset.id;
-      const foundCity = adminCities.find((x) => String(x.id) === String(cid));
-      if (!foundCity) return;
-      if (act === "detail") {
-        openModal("city-detail", foundCity);
-      } else if (act === "edit") {
-        openModal("edit-city", foundCity);
-      } else if (act === "delete") {
-        if (confirm(`Confirmez-vous la suppression de la ville « ${foundCity.name} » ?`)) {
-          try {
-            await api.delete(`/api/cities/${cid}`);
-          } catch (e) {
-            console.warn("API DELETE city:", e);
-          }
-          adminCities = adminCities.filter((x) => String(x.id) !== String(cid));
-          showToast("Ville supprimée", `La ville « ${foundCity.name} » a été supprimée.`);
-          renderPage("cities");
-        }
-      }
-    });
-  });
-
-  document.querySelectorAll("[data-toggle-city]").forEach((btn) => {
-    btn.addEventListener("click", (e) => {
-      e.stopPropagation();
-      btn.classList.toggle("active");
-      const id = btn.dataset.toggleCity;
-      const c = adminCities.find((x) => String(x.id) === String(id));
-      if (c) c.active = btn.classList.contains("active");
-      showToast("Statut mis à jour", `La ville est maintenant ${btn.classList.contains("active") ? "active" : "désactivée"}.`);
-    });
-  });
 
   document.querySelectorAll("[data-user-edit]").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -365,7 +333,6 @@ function bindDynamicEvents() {
     });
   });
 
-  document.querySelectorAll(".toggle:not([data-toggle-city]):not([data-toggle-promo])").forEach(el=>el.addEventListener("click",()=>el.classList.toggle("active")));
 
   const searchInput = document.querySelector(".table-search");
   const filterSelects = document.querySelectorAll(".filters select");
@@ -379,10 +346,11 @@ function bindDynamicEvents() {
     const isUsersPage = state.page === "users";
     const isPromosPage = state.page === "promos";
     const isOffersPage = state.page === "offers";
+    const isBundlesPage = state.page === "bundles";
+    const bundleStatusFilter = isBundlesPage && filterSelects[0] ? filterSelects[0].value : "Tous les statuts";
+    const bundleAgent = isBundlesPage && filterSelects[1] ? filterSelects[1].value : "Tous les agents";
     const role = isUsersPage && filterSelects[0] ? filterSelects[0].value : "Tous les rôles";
     const status = isUsersPage && filterSelects[1] ? filterSelects[1].value : "Tous les statuts";
-    const country = !isUsersPage && !isPromosPage && !isOffersPage && filterSelects[0] ? filterSelects[0].value : "Tous les pays";
-    const airport = !isUsersPage && !isPromosPage && !isOffersPage && filterSelects[1] ? filterSelects[1].value : "Aéroport : Tous";
     const promoStatus = isPromosPage && filterSelects[0] ? filterSelects[0].value : "Tous les statuts";
     const promoType = isPromosPage && filterSelects[1] ? filterSelects[1].value : "Tous les types";
     const offerType = isOffersPage && filterSelects[0] ? filterSelects[0].value : "Tous les types";
@@ -396,18 +364,11 @@ function bindDynamicEvents() {
     const matchedRows = [];
     allRows.forEach((row) => {
       const rowSearch = (row.dataset.search || "").toLowerCase();
-      const rowCountry = row.dataset.country || "";
-      const rowAirport = row.dataset.airport || "";
 
       const matchQ = !q || rowSearch.includes(q);
       const matchRole = role === "Tous les rôles" || (row.dataset.role || "") === role;
       const rowStatus = row.dataset.status || "";
       const matchStatus = status === "Tous les statuts" || (status === "Utilisateurs actifs" ? rowStatus === "active" : rowStatus === "archived");
-      const matchCountry = country === "Tous les pays" || rowCountry === country;
-      const matchAirport =
-        airport === "Aéroport : Tous" ||
-        (airport === "Oui" && rowAirport === "Oui") ||
-        (airport === "Non" && (rowAirport === "Non" || rowAirport === "—"));
 
       const matchPromo = (promoStatus === "Tous les statuts" || row.dataset.promoStatus === promoStatus)
         && (promoType === "Tous les types" || row.dataset.promoType === promoType);
@@ -420,7 +381,9 @@ function bindDynamicEvents() {
         && (offerSupplier === "Tous les fournisseurs" || row.dataset.offerSupplier === offerSupplier)
         && matchOfferStatus;
 
-      if (matchQ && matchRole && matchStatus && matchCountry && matchAirport && matchPromo && matchOffer) {
+      const matchBundle = (bundleStatusFilter === "Tous les statuts" || row.dataset.bundleStatus === bundleStatusFilter)
+        && (bundleAgent === "Tous les agents" || row.dataset.bundleAgent === bundleAgent);
+      if (matchQ && matchRole && matchStatus && matchPromo && matchOffer && matchBundle) {
         matchedRows.push(row);
       } else {
         row.classList.add("hidden");
@@ -477,249 +440,14 @@ function bindDynamicEvents() {
   document.querySelectorAll('[data-action="refresh"]').forEach(b=>b.addEventListener("click",()=>showToast("Données actualisées","Les indicateurs sont à jour.")));
   document.querySelectorAll('[data-action="refresh-offers"]').forEach(b=>b.addEventListener("click",()=>renderPage("offers")));
   document.querySelectorAll("[data-offer-view]").forEach(b=>b.addEventListener("click",()=>openOfferDetail(adminOffers.find(o=>String(o.id)===b.dataset.offerView))));
+  document.querySelectorAll("[data-action='refresh-bundles'],[data-action=\"refresh-bundles\"]").forEach(b=>b.addEventListener("click",()=>renderPage("bundles")));
+  document.querySelectorAll("[data-bundle-moderate]").forEach(b=>b.addEventListener("click",()=>openBundleModeration(adminBundles.find(x=>String(x.id)===b.dataset.bundleModerate))));
+  document.querySelectorAll("[data-bundle-remove]").forEach(btn=>btn.addEventListener("click",()=>{
+    const b=adminBundles.find(x=>String(x.id)===btn.dataset.bundleRemove); if(!b) return;
+    confirmModal({ title:"Supprimer ce pack ?", message:`« ${escapeHtml(b.title)} » sera supprimé définitivement. Un pack déjà réservé ne peut pas être supprimé : retirez-le plutôt de la vente.`, label:"Supprimer", icon:"trash-2", danger:true,
+      onConfirm: async ()=>{ try { await api.delete(`/api/bundles/${b.id}`); showToast("Pack supprimé", `« ${b.title} » a été supprimé.`); renderPage("bundles"); } catch(err) { showToast("Suppression impossible", err.message); } } });
+  }));
   document.querySelectorAll("[data-offer-moderate]").forEach(b=>b.addEventListener("click",()=>openOfferModeration(adminOffers.find(o=>String(o.id)===b.dataset.offerModerate))));
-  document.querySelectorAll('[data-action="export"]').forEach(b=>b.addEventListener("click",()=>showToast("Export prêt","Le fichier CSV a été généré.")));
-  document.querySelectorAll('[data-action="save-setting"]').forEach(b=>b.addEventListener("click",()=>showToast("Paramètre enregistré","La modification s’applique immédiatement.")));
-}
-
-async function searchCityApi(query) {
-  if (typeof window !== "undefined" && window.GeocodingClient) {
-    try {
-      return await window.GeocodingClient.search(query);
-    } catch (e) {
-      console.warn("GeocodingClient error, fallback:", e);
-    }
-  }
-  if (!query || query.trim().length < 2) return [];
-  const q = query.trim();
-
-  // 1. Open-Meteo Geocoding API (Fast, Free, CORS, French localized, ISO-2 codes)
-  try {
-    const res = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=7&language=fr&format=json`);
-    if (res.ok) {
-      const data = await res.json();
-      if (data && Array.isArray(data.results) && data.results.length > 0) {
-        return data.results.map((r) => ({
-          name: r.name,
-          country: r.country || "Maroc",
-          country_code: (r.country_code || "MA").toUpperCase(),
-          admin1: r.admin1 || "",
-          latitude: r.latitude != null ? Number(r.latitude.toFixed(4)) : null,
-          longitude: r.longitude != null ? Number(r.longitude.toFixed(4)) : null,
-        }));
-      }
-    }
-  } catch (err) {
-    console.warn("Open-Meteo Geocoding API fallback:", err);
-  }
-
-  // 2. Nominatim OpenStreetMap fallback
-  try {
-    const res = await fetch(`https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}&format=json&addressdetails=1&limit=5`);
-    if (res.ok) {
-      const data = await res.json();
-      if (Array.isArray(data) && data.length > 0) {
-        return data.map((item) => {
-          const addr = item.address || {};
-          const cityName = addr.city || addr.town || addr.village || item.name || q;
-          const country = addr.country || "Maroc";
-          const code = (addr.country_code || "ma").toUpperCase();
-          return {
-            name: cityName,
-            country: country,
-            country_code: code,
-            admin1: addr.state || addr.region || "",
-            latitude: item.lat ? Number(parseFloat(item.lat).toFixed(4)) : null,
-            longitude: item.lon ? Number(parseFloat(item.lon).toFixed(4)) : null,
-          };
-        });
-      }
-    }
-  } catch (err) {
-    console.warn("Nominatim API fallback:", err);
-  }
-
-  return [];
-}
-
-async function checkCityAirportApi(cityName) {
-  if (!cityName) return "Non";
-  const name = cityName.toLowerCase().trim();
-
-  // 1. Base des villes connues avec aéroport commercial (Maroc + destinations clés)
-  const knownAirports = new Set([
-    "casablanca", "marrakech", "agadir", "tanger", "fès", "fes", "rabat",
-    "ouarzazate", "essaouira", "nador", "oujda", "dakhla", "laâyoune", "laayoune",
-    "tétouan", "tetouan", "al hoceïma", "al hoceima", "errachidia", "beni mellal",
-    "guelmim", "zagora", "tan-tan", "tantan", "paris", "madrid", "barcelone",
-    "londres", "dubai", "dubaï", "rome", "lisbonne", "bruxelles", "amsterdam",
-    "istanbul", "tunis", "alger", "le caire", "new york", "montréal", "montreal"
-  ]);
-
-  if (knownAirports.has(name)) {
-    return "Oui";
-  }
-
-  // 2. Interrogation de l'API OpenStreetMap pour détecter une infrastructure aéroportuaire
-  try {
-    const res = await fetch(`https://nominatim.openstreetmap.org/search?q=aeroport+${encodeURIComponent(cityName)}&format=json&limit=1`, {
-      headers: { "Accept-Language": "fr" }
-    });
-    if (res.ok) {
-      const data = await res.json();
-      if (Array.isArray(data) && data.length > 0) {
-        const item = data[0];
-        if (item.class === "aeroway" || item.type === "aerodrome") {
-          return "Oui";
-        }
-      }
-    }
-  } catch (e) {
-    console.warn("Airport detection API error:", e);
-  }
-
-  return "Non";
-}
-
-function bindCityAutocomplete(prefix = "modal") {
-  const nameInput = document.querySelector(`#${prefix}-city-name`);
-  if (!nameInput) return;
-
-  const countryInput = document.querySelector(`#${prefix}-city-country`);
-  const codeInput = document.querySelector(`#${prefix}-city-code`);
-  const airportInput = document.querySelector(`#${prefix}-city-airport`);
-  const latInput = document.querySelector(`#${prefix}-city-lat`);
-  const lngInput = document.querySelector(`#${prefix}-city-lng`);
-  const spinner = document.querySelector(`#${prefix}-city-api-spinner`);
-  const suggestionsBox = document.querySelector(`#${prefix}-city-suggestions`);
-  const geoStatus = document.querySelector(`#${prefix}-city-geo-status`);
-  const geoDesc = document.querySelector(`#${prefix}-city-geo-desc`);
-
-  let debounceTimer = null;
-  let activeIndex = -1;
-  let currentResults = [];
-
-  async function applyCitySelection(item) {
-    nameInput.value = item.name;
-    if (countryInput) countryInput.value = item.country;
-    if (codeInput) codeInput.value = item.country_code;
-    if (latInput && item.latitude != null) latInput.value = item.latitude;
-    if (lngInput && item.longitude != null) lngInput.value = item.longitude;
-
-    // Détection automatique de la présence d'un aéroport via API
-    const hasAirport = await checkCityAirportApi(item.name);
-    if (airportInput) airportInput.value = hasAirport;
-
-    if (geoStatus) {
-      geoStatus.innerHTML = `<span style="color:#107e3e;font-weight:700;">✓ Détecté via API : ${escapeHtml(item.name)}, ${escapeHtml(item.country)}</span>`;
-    }
-    if (geoDesc) {
-      geoDesc.textContent = `Aéroport : ${hasAirport === "Oui" ? "Oui ✈" : "Non"} · Code : ${item.country_code} · GPS : ${item.latitude ?? '—'}, ${item.longitude ?? '—'}${item.admin1 ? ' · Région : ' + item.admin1 : ''}`;
-    }
-
-    if (suggestionsBox) {
-      suggestionsBox.innerHTML = "";
-      suggestionsBox.classList.add("hidden");
-    }
-
-    showToast("API Géographique", `Pays « ${item.country} », code « ${item.country_code} » et aéroport (« ${hasAirport} ») détectés automatiquement.`);
-  }
-
-  async function triggerSearch(q) {
-    if (!suggestionsBox) return;
-    if (!q || q.length < 2) {
-      suggestionsBox.innerHTML = "";
-      suggestionsBox.classList.add("hidden");
-      if (spinner) spinner.classList.add("hidden");
-      return;
-    }
-    if (spinner) spinner.classList.remove("hidden");
-    const results = await searchCityApi(q);
-    if (spinner) spinner.classList.add("hidden");
-    currentResults = results;
-    activeIndex = -1;
-
-    if (!results.length) {
-      suggestionsBox.innerHTML = `<div style="padding:10px 14px;font-size:10px;color:var(--muted);text-align:center;">Aucun résultat API pour « ${escapeHtml(q)} »</div>`;
-      suggestionsBox.classList.remove("hidden");
-      return;
-    }
-
-    suggestionsBox.innerHTML = results.map((item, idx) => {
-      return `
-        <div class="city-item" data-idx="${idx}">
-          <div class="city-item-main">
-            <strong>${escapeHtml(item.name)}</strong>
-            <span>${item.admin1 ? escapeHtml(item.admin1) + ', ' : ''}${escapeHtml(item.country)}</span>
-          </div>
-          <span class="city-item-badge">${escapeHtml(item.country_code)}</span>
-        </div>
-      `;
-    }).join("");
-    suggestionsBox.classList.remove("hidden");
-
-    suggestionsBox.querySelectorAll(".city-item").forEach(itemEl => {
-      itemEl.addEventListener("mousedown", (e) => {
-        e.preventDefault();
-        const idx = parseInt(itemEl.dataset.idx, 10);
-        if (currentResults[idx]) {
-          applyCitySelection(currentResults[idx]);
-        }
-      });
-    });
-  }
-
-  nameInput.addEventListener("input", () => {
-    clearTimeout(debounceTimer);
-    debounceTimer = setTimeout(() => {
-      triggerSearch(nameInput.value.trim());
-    }, 280);
-  });
-
-  nameInput.addEventListener("keydown", (e) => {
-    if (!suggestionsBox) return;
-    const items = suggestionsBox.querySelectorAll(".city-item");
-    if (!items.length || suggestionsBox.classList.contains("hidden")) return;
-
-    if (e.key === "ArrowDown") {
-      e.preventDefault();
-      activeIndex = (activeIndex + 1) % items.length;
-      updateActiveItem(items);
-    } else if (e.key === "ArrowUp") {
-      e.preventDefault();
-      activeIndex = (activeIndex - 1 + items.length) % items.length;
-      updateActiveItem(items);
-    } else if (e.key === "Enter") {
-      if (activeIndex >= 0 && currentResults[activeIndex]) {
-        e.preventDefault();
-        applyCitySelection(currentResults[activeIndex]);
-      }
-    } else if (e.key === "Escape") {
-      suggestionsBox.classList.add("hidden");
-    }
-  });
-
-  function updateActiveItem(items) {
-    items.forEach((el, idx) => {
-      el.classList.toggle("active", idx === activeIndex);
-      if (idx === activeIndex) el.scrollIntoView({ block: "nearest" });
-    });
-  }
-
-  nameInput.addEventListener("blur", async () => {
-    setTimeout(async () => {
-      if (suggestionsBox) suggestionsBox.classList.add("hidden");
-      const q = nameInput.value.trim();
-      if (q.length >= 2 && (!countryInput?.value || (countryInput.value === "Maroc" && !latInput?.value))) {
-        if (spinner) spinner.classList.remove("hidden");
-        const results = await searchCityApi(q);
-        if (spinner) spinner.classList.add("hidden");
-        if (results.length > 0) {
-          applyCitySelection(results[0]);
-        }
-      }
-    }, 200);
-  });
 }
 
 function confirmModal({ title, message, label, icon: iconName = "triangle-alert", danger = false, onConfirm }) {
@@ -743,20 +471,51 @@ function promoPayload(promo, overrides = {}) {
   return { code: promo.code, discountType: promo.discountType, value: promo.value, expiryDate: promo.expiryDate, active: promo.active, ...overrides };
 }
 
+const OFFER_LABELS_ADMIN = {
+  cabin: { ECONOMY: "Économique", PREMIUM_ECONOMY: "Économique premium", BUSINESS: "Affaires", FIRST: "Première classe" },
+  carCategory: { CITADINE: "Citadine", COMPACTE: "Compacte", BERLINE: "Berline", SUV: "SUV", "4X4": "4x4", MONOSPACE: "Monospace", UTILITAIRE: "Utilitaire", LUXE: "Luxe" },
+  fuel: { ESSENCE: "Essence", DIESEL: "Diesel", HYBRIDE: "Hybride", ELECTRIQUE: "Électrique" },
+  difficulty: { FACILE: "Facile", MODERE: "Modérée", DIFFICILE: "Difficile" },
+};
 function offerSpecificDetails(o) {
-  const values = o.type === "HOTEL" ? [["Étoiles", `${o.stars || "—"}/5`], ["Chambre", o.roomType], ["Adresse", o.address]]
-    : o.type === "FLIGHT" ? [["Compagnie", o.airline], ["Vol", o.flightNumber], ["Trajet", `${o.departureAirport || "—"} → ${o.arrivalAirport || "—"}`], ["Type", o.roundTrip ? "Aller-retour" : "Aller simple"], ["Classe", ({ECONOMY:"Économique",PREMIUM_ECONOMY:"Économique premium",BUSINESS:"Affaires",FIRST:"Première classe"})[o.cabinClass] || o.cabinClass], ["Départ aller", offerDate(o.departureDateTime)], ...(o.roundTrip ? [["Départ retour", offerDate(o.returnDepartureDateTime)]] : [])]
-    : o.type === "CAR" ? [["Véhicule", `${o.brand || ""} ${o.model || ""}`], ["Transmission", o.transmission], ["Places", o.seats], ["Prise en charge", o.pickupLocation], ["Restitutions autorisées", (o.dropoffLocations || []).join(" · ")], ["Âge conducteur", `${o.minimumDriverAge || 21}–${o.maximumDriverAge || 75} ans`]]
-    : o.type === "TAXI_TRANSFER" ? [["Départ", o.pickupLocation], ["Arrivée", o.dropoffLocation], ["Véhicule", o.vehicleType]]
-    : [["Durée", o.durationHours ? `${o.durationHours} h` : "—"], ["Guide", o.includesGuide ? "Inclus" : "Non inclus"], ["Transport", o.includesTransport ? "Inclus" : "Non inclus"], ["Itinéraire", o.itinerary]];
+  const L = OFFER_LABELS_ADMIN, yes = (v) => v ? "Oui" : "Non", mad = (v) => v == null || v === "" ? null : offerMoney(v);
+  const minutes = (m) => m == null || m === "" ? null : Number(m) >= 60 ? `${Math.floor(m / 60)} h${Number(m) % 60 ? " " + (Number(m) % 60) + " min" : ""}` : `${m} min`;
+  const list = (v) => Array.isArray(v) ? v.join(" · ") : v;
+  const amenities = (codes, map) => (codes || []).map(c => (map && map[c]) || c).join(" · ");
+  const catalog = window.AtlasCatalog || {};
+  const values = o.type === "HOTEL" ? [["Étoiles", o.stars ? `${o.stars}/5` : null], ["Adresse", o.address], ["Arrivée", o.checkInTime ? "à partir de " + String(o.checkInTime).slice(0, 5) : null], ["Départ", o.checkOutTime ? "avant " + String(o.checkOutTime).slice(0, 5) : null],
+      ["Types de chambre", (o.roomTypes || []).map(r => `${r.name} (${r.totalRooms} ch. · ${offerMoney(r.pricePerNight)}/nuit)`).join(" · ")], ["Équipements", amenities(o.hotelAmenities, catalog.HOTEL_AMENITIES)], ["Annulation", o.cancellationPolicy], ["Enfants", o.childPolicy]]
+    : o.type === "FLIGHT" ? [["Compagnie", o.airline], ["Vol", o.flightNumber], ["Trajet", `${o.departureAirport || "—"} → ${o.arrivalAirport || "—"}`], ["Type", o.roundTrip ? "Aller-retour" : "Aller simple"], ["Classe", L.cabin[o.cabinClass] || o.cabinClass], ["Départ aller", offerDate(o.departureDateTime)], ...(o.roundTrip ? [["Départ retour", offerDate(o.returnDepartureDateTime)]] : []),
+      ["Escales", o.stops == null ? null : Number(o.stops) === 0 ? "Vol direct" : o.stops], ["Bagages", o.baggageAllowance], ["Prix enfant", mad(o.childPrice)], ["Prix bébé", mad(o.infantPrice)]]
+    : o.type === "CAR" ? [["Véhicule", `${o.brand || ""} ${o.model || ""}`.trim()], ["Catégorie", L.carCategory[o.category] || o.category], ["Carburant", L.fuel[o.fuelType] || o.fuelType], ["Transmission", o.transmission], ["Places", o.seats], ["Portes", o.doors], ["Bagages", o.luggage],
+      ["Climatisation", o.airConditioning == null ? null : yes(o.airConditioning)], ["Flotte", o.fleetSize ? `${o.fleetSize} véhicule${o.fleetSize > 1 ? "s" : ""}` : null], ["Prise en charge", o.pickupLocation], ["Restitutions autorisées", list(o.dropoffLocations)],
+      ["Frais d’aller simple", mad(o.oneWayFee)], ["Kilométrage", o.mileageLimitKm ? `${o.mileageLimitKm} km/jour` : "Illimité"], ["Caution", mad(o.depositAmount)], ["Assurance", o.insurance], ["Durée minimale", o.minimumRentalDays ? `${o.minimumRentalDays} jour${o.minimumRentalDays > 1 ? "s" : ""}` : null]]
+    : o.type === "TAXI_TRANSFER" ? [["Départ", o.pickupLocation], ["Arrivée", o.dropoffLocation], ["Véhicule", o.vehicleType], ["Flotte", o.fleetSize ? `${o.fleetSize} véhicule${o.fleetSize > 1 ? "s" : ""}` : null], ["Passagers max.", o.maxPassengers], ["Bagages max.", o.maxLuggage],
+      ["Durée du trajet", minutes(o.tripMinutes)], ["Attente incluse", minutes(o.waitingMinutes)], ["Prix aller-retour", mad(o.roundTripPrice)]]
+    : [["Durée", o.durationHours ? `${o.durationHours} h` : null], ["Prix enfant", mad(o.childPrice)], ["Point de rendez-vous", o.meetingPoint], ["Langues du guide", o.guideLanguages], ["Difficulté", L.difficulty[o.difficulty] || o.difficulty], ["Participants min.", o.minParticipants],
+      ["Guide", o.includesGuide ? "Inclus" : "Non inclus"], ["Transport", o.includesTransport ? "Inclus" : "Non inclus"], ["Inclus", o.includedItems], ["Non inclus", o.excludedItems], ["Itinéraire", o.itinerary]];
+  if (o.freeCancellationHours) values.push(["Annulation gratuite", `jusqu’à ${o.freeCancellationHours} h avant`]);
   return values.filter(([,v])=>v !== null && v !== undefined && v !== "").map(([k,v])=>`<div><small>${k}</small><strong>${escapeHtml(v)}</strong></div>`).join("");
+}
+
+/** Calendrier de la fiche : uniquement l'avenir ; places pour les départs (excursion) et le vol, simples dates sinon. */
+function offerCalendar(o) {
+  const now = new Date();
+  const excursion = o.type === "EXCURSION", flight = o.type === "FLIGHT";
+  let rows = (o.availabilities || []).filter(p => new Date(excursion ? p.startAt : p.endAt) > now);
+  if (flight && o.departureDateTime) { const dep = new Date(o.departureDateTime); const own = rows.filter(p => new Date(p.startAt) <= dep && new Date(p.endAt) >= dep); if (own.length) rows = own; }
+  rows.sort((x, y) => String(x.startAt).localeCompare(String(y.startAt)));
+  const title = excursion ? "Départs à venir" : flight ? "Places du vol" : "Périodes d’ouverture à venir";
+  const places = excursion || flight;
+  const shown = rows.slice(0, 12).map(p => `<li><strong>${offerDate(p.startAt)}</strong> → <strong>${offerDate(p.endAt)}</strong>${places ? ` · ${p.capacity} place${p.capacity > 1 ? "s" : ""} restante${p.capacity > 1 ? "s" : ""}` : ""}</li>`).join("");
+  const empty = excursion ? "Aucun départ à venir" : "Aucune période à venir";
+  return `<strong>${title}</strong><ul>${shown || `<li>${empty}</li>`}${rows.length > 12 ? `<li>… et ${rows.length - 12} autre${rows.length - 12 > 1 ? "s" : ""}</li>` : ""}</ul>`;
 }
 
 function openOfferDetail(o) {
   if (!o) return;
   const [label] = offerMeta(o.type);
-  const periods = (o.availabilities || []).map(p=>`<li><strong>${offerDate(p.startAt)}</strong> → <strong>${offerDate(p.endAt)}</strong> · capacité ${p.capacity}</li>`).join("") || "<li>Aucune période configurée</li>";
-  document.querySelector("#modal-root").innerHTML = `<div class="modal-backdrop"><div class="modal large"><header class="modal-header"><span class="modal-symbol">${icon("briefcase-business")}</span><div><h2>${escapeHtml(o.title)}</h2><p>Offre #${o.id} · ${escapeHtml(label)}</p></div><button data-close-modal>${icon("x")}</button></header><div class="modal-body"><div class="offer-detail-hero"><img src="${escapeHtml(offerImage(o.images?.[0]))}" alt=""><div><div>${badge(o.active ? "Active" : "Désactivée", o.active ? "green" : "red")}</div><h3>${offerMoney(o.basePrice)}</h3><p>${escapeHtml(o.description || "Aucune description fournie.")}</p></div></div><div class="offer-detail-grid"><div><small>Fournisseur</small><strong>${escapeHtml(o.supplierName || "—")}</strong></div><div><small>Ville</small><strong>${escapeHtml(o.cityName || "—")}</strong></div><div><small>Périodes</small><strong>${o.availabilities?.length || 0}</strong></div><div><small>Paiement à l’arrivée</small><strong>${o.allowsPayOnArrival ? "Autorisé" : "Non autorisé"}</strong></div>${offerSpecificDetails(o)}</div><div class="offer-moderation-note"><strong>Calendrier des disponibilités</strong><ul>${periods}</ul></div>${o.moderatedAt ? `<div class="offer-moderation-note"><strong>Dernière modération</strong><span>${escapeHtml(o.moderatedByName || "Administrateur")} · ${offerDate(o.moderatedAt)}</span><p>${escapeHtml(o.moderationReason || "Aucun motif renseigné")}</p></div>` : ""}</div><footer class="modal-actions">${button("Fermer", "", "ghost", "data-close-modal")}${button(o.active ? "Désactiver" : "Réactiver", o.active ? "circle-pause" : "circle-play", o.active ? "danger" : "primary", `data-detail-moderate="${o.id}"`)}</footer></div></div>`;
+  document.querySelector("#modal-root").innerHTML = `<div class="modal-backdrop"><div class="modal large"><header class="modal-header"><span class="modal-symbol">${icon("briefcase-business")}</span><div><h2>${escapeHtml(o.title)}</h2><p>Offre #${o.id} · ${escapeHtml(label)}</p></div><button data-close-modal>${icon("x")}</button></header><div class="modal-body"><div class="offer-detail-hero"><img src="${escapeHtml(offerImage(o.images?.[0]))}" alt=""><div><div>${badge(o.active ? "Active" : "Désactivée", o.active ? "green" : "red")}</div><h3>${offerMoney(o.basePrice)}</h3><p>${escapeHtml(o.description || "Aucune description fournie.")}</p></div></div><div class="offer-detail-grid"><div><small>Fournisseur</small><strong>${escapeHtml(o.supplierName || "—")}</strong></div><div><small>Ville</small><strong>${escapeHtml(o.cityName || "—")}</strong></div><div><small>Capacité</small><strong>${escapeHtml(offerCapacity(o))}</strong></div><div><small>Paiement à l’arrivée</small><strong>${o.allowsPayOnArrival ? "Autorisé" : "Non autorisé"}</strong></div>${offerSpecificDetails(o)}</div><div class="offer-moderation-note">${offerCalendar(o)}</div>${o.moderatedAt ? `<div class="offer-moderation-note"><strong>Dernière modération</strong><span>${escapeHtml(o.moderatedByName || "Administrateur")} · ${offerDate(o.moderatedAt)}</span><p>${escapeHtml(o.moderationReason || "Aucun motif renseigné")}</p></div>` : ""}</div><footer class="modal-actions">${button("Fermer", "", "ghost", "data-close-modal")}${button(o.active ? "Désactiver" : "Réactiver", o.active ? "circle-pause" : "circle-play", o.active ? "danger" : "primary", `data-detail-moderate="${o.id}"`)}</footer></div></div>`;
   lucide.createIcons();
   document.querySelectorAll("[data-close-modal]").forEach(b=>b.addEventListener("click",closeModal));
   document.querySelector("#user-role")?.addEventListener("change", event => { const wrap=document.querySelector("#supplier-category-wrap"); if(wrap) wrap.style.display=event.target.value==="SUPPLIER"?"flex":"none"; });
@@ -787,61 +546,23 @@ function promoFormBody(promo = null) {
 }
 
 function openModal(type, extra = null) {
-  const cityObj = extra && typeof extra === "object" ? extra : (extra != null ? adminCities.find(c => String(c.id) === String(extra)) : null);
   const userObj = type.includes("user") && extra && typeof extra === "object" ? extra : null;
   const promoObj = type === "edit-promo" && extra && typeof extra === "object" ? extra : null;
 
   const configs={
     "create-user":{title:"Créer un compte",subtitle:"Ajoutez un membre à la plateforme.",icon:"user-plus",large:true,body:userFormBody(),confirm:"Créer le compte"},
     "edit-user":{title:`Modifier ${userObj ? escapeHtml(userObj.fullName) : "l’utilisateur"}`,subtitle:"Mettez à jour les informations et le rôle du compte.",icon:"pencil",large:true,body:userFormBody(userObj),confirm:"Enregistrer"},    city:{title:"Ajouter une ville",subtitle:"Tapez une ville : le pays, le code pays et les coordonnées se remplissent automatiquement via l’API.",icon:"map-pin",large:true,body:`<div class="form-grid"><label class="field full" style="position:relative;"><div style="display:flex;justify-content:space-between;align-items:center;"><span>Nom de la ville</span><span style="font-size:8px;color:var(--primary-700);font-weight:600;">✨ Recherche & Remplissage auto via API</span></div><div class="city-input-wrap"><input id="modal-city-name" placeholder="Ex. Marrakech, Agadir, Tanger, Paris, Madrid..." autocomplete="off" required><span id="modal-city-api-spinner" class="city-spinner hidden">${icon("loader-2")}</span></div><div id="modal-city-suggestions" class="city-suggestions hidden"></div></label><label class="field"><span>Pays (rempli automatiquement)</span><input id="modal-city-country" placeholder="Rempli via l'API" value="Maroc"></label><label class="field"><span>Code pays ISO-2 (rempli automatiquement)</span><input id="modal-city-code" placeholder="Ex. MA" value="MA" maxlength="4" style="text-transform:uppercase;"></label><label class="field"><span>Aéroport</span><select id="modal-city-airport"><option selected>Oui</option><option>Non</option></select></label><label class="field"><span>Latitude</span><input id="modal-city-lat" type="number" step="any" placeholder="31.6342"></label><label class="field"><span>Longitude</span><input id="modal-city-lng" type="number" step="any" placeholder="-7.9999"></label><div class="map-placeholder full" id="modal-city-geo-preview">${icon("map-pin")}<strong id="modal-city-geo-status">Coordonnées géographiques automatiques</strong><span id="modal-city-geo-desc">Tapez un nom de ville pour auto-compléter le pays, le code et la géolocalisation</span></div></div>`,confirm:"Ajouter la ville",message:"La ville a été ajoutée."},
-    "edit-city":{title:`Modifier ${cityObj ? escapeHtml(cityObj.name) : "la ville"}`,subtitle:"Recherchez la ville : le pays et le code ISO-2 se mettent à jour automatiquement via l'API.",icon:"pencil",large:true,body:`<div class="form-grid"><label class="field full" style="position:relative;"><div style="display:flex;justify-content:space-between;align-items:center;"><span>Nom de la ville</span><span style="font-size:8px;color:var(--primary-700);font-weight:600;">✨ Synchronisation via API</span></div><div class="city-input-wrap"><input id="edit-city-name" value="${cityObj ? escapeHtml(cityObj.name) : ""}" autocomplete="off" required><span id="edit-city-api-spinner" class="city-spinner hidden">${icon("loader-2")}</span></div><div id="edit-city-suggestions" class="city-suggestions hidden"></div></label><label class="field"><span>Pays (rempli automatiquement)</span><input id="edit-city-country" value="${cityObj ? escapeHtml(cityObj.country) : "Maroc"}"></label><label class="field"><span>Code pays ISO-2 (rempli automatiquement)</span><input id="edit-city-code" value="${cityObj ? escapeHtml(cityObj.code) : "MA"}" maxlength="4" style="text-transform:uppercase;"></label><label class="field"><span>Aéroport</span><select id="edit-city-airport"><option ${cityObj?.airport==='Oui'?'selected':''}>Oui</option><option ${cityObj?.airport==='Non'?'selected':''}>Non</option></select></label><label class="field"><span>Latitude</span><input id="edit-city-lat" type="number" step="any" value="${cityObj && cityObj.latitude!=='—'?cityObj.latitude:''}"></label><label class="field"><span>Longitude</span><input id="edit-city-lng" type="number" step="any" value="${cityObj && cityObj.longitude!=='—'?cityObj.longitude:''}"></label><div class="map-placeholder full" id="edit-city-geo-preview">${icon("map-pin")}<strong id="edit-city-geo-status">${cityObj?.latitude && cityObj.latitude!=='—'?`Coordonnées : ${cityObj.latitude}, ${cityObj.longitude}`:"Coordonnées géographiques automatiques"}</strong><span id="edit-city-geo-desc">${cityObj ? `${escapeHtml(cityObj.name)} · ${escapeHtml(cityObj.country)} (${escapeHtml(cityObj.code)})` : "Modifiez la ville pour recharger les informations via l'API"}</span></div></div>`,confirm:"Enregistrer",message:"La ville a été mise à jour."},
-    "city-detail":{title:`Détail : ${cityObj ? escapeHtml(cityObj.name) : ""}`,subtitle:"Informations complètes du référentiel.",icon:"eye",large:true,body:`<div class="form-grid"><div class="field"><span>Nom de la ville</span><strong style="font-size:12px;color:var(--text);margin-top:4px;">${cityObj ? escapeHtml(cityObj.name) : "—"}</strong></div><div class="field"><span>Pays & Code</span><strong style="font-size:12px;color:var(--text);margin-top:4px;">${cityObj ? escapeHtml(cityObj.country) : "Maroc"} (${cityObj ? escapeHtml(cityObj.code) : "MA"})</strong></div><div class="field"><span>Latitude</span><strong style="font-size:12px;color:var(--text);margin-top:4px;">${cityObj ? escapeHtml(cityObj.latitude) : "—"}</strong></div><div class="field"><span>Longitude</span><strong style="font-size:12px;color:var(--text);margin-top:4px;">${cityObj ? escapeHtml(cityObj.longitude) : "—"}</strong></div><div class="field"><span>Aéroport desservi</span><strong style="font-size:12px;color:var(--text);margin-top:4px;">${cityObj ? escapeHtml(cityObj.airport) : "—"}</strong></div><div class="field"><span>Offres associées</span><strong style="font-size:12px;color:var(--text);margin-top:4px;">${cityObj ? cityObj.offers : 0} offres disponibles</strong></div><div class="map-placeholder full">${icon("map")}<strong>Coordonnées GPS</strong><span>${cityObj ? cityObj.latitude : ""}, ${cityObj ? cityObj.longitude : ""}</span></div></div>`,confirm:"Annuler",message:"Consultation terminée."},
-    "city-actions":{title:`Actions — ${cityObj ? escapeHtml(cityObj.name) : "Ville"}`,subtitle:"Choisissez une action à effectuer.",icon:"settings",body:`<div class="grid gap-2">${button("Voir le détail","eye","secondary",`data-action-city="detail" data-id="${cityObj?.id}"`)}${button("Modifier","pencil","secondary",`data-action-city="edit" data-id="${cityObj?.id}"`)}${button("Supprimer","trash-2","danger",`data-action-city="delete" data-id="${cityObj?.id}"`)}</div>`,confirm:"Fermer",message:"Action effectuée."},
     "create-promo":{title:"Créer un code promo",subtitle:"Le code s’applique au montant total du panier du client.",icon:"tags",large:true,body:promoFormBody(),confirm:"Créer le code"},
     "edit-promo":{title:`Modifier ${promoObj ? escapeHtml(promoObj.code) : "le code"}`,subtitle:"Mettez à jour la réduction, l’expiration ou le statut.",icon:"pencil",large:true,body:promoFormBody(promoObj),confirm:"Enregistrer"},
     offer:{title:"Désactiver l’offre",subtitle:"Cette action a un impact immédiat.",icon:"triangle-alert",danger:true,body:`<div class="modal-warning">${icon("triangle-alert")}Le fournisseur sera notifié. Les bundles contenant cette offre seront dépubliés automatiquement.</div><label class="field">Motif obligatoire<textarea placeholder="Décrivez précisément le motif..."></textarea></label><div class="reason-pills"><button>Contenu inexact</button><button>Prix abusif</button><button>Signalement client</button><button>Autre</button></div>`,confirm:"Désactiver",message:"L’offre a été désactivée et le fournisseur notifié."},
   };
   const c=configs[type]||actionConfig;
-  const isDetail = type === "city-detail";
-  const actionsHtml = isDetail
-    ? button("Annuler", "", "ghost", "data-close-modal")
-    : `${button("Annuler", "", "ghost", "data-close-modal")}${button(c.confirm, "", c.danger ? "danger" : "primary", 'data-confirm-modal')}`;
+  const actionsHtml = `${button("Annuler", "", "ghost", "data-close-modal")}${button(c.confirm, "", c.danger ? "danger" : "primary", 'data-confirm-modal')}`;
   document.querySelector("#modal-root").innerHTML=`<div class="modal-backdrop"><div class="modal ${c.large?"large":""}"><header class="modal-header"><span class="modal-symbol ${c.danger?"danger":""}">${icon(c.icon)}</span><div><h2>${c.title}</h2><p>${c.subtitle}</p></div><button data-close-modal>${icon("x")}</button></header><div class="modal-body">${c.body}</div><footer class="modal-actions">${actionsHtml}</footer></div></div>`;
   lucide.createIcons();
   
-  if (type === "city") {
-    bindCityAutocomplete("modal");
-  } else if (type === "edit-city") {
-    bindCityAutocomplete("edit");
-  }
-  
   document.querySelectorAll("[data-close-modal]").forEach(b=>b.addEventListener("click",closeModal));
   
-  document.querySelectorAll("[data-action-city]").forEach(btn => {
-    btn.addEventListener("click", async () => {
-      const act = btn.dataset.actionCity;
-      const cid = btn.dataset.id;
-      const foundCity = adminCities.find(x => String(x.id) === String(cid));
-      closeModal();
-      if (act === "detail") {
-        openModal("city-detail", foundCity);
-      } else if (act === "edit") {
-        openModal("edit-city", foundCity);
-      } else if (act === "delete") {
-        if (confirm(`Confirmez-vous la suppression de la ville « ${foundCity?.name} » ?`)) {
-          try {
-            await api.delete(`/api/cities/${cid}`);
-            showToast("Ville supprimée", `La ville « ${foundCity?.name} » a été supprimée.`);
-            await syncCitiesApi();
-            renderPage("cities");
-          } catch (e) {
-            showToast("Suppression impossible", e.message || "Impossible de supprimer cette ville : elle est utilisée par des offres.");
-          }
-        }
-      }
-    });
-  });
-
   document.querySelector("[data-confirm-modal]").addEventListener("click", async () => {
     if (type === "create-user" || type === "edit-user") {
       const fullName = document.querySelector("#user-fullname").value.trim();
@@ -905,81 +626,6 @@ function openModal(type, extra = null) {
       return;
     }
 
-    if (type === "city") {
-      const nameVal = document.querySelector("#modal-city-name")?.value.trim();
-      if (!nameVal) {
-        showToast("Champ requis", "Veuillez saisir le nom de la ville.");
-        return;
-      }
-      const countryVal = document.querySelector("#modal-city-country")?.value?.trim() || "Maroc";
-      const codeVal = (document.querySelector("#modal-city-code")?.value?.trim() || "MA").toUpperCase();
-      const airportVal = (document.querySelector("#modal-city-airport")?.value || "Non") === "Oui";
-      const latRaw = document.querySelector("#modal-city-lat")?.value;
-      const lngRaw = document.querySelector("#modal-city-lng")?.value;
-      const latNum = latRaw ? parseFloat(latRaw) : null;
-      const lngNum = lngRaw ? parseFloat(lngRaw) : null;
-
-      try {
-        await api.post("/api/cities", {
-          name: nameVal,
-          latitude: latNum,
-          longitude: lngNum,
-          country: countryVal,
-          countryCode: codeVal,
-          hasAirport: airportVal,
-        });
-        closeModal();
-        showToast("Ville ajoutée", `La ville « ${nameVal} » a été enregistrée avec succès.`);
-        await syncCitiesApi();
-        renderPage("cities");
-      } catch (e) {
-        showToast("Erreur", e.message || "Impossible d'enregistrer la ville.");
-      }
-      return;
-    }
-
-    if (type === "edit-city" && cityObj) {
-      const nameVal = document.querySelector("#edit-city-name")?.value.trim();
-      if (!nameVal) {
-        showToast("Champ requis", "Le nom de la ville ne peut être vide.");
-        return;
-      }
-      const countryVal = document.querySelector("#edit-city-country")?.value || "Maroc";
-      const codeVal = (document.querySelector("#edit-city-code")?.value || "MA").toUpperCase();
-      const airportVal = document.querySelector("#edit-city-airport")?.value || "Oui";
-      const latRaw = document.querySelector("#edit-city-lat")?.value;
-      const lngRaw = document.querySelector("#edit-city-lng")?.value;
-      const latNum = latRaw ? parseFloat(latRaw) : null;
-      const lngNum = lngRaw ? parseFloat(lngRaw) : null;
-
-      try {
-        await api.put(`/api/cities/${cityObj.id}`, {
-          name: nameVal,
-          latitude: latNum,
-          longitude: lngNum,
-        });
-      } catch (e) {
-        console.warn("API PUT city:", e);
-      }
-
-      const idx = adminCities.findIndex(c => String(c.id) === String(cityObj.id));
-      if (idx !== -1) {
-        adminCities[idx] = {
-          ...adminCities[idx],
-          name: nameVal,
-          country: countryVal,
-          code: codeVal,
-          airport: airportVal,
-          latitude: latNum != null ? latNum.toFixed(4) : "—",
-          longitude: lngNum != null ? lngNum.toFixed(4) : "—",
-        };
-      }
-      closeModal();
-      showToast("Ville modifiée", `La ville « ${nameVal} » a été mise à jour.`);
-      renderPage("cities");
-      return;
-    }
-
     closeModal();
     showToast("Modification enregistrée", c.message);
   });
@@ -990,9 +636,10 @@ function openModal(type, extra = null) {
 function closeModal(){document.querySelector("#modal-root").innerHTML="";}
 function showToast(title,message){
   const id=`toast-${Date.now()}`;
-  document.querySelector("#toast-container").insertAdjacentHTML("beforeend",`<div id="${id}" class="toast"><span class="toast-icon">${icon("check")}</span><div><strong>${title}</strong><span>${message}</span></div><button onclick="this.parentElement.remove()">${icon("x")}</button></div>`);
+  const error=/impossible|erreur|échec|requis|invalide|indisponible/i.test(title);
+  document.querySelector("#toast-container").insertAdjacentHTML("beforeend",`<div id="${id}" class="toast${error?" toast-error":""}" role="${error?"alert":"status"}"><span class="toast-icon">${icon(error?"triangle-alert":"check")}</span><div><strong>${title}</strong><span>${message}</span></div><button onclick="this.parentElement.remove()">${icon("x")}</button></div>`);
   lucide.createIcons();
-  setTimeout(()=>document.querySelector(`#${id}`)?.remove(),3000);
+  setTimeout(()=>document.querySelector(`#${id}`)?.remove(),error?6000:3000);
 }
 function closePopovers(){NotificationsUI.close();document.querySelector("#account-popover").classList.add("hidden");}
 
@@ -1012,6 +659,11 @@ let auditState = {
   data: null
 };
 
+const AUDIT_ACTIONS = [["LOGIN_SUCCESS", "Connexion réussie"], ["LOGIN_FAILURE", "Échec de connexion"], ["LOGOUT", "Déconnexion"], ["USER_CREATED", "Création utilisateur"], ["USER_UPDATED", "Mise à jour utilisateur"], ["USER_ARCHIVED", "Archivage utilisateur"], ["USER_RESTORED", "Restauration utilisateur"], ["USER_DELETED", "Suppression utilisateur"],
+  ["OFFER_MODERATED", "Modération d’offre"], ["OFFER_DELETED", "Suppression d’offre"], ["BUNDLE_MODERATED", "Retrait / remise en vente d’un pack"], ["BUNDLE_DELETED", "Suppression d’un pack"], ["REVIEW_MODERATED", "Modération d’avis"],
+  ["PROMO_CREATED", "Création code promo"], ["PROMO_UPDATED", "Mise à jour code promo"], ["PROMO_DELETED", "Suppression code promo"], ["PAYMENT_CREATED", "Paiement créé"], ["PAYMENT_STATUS_CHANGED", "Statut de paiement modifié"], ["PAYMENT_REFUND_REQUESTED", "Remboursement demandé"], ["PAYMENT_REFUNDED", "Remboursement effectué"], ["CASH_COLLECTED", "Encaissement au guichet"],
+  ["SETTING_UPDATED", "Paramètre modifié"], ["AUDIT_EXPORTED", "Export du journal"]];
+const auditLabel = (code) => (AUDIT_ACTIONS.find(([v]) => v === code) || [null, code])[1];
 async function initAudit(container) {
   if (!container) return;
 
@@ -1034,24 +686,7 @@ async function initAudit(container) {
           <div>
             <label style="display:block;font-size:11px;font-weight:600;color:var(--muted);margin-bottom:4px">Action</label>
             <select id="audit-filter-action" style="width:100%;height:36px;border:1px solid var(--border);border-radius:6px;padding:0 8px;font-size:12px">
-              <option value="">Toutes les actions</option>
-              <option value="LOGIN_SUCCESS" ${auditState.action === "LOGIN_SUCCESS" ? "selected" : ""}>Connexion réussie</option>
-              <option value="LOGIN_FAILURE" ${auditState.action === "LOGIN_FAILURE" ? "selected" : ""}>Échec de connexion</option>
-              <option value="USER_CREATED" ${auditState.action === "USER_CREATED" ? "selected" : ""}>Création utilisateur</option>
-              <option value="USER_UPDATED" ${auditState.action === "USER_UPDATED" ? "selected" : ""}>Mise à jour utilisateur</option>
-              <option value="USER_ARCHIVED" ${auditState.action === "USER_ARCHIVED" ? "selected" : ""}>Archivage utilisateur</option>
-              <option value="USER_RESTORED" ${auditState.action === "USER_RESTORED" ? "selected" : ""}>Restauration utilisateur</option>
-              <option value="USER_DELETED" ${auditState.action === "USER_DELETED" ? "selected" : ""}>Suppression utilisateur</option>
-              <option value="OFFER_ACTIVATED" ${auditState.action === "OFFER_ACTIVATED" ? "selected" : ""}>Activation offre</option>
-              <option value="OFFER_DEACTIVATED" ${auditState.action === "OFFER_DEACTIVATED" ? "selected" : ""}>Désactivation offre</option>
-              <option value="OFFER_DELETED" ${auditState.action === "OFFER_DELETED" ? "selected" : ""}>Suppression offre</option>
-              <option value="PROMO_CREATED" ${auditState.action === "PROMO_CREATED" ? "selected" : ""}>Création code promo</option>
-              <option value="PROMO_UPDATED" ${auditState.action === "PROMO_UPDATED" ? "selected" : ""}>Mise à jour code promo</option>
-              <option value="PROMO_DELETED" ${auditState.action === "PROMO_DELETED" ? "selected" : ""}>Suppression code promo</option>
-              <option value="SETTINGS_UPDATED" ${auditState.action === "SETTINGS_UPDATED" ? "selected" : ""}>Paramètres modifiés</option>
-              <option value="SETTING_UPDATED" ${auditState.action === "SETTING_UPDATED" ? "selected" : ""}>Paramètre unitaire</option>
-              <option value="AUDIT_EXPORTED" ${auditState.action === "AUDIT_EXPORTED" ? "selected" : ""}>Export d'audit</option>
-              <option value="PAYMENT_CAPTURE_REQUESTED" ${auditState.action === "PAYMENT_CAPTURE_REQUESTED" ? "selected" : ""}>Paiement capturé</option>
+              <option value="">Toutes les actions</option>${AUDIT_ACTIONS.map(([v, l]) => `<option value="${v}" ${auditState.action === v ? "selected" : ""}>${l}</option>`).join("")}
             </select>
           </div>
           <div>
@@ -1060,7 +695,9 @@ async function initAudit(container) {
               <option value="">Tous les types</option>
               <option value="USER" ${auditState.resourceType === "USER" ? "selected" : ""}>Utilisateurs (USER)</option>
               <option value="OFFER" ${auditState.resourceType === "OFFER" ? "selected" : ""}>Offres (OFFER)</option>
-              <option value="PROMO" ${auditState.resourceType === "PROMO" ? "selected" : ""}>Codes promo (PROMO)</option>
+              <option value="BUNDLE" ${auditState.resourceType === "BUNDLE" ? "selected" : ""}>Packs (BUNDLE)</option>
+              <option value="REVIEW" ${auditState.resourceType === "REVIEW" ? "selected" : ""}>Avis (REVIEW)</option>
+              <option value="PROMO_CODE" ${auditState.resourceType === "PROMO_CODE" ? "selected" : ""}>Codes promo (PROMO_CODE)</option>
               <option value="SETTING" ${auditState.resourceType === "SETTING" ? "selected" : ""}>Paramètres (SETTING)</option>
               <option value="PAYMENT" ${auditState.resourceType === "PAYMENT" ? "selected" : ""}>Paiements (PAYMENT)</option>
               <option value="TICKET" ${auditState.resourceType === "TICKET" ? "selected" : ""}>Tickets (TICKET)</option>
@@ -1186,7 +823,7 @@ async function initAudit(container) {
         <td style="white-space:nowrap;font-size:11px">${dateStr}</td>
         <td><strong style="font-size:11px">${escapeHtml(row.actorEmail || "Système")}</strong></td>
         <td>${badge(roleStr, roleTone(roleStr))}</td>
-        <td>${badge(row.action, actionTone(row.action))}</td>
+        <td>${badge(escapeHtml(auditLabel(row.action)), actionTone(row.action))}</td>
         <td><span class="booking-ref" style="font-size:11px">${escapeHtml(targetStr)}</span></td>
         <td style="max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px" title="${descStr}">${descStr}</td>
         <td style="text-align:right">
@@ -1282,7 +919,7 @@ async function initAudit(container) {
           <div><strong style="color:var(--muted)">Date :</strong> ${dateStr}</div>
           <div><strong style="color:var(--muted)">Acteur :</strong> ${escapeHtml(log.actorEmail || "Système")} (ID: ${log.actorId ?? "—"})</div>
           <div><strong style="color:var(--muted)">Rôle acteur :</strong> ${badge(log.actorRole || "SYSTEM", roleTone(log.actorRole || "SYSTEM"))}</div>
-          <div><strong style="color:var(--muted)">Action exécutée :</strong> ${badge(log.action, actionTone(log.action))}</div>
+          <div><strong style="color:var(--muted)">Action exécutée :</strong> ${badge(escapeHtml(auditLabel(log.action)), actionTone(log.action))}</div>
           <div><strong style="color:var(--muted)">Cible :</strong> ${escapeHtml(log.resourceType || "—")}${log.resourceId != null ? ` #${log.resourceId}` : ""}</div>
           <div><strong style="color:var(--muted)">Adresse IP :</strong> <code>${escapeHtml(log.ipAddress || "127.0.0.1")}</code></div>
           <div style="grid-column:1 / -1"><strong style="color:var(--muted)">Navigateur / Agent :</strong> <span style="font-size:11px;word-break:break-all">${escapeHtml(log.userAgent || "—")}</span></div>
@@ -1317,7 +954,7 @@ async function initAudit(container) {
             <span class="modal-symbol">${icon("history")}</span>
             <div>
               <h2>Détail de l'événement d'audit #${log.id}</h2>
-              <p>${escapeHtml(log.action)} sur ${escapeHtml(log.resourceType || "ressource")}</p>
+              <p>${escapeHtml(auditLabel(log.action))} sur ${escapeHtml(log.resourceType || "ressource")}</p>
             </div>
             <button data-close-modal>${icon("x")}</button>
           </header>

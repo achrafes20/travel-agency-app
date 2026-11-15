@@ -85,6 +85,7 @@ const StatsUI = (() => {
  function admin(data,blocks){
   const cards=blocks[0],charts=blocks[1],lists=blocks[2];
   kpi(cards,"Utilisateurs",data.users.total);kpi(cards,"Chiffre d’affaires TTC",data.revenue.total,money);kpi(cards,"Panier moyen confirmé",data.revenue.averageOrder,money);
+  if(data.packs){kpi(cards,"Remises packs offertes",data.packs.discount,money);cards.lastElementChild.append(el("small","st-muted",number(data.packs.bookings.value)+" réservation"+(data.packs.bookings.value>1?"s":"")+" de pack · à la charge d’Atlas Voyage"));}
   const users=panel("Utilisateurs par rôle",data.users.active+" actifs · "+data.users.archived+" archivés");
   chart(users,"doughnut",Object.keys(data.users.byRole).map(k=>labels[k]||k),Object.values(data.users.byRole),"Utilisateurs par rôle");charts.append(users);
   const statuses=panel("Réservations par statut");chart(statuses,"doughnut",Object.keys(data.bookings.byStatus).map(k=>labels[k]||k),Object.values(data.bookings.byStatus),"Réservations par statut");charts.append(statuses);

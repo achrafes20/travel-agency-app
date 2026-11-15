@@ -547,7 +547,7 @@ async function fetchPacks() {
   const response = await fetch(`${apiBase()}/api/bundles?size=50`, { headers: { Accept: "application/json" } });
   if (!response.ok) return [];
   const payload = await response.json();
-  return (Array.isArray(payload) ? payload : payload.content || []).filter((b) => b.offers?.length && b.offers.every((o) => o.active !== false) && b.stock > 0);
+  return (Array.isArray(payload) ? payload : payload.content || []).filter((b) => b.active !== false && b.offers?.length && b.offers.every((o) => o.active !== false) && b.stock > 0);
 }
 const PACK_TYPE = { FLIGHT: ["Vol", "plane"], EXCURSION: ["Excursion", "compass"] };
 /** Date de départ d'un pack : celle du vol s'il y en a un, sinon le premier départ d'excursion. */
@@ -610,8 +610,8 @@ async function packsPage() {
 async function packDetail(id) {
   let b = null;
   try { const r = await fetch(`${apiBase()}/api/bundles/${id}`); if (r.ok) b = await r.json(); } catch {}
-  if (!b) {
-    document.getElementById("app").innerHTML = header() + `<main><div class="container"><div class="empty-state"><h2>Pack introuvable</h2><p>Ce pack n’est plus proposé ou est complet.</p><a class="btn btn-blue" href="${packsUrl()}">Voir les packs disponibles</a></div></div></main>` + footer();
+  if (!b || b.active === false) {
+    document.getElementById("app").innerHTML = header("Packs") + `<main><div class="container"><div class="empty-state"><h2>${b ? "Pack indisponible" : "Pack introuvable"}</h2><p>Ce pack n’est plus proposé ou est complet.</p><a class="btn btn-blue" href="${packsUrl()}">Voir les packs disponibles</a></div></div></main>` + footer();
     return;
   }
   document.title = b.title + " | Atlas Voyage";

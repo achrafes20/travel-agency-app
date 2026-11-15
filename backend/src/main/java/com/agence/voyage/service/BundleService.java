@@ -35,6 +35,58 @@ public class BundleService {
         this.userRepository = userRepository;
     }
 
+    private AuditService auditService;
+    private NotificationEvents notifications;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setAuditService(AuditService auditService) { this.auditService = auditService; }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setNotifications(NotificationEvents notifications) { this.notifications = notifications; }
+
+    /** Retrait ou remise en ligne d'un pack par un administrateur (motif obligatoire pour un retrait). */
+    @Transactional
+    public Bundle moderate(Long id, boolean active, String reason, Long adminId) {
+        User admin = userRepository.findById(adminId)
+                .orElseThrow(() -> new ResourceNotFoundException("Administrateur introuvable : id=" + adminId));
+        if (admin.getRole() != Role.ADMIN || admin.isArchived()) {
+            throw new ForbiddenException("Seul un administrateur actif peut retirer un pack");
+        }
+        String clean = reason == null || reason.isBlank() ? null : reason.trim();
+        if (!active && clean == null) {
+            throw new BusinessException("Le motif du retrait est obligatoire");
+        }
+        Bundle bundle = findById(id);
+        boolean before = bundle.isActive();
+        bundle.setActive(active);
+        bundle.setModerationReason(clean);
+        bundle.setModeratedAt(java.time.LocalDateTime.now());
+        Bundle saved = bundleRepository.save(bundle);
+        if (auditService != null) {
+            auditService.log(com.agence.voyage.entity.AuditAction.BUNDLE_MODERATED, "Bundle", saved.getId(),
+                    (active ? "Remise en ligne" : "Retrait") + " du pack #" + saved.getId() + " (" + saved.getTitle() + ")",
+                    java.util.Map.of("active", before),
+                    java.util.Map.of("active", active, "reason", clean != null ? clean : ""));
+        }
+        if (notifications != null && before != active && saved.getCreatedBy() != null) {
+            notifications.publish(new com.agence.voyage.event.BundleModerationChangedEvent("bundle-moderation:" + java.util.UUID.randomUUID(),
+                    saved.getId(), saved.getCreatedBy().getId(), saved.getTitle(), active, clean));
+        }
+        return saved;
+    }
+
+    /** Suppression par un administrateur : possible tant que le pack n'a été ni réservé ni mis au panier. */
+    @Transactional
+    public void deleteAsAdmin(Long id) {
+        Bundle bundle = findById(id);
+        String title = bundle.getTitle();
+        delete(id);
+        if (auditService != null) {
+            auditService.log(com.agence.voyage.entity.AuditAction.BUNDLE_DELETED, "Bundle", id,
+                    "Suppression du pack #" + id + " (" + title + ")", java.util.Map.of("title", title), java.util.Map.of());
+        }
+    }
+
     public List<Bundle> findAll(Long agentId) {
         log.debug("list resource=bundle");
         return agentId != null ? bundleRepository.findByCreatedById(agentId) : bundleRepository.findAll();
@@ -85,7 +137,7 @@ public class BundleService {
             bundleRepository.delete(bundle);
             bundleRepository.flush();
         } catch (DataIntegrityViolationException ex) {
-            throw new BusinessException("Impossible de supprimer ce bundle : il est utilisé dans des paniers ou des réservations");
+            throw new BusinessException("Impossible de supprimer ce pack : il figure dans des paniers ou des réservations. Retirez-le plutôt de la vente.");
         }
     }
 

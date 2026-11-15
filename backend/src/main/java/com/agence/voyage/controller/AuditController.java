@@ -39,7 +39,7 @@ public class AuditController {
     }
 
     @GetMapping
-    @Operation(summary = "Lister les entrǸes du journal d'audit avec filtres et pagination")
+    @Operation(summary = "Lister les entrées du journal d'audit avec filtres et pagination")
     public PageResponse<AuditLogResponse> list(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
@@ -70,7 +70,7 @@ public class AuditController {
     }
 
     @GetMapping("/{id}")
-    @Operation(summary = "Obtenir le dǸtail complet d'une entrǸe d'audit")
+    @Operation(summary = "Obtenir le détail complet d'une entrée d'audit")
     public AuditLogResponse getById(@PathVariable Long id) {
         return auditService.findById(id);
     }
@@ -98,7 +98,7 @@ public class AuditController {
                 AuditAction.AUDIT_EXPORTED.name(),
                 "AUDIT",
                 null,
-                "Export CSV de " + rows.size() + " entrǸes d'audit",
+                "Export CSV de " + rows.size() + " entrées d'audit",
                 null,
                 "{\"count\":" + rows.size() + "}"
         );
@@ -107,10 +107,10 @@ public class AuditController {
         response.setHeader(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"audit_logs.csv\"");
 
         try (PrintWriter writer = response.getWriter()) {
-            // UTF-8 BOM pour compatibilitǸ Excel
+            // UTF-8 BOM pour compatibilité Excel
             writer.write('\ufeff');
 
-            // En-tǦtes CSV
+            // En-têtes CSV
             writer.println("id,date_heure,acteur_id,acteur_email,acteur_role,action,type_ressource,id_ressource,description,ip,user_agent");
 
             DateTimeFormatter dtf = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");

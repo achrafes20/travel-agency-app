@@ -49,6 +49,23 @@ public class Bundle {
     @JoinColumn(name = "created_by_agent_id", nullable = false)
     private User createdBy;
 
+    /** Un pack retiré par l'administration n'est plus proposé ni réservable. */
+    @Column(nullable = false)
+    private boolean active = true;
+
+    @Column(name = "moderation_reason", length = 500)
+    private String moderationReason;
+
+    @Column(name = "moderated_at")
+    private java.time.LocalDateTime moderatedAt;
+
+    public boolean isActive() { return active; }
+    public void setActive(boolean active) { this.active = active; }
+    public String getModerationReason() { return moderationReason; }
+    public void setModerationReason(String moderationReason) { this.moderationReason = moderationReason; }
+    public java.time.LocalDateTime getModeratedAt() { return moderatedAt; }
+    public void setModeratedAt(java.time.LocalDateTime moderatedAt) { this.moderatedAt = moderatedAt; }
+
     public Long getId() {
         return id;
     }

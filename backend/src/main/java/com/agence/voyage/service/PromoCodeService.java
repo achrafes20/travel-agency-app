@@ -84,7 +84,7 @@ public class PromoCodeService {
 
         if (auditService != null) {
             auditService.log(AuditAction.PROMO_UPDATED.name(), "PROMO_CODE", saved.getId(),
-                    "Mise  jour du code promo " + saved.getCode(), before, reducedPromo(saved));
+                    "Mise à jour du code promo " + saved.getCode(), before, reducedPromo(saved));
         }
 
         return saved;
@@ -94,7 +94,7 @@ public class PromoCodeService {
     public void delete(Long id) {
         PromoCode promo = findById(id);
         if (bookingRepository.existsByPromoCodeId(id)) {
-            throw new BusinessException("Impossible de supprimer ce code : il a ǸtǸ utilisǸ dans des rǸservations (dǸsactivez-le  la place)");
+            throw new BusinessException("Impossible de supprimer ce code : il a été utilisé dans des réservations (désactivez-le à la place)");
         }
         Map<String, Object> before = reducedPromo(promo);
 
@@ -144,7 +144,7 @@ public class PromoCodeService {
                     throw new BusinessException(com.agence.voyage.exception.ErrorCode.DUPLICATE_RESOURCE, "Ce code promo existe déjà : " + code);
                 });
         if (r.getDiscountType() == DiscountType.PERCENTAGE && r.getValue().compareTo(MAX_PERCENTAGE) > 0) {
-            throw new BusinessException("Une rǸduction en pourcentage ne peut pas dǸpasser 100 %");
+            throw new BusinessException("Une réduction en pourcentage ne peut pas dépasser 100 %");
         }
         promo.setCode(code);
         promo.setDiscountType(r.getDiscountType());

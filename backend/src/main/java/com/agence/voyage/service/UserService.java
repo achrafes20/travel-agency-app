@@ -42,7 +42,7 @@ public class UserService {
                 .orElseThrow(() -> new ResourceNotFoundException("Utilisateur introuvable : id=" + id));
     }
 
-    /** MǦme verrou que change/reset : aucune Ǹcriture admin ne doit perdre une rǸvocation JWT concurrente. */
+    /** Même verrou que change/reset : aucune écriture admin ne doit perdre une révocation JWT concurrente. */
     private User lockForUpdate(Long id) {
         return userRepository.lockNotificationRecipient(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Utilisateur introuvable : id=" + id));
@@ -52,7 +52,7 @@ public class UserService {
     public User create(UserRequest request) {
         String email = request.getEmail().trim();
         if (userRepository.existsByEmailIgnoreCase(email)) {
-            throw new BusinessException(com.agence.voyage.exception.ErrorCode.DUPLICATE_RESOURCE, "Un utilisateur avec cet email existe dǸj : " + email);
+            throw new BusinessException(com.agence.voyage.exception.ErrorCode.DUPLICATE_RESOURCE, "Un utilisateur avec cet email existe déjà : " + email);
         }
         if (request.getPassword() == null || request.getPassword().isBlank()) {
             throw new BusinessException("Le mot de passe est obligatoire");
@@ -70,7 +70,7 @@ public class UserService {
 
         if (auditService != null) {
             auditService.log(AuditAction.USER_CREATED.name(), "USER", saved.getId(),
-                    "CrǸation de l'utilisateur " + saved.getEmail(), null, reducedUser(saved));
+                    "Création de l'utilisateur " + saved.getEmail(), null, reducedUser(saved));
         }
 
         return saved;
@@ -83,7 +83,7 @@ public class UserService {
 
         String email = request.getEmail().trim();
         if (userRepository.existsByEmailIgnoreCaseAndIdNot(email, id)) {
-            throw new BusinessException(com.agence.voyage.exception.ErrorCode.DUPLICATE_RESOURCE, "Un utilisateur avec cet email existe dǸj : " + email);
+            throw new BusinessException(com.agence.voyage.exception.ErrorCode.DUPLICATE_RESOURCE, "Un utilisateur avec cet email existe déjà : " + email);
         }
         user.setFullName(request.getFullName().trim());
         user.setEmail(email);
@@ -100,7 +100,7 @@ public class UserService {
 
         if (auditService != null) {
             auditService.log(AuditAction.USER_UPDATED.name(), "USER", saved.getId(),
-                    "Mise  jour de l'utilisateur " + saved.getEmail(), before, reducedUser(saved));
+                    "Mise à jour de l'utilisateur " + saved.getEmail(), before, reducedUser(saved));
         }
 
         return saved;
@@ -108,7 +108,7 @@ public class UserService {
 
     private static void applySupplierCategory(User user, UserRequest request) {
         if (request.getRole() == Role.SUPPLIER) {
-            if (request.getSupplierCategory() == null) throw new BusinessException("La spǸcialitǸ du fournisseur est obligatoire");
+            if (request.getSupplierCategory() == null) throw new BusinessException("La spécialité du fournisseur est obligatoire");
             user.setSupplierCategory(request.getSupplierCategory());
         } else user.setSupplierCategory(null);
     }
@@ -150,7 +150,7 @@ public class UserService {
     public void delete(Long id) {
         User user = lockForUpdate(id);
         if (!user.isArchived()) {
-            throw new BusinessException("Archivez l'utilisateur avant de le supprimer dǸfinitivement");
+            throw new BusinessException("Archivez l'utilisateur avant de le supprimer définitivement");
         }
         Map<String, Object> before = reducedUser(user);
         try {
@@ -158,12 +158,24 @@ public class UserService {
             userRepository.flush();
 
             if (auditService != null) {
-                auditService.log(AuditAction.USER_DELETED.name(), "USER", id,
-                        "Suppression dǸfinitive de l'utilisateur " + user.getEmail(), before, null);
+                // Journalisé après la validation : pendant la suppression, MariaDB verrouille l'index
+                // audit_logs.actor_id (contrôle de clé étrangère) et l'écriture du journal attendrait ce verrou.
+                String email = user.getEmail();
+                Runnable audit = () -> auditService.log(AuditAction.USER_DELETED.name(), "USER", id,
+                        "Suppression définitive de l'utilisateur " + email, before, null);
+                if (org.springframework.transaction.support.TransactionSynchronizationManager.isSynchronizationActive()) {
+                    org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(
+                            new org.springframework.transaction.support.TransactionSynchronization() {
+                                @Override
+                                public void afterCommit() { audit.run(); }
+                            });
+                } else {
+                    audit.run();
+                }
             }
         } catch (DataIntegrityViolationException ex) {
             throw new BusinessException(
-                    "Impossible de supprimer cet utilisateur : il est liǸ  des offres, paniers ou rǸservations");
+                    "Impossible de supprimer cet utilisateur : il est lié à des offres, paniers ou réservations");
         }
     }
 

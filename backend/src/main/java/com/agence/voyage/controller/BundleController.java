@@ -21,7 +21,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
 @RestController
-@io.swagger.v3.oas.annotations.tags.Tag(name = "Bundles", description = "GET public ; mutations AGENT créateur.")
+@io.swagger.v3.oas.annotations.tags.Tag(name = "Bundles", description = "GET public ; mutations AGENT créateur ; retrait et suppression ADMIN.")
 @io.swagger.v3.oas.annotations.responses.ApiResponses({
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "Requête invalide", content = @io.swagger.v3.oas.annotations.media.Content(schema = @io.swagger.v3.oas.annotations.media.Schema(implementation = com.agence.voyage.dto.ApiError.class))),
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "Authentification requise", content = @io.swagger.v3.oas.annotations.media.Content(schema = @io.swagger.v3.oas.annotations.media.Schema(implementation = com.agence.voyage.dto.ApiError.class))),
@@ -80,6 +80,16 @@ public class BundleController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @io.swagger.v3.oas.annotations.Operation(summary = "Supprimer la ressource", description = "GET public ; mutations AGENT créateur.")
     public void delete(@PathVariable Long id, @AuthenticationPrincipal AppUserDetails principal) {
-        bundleService.delete(id, principal.getId());
+        if (principal.getRole() == com.agence.voyage.entity.Role.ADMIN) bundleService.deleteAsAdmin(id);
+        else bundleService.delete(id, principal.getId());
+    }
+
+    @PostMapping("/{id}/moderation")
+    @org.springframework.transaction.annotation.Transactional
+    @io.swagger.v3.oas.annotations.Operation(summary = "Retirer ou remettre en vente un pack", description = "ADMIN : motif obligatoire pour un retrait ; l'agent créateur est notifié.")
+    public BundleResponse moderate(@PathVariable Long id,
+                                   @Valid @RequestBody com.agence.voyage.dto.OfferModerationRequest request,
+                                   @AuthenticationPrincipal AppUserDetails principal) {
+        return BundleResponse.from(bundleService.moderate(id, request.getActive(), request.getReason(), principal.getId()));
     }
 }

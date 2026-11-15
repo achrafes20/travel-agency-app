@@ -152,6 +152,8 @@ public class SecurityConfig {
                         .requestMatchers("/api/users/**", "/api/cities/**").hasRole("ADMIN")
                         .requestMatchers("/api/offers/**").hasRole("SUPPLIER")
                         .requestMatchers("/api/room-types/**").hasAnyRole("SUPPLIER", "ADMIN", "AGENT")
+                        .requestMatchers(HttpMethod.POST, "/api/bundles/*/moderation").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.DELETE, "/api/bundles/*").hasAnyRole("AGENT", "ADMIN")
                         .requestMatchers("/api/bundles/**").hasRole("AGENT")
                         .requestMatchers("/api/cart/**").hasRole("CLIENT")
                         .requestMatchers(HttpMethod.POST,"/api/payments/webhook").permitAll()

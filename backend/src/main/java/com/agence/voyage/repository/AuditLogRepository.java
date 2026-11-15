@@ -13,7 +13,7 @@ import java.util.Optional;
 
 /**
  * Repository append-only pour les logs d'audit.
- * N'Ǹtend pas JpaRepository pour interdire formellement toute mǸthode delete/deleteAll.
+ * N'étend pas JpaRepository pour interdire formellement toute méthode delete/deleteAll.
  */
 public interface AuditLogRepository extends Repository<AuditLog, Long>, JpaSpecificationExecutor<AuditLog> {
 

@@ -126,6 +126,7 @@ function bundleCard(b) {
   const discount = b.discountPercentage || 0;
   return `<section class="card bundle-card"><div class="bundle-image"><img src="${esc(bundleImage(b))}" alt="${esc(b.title)}" /></div>
     <div class="bundle-body"><span class="location">${esc(b.cities.join(" · ") || "—")}</span><h2>${esc(b.title)}</h2>
+    ${b.active === false ? `<div class="bundle-withdrawn"><strong>Retiré de la vente par l’administration</strong>${b.moderationReason ? `<span>Motif : ${esc(b.moderationReason)}</span>` : ""}</div>` : ""}
     <div class="component-count"><span>${icon("package")}</span>${b.offers.length} composantes</div>
     <div class="price-flow"><small>Prix des offres</small>${discount > 0 ? `<del>${money(b.sumPrice)}</del><em>−${discount} %</em>` : "<span></span><span></span>"}<strong>${money(b.finalPrice)}</strong></div>
     <div class="stock-title"><span>Capacité disponible</span><strong>${b.stock} réservation${b.stock > 1 ? "s" : ""} possible${b.stock > 1 ? "s" : ""}</strong></div>
