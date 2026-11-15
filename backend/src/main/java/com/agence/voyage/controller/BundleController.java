@@ -38,6 +38,7 @@ public class BundleController {
     }
 
     @GetMapping
+    @org.springframework.transaction.annotation.Transactional(readOnly = true)
     @io.swagger.v3.oas.annotations.Operation(summary = "Lister les ressources", description = "GET public ; mutations AGENT créateur.")
     public Object list(@RequestParam(required = false) Long agentId,
                        @RequestParam(required = false) Integer page,
@@ -49,12 +50,14 @@ public class BundleController {
     }
 
     @GetMapping("/{id}")
+    @org.springframework.transaction.annotation.Transactional(readOnly = true)
     @io.swagger.v3.oas.annotations.Operation(summary = "Consulter la ressource", description = "GET public ; mutations AGENT créateur.")
     public BundleResponse get(@PathVariable Long id) {
         return BundleResponse.from(bundleService.findById(id));
     }
 
     @PostMapping
+    @org.springframework.transaction.annotation.Transactional
     @ResponseStatus(HttpStatus.CREATED)
     @io.swagger.v3.oas.annotations.Operation(summary = "Créer la ressource", description = "GET public ; mutations AGENT créateur.")
     public BundleResponse create(@Valid @RequestBody BundleRequest request,
@@ -65,6 +68,7 @@ public class BundleController {
     }
 
     @PutMapping("/{id}")
+    @org.springframework.transaction.annotation.Transactional
     @io.swagger.v3.oas.annotations.Operation(summary = "Modifier la ressource", description = "GET public ; mutations AGENT créateur.")
     public BundleResponse update(@PathVariable Long id, @Valid @RequestBody BundleRequest request,
                                  @AuthenticationPrincipal AppUserDetails principal) {

@@ -86,20 +86,79 @@ public class BookingService {
   if(client.getRole()!=Role.CLIENT)throw new ForbiddenException("Seul un client peut réserver");
   Cart cart=carts.lockByClientId(clientId).orElseThrow(()->fail(ErrorCode.CART_EMPTY,"Votre panier est vide"));
   if(cart.getItems().isEmpty())throw fail(ErrorCode.CART_EMPTY,"Votre panier est vide");
+  return create(client,cart,request,null);
+ }
+
+ /** Demande de réservation au guichet : une offre ou un pack, avec les mêmes critères que le panier du client. */
+ public record CounterRequest(Long clientId,Long offerId,Long bundleId,Integer quantity,String travelCriteria,Long roomTypeId,
+  LocalDate checkInDate,LocalDate checkOutDate,Integer rooms,String contactPhone,String notes,Long replacesBookingId){
+  public CounterRequest(Long clientId,Long offerId,Long bundleId,Integer quantity,String travelCriteria,Long roomTypeId,
+   LocalDate checkInDate,LocalDate checkOutDate,Integer rooms,String contactPhone,String notes){
+   this(clientId,offerId,bundleId,quantity,travelCriteria,roomTypeId,checkInDate,checkOutDate,rooms,contactPhone,notes,null);
+  }
+ }
+ /**
+  * Un agent réserve au nom d'un client venu au guichet ou au téléphone : mêmes contrôles et mêmes prix qu'une réservation en ligne,
+  * paiement au guichet (réservation confirmée, encaissement dans « Paiements à l'arrivée »), même si l'offre n'accepte pas le paiement à l'arrivée en ligne.
+  */
+ public BookingResponse createForClient(Long agentId,CounterRequest r){
+  User agent=actor(agentId);requireStaff(agent);
+  if(r==null||r.clientId()==null)throw new BusinessException(ErrorCode.VALIDATION_ERROR,"Choisissez le client");
+  if((r.offerId()==null)==(r.bundleId()==null))throw new BusinessException(ErrorCode.VALIDATION_ERROR,"Indiquez une offre ou un pack");
+  User client=actor(r.clientId());
+  if(client.getRole()!=Role.CLIENT||client.isArchived())throw new BusinessException(ErrorCode.VALIDATION_ERROR,"Le client choisi n'est pas un compte client actif");
+  Cart cart=new Cart();cart.setClient(client);
+  CartItem item=new CartItem();item.setCart(cart);
+  if(r.offerId()!=null)item.setOffer(offers.findById(r.offerId()).orElseThrow(()->new ResourceNotFoundException("Offre introuvable")));
+  else item.setBundle(em.find(Bundle.class,r.bundleId()));
+  if(item.getOffer()==null&&item.getBundle()==null)throw new ResourceNotFoundException("Pack introuvable");
+  item.setQuantity(r.quantity()==null||r.quantity()<1?1:r.quantity());
+  item.setTravelCriteria(r.travelCriteria());
+  if(r.roomTypeId()!=null)item.setHotelRoomType(hotelRoomTypes.findById(r.roomTypeId()).orElseThrow(()->new ResourceNotFoundException("Type de chambre introuvable")));
+  item.setCheckInDate(r.checkInDate());item.setCheckOutDate(r.checkOutDate());item.setRooms(r.rooms());
+  cart.getItems().add(item);
+  // Modification : l'ancienne réservation libère d'abord ses places (même transaction : tout est annulé si la nouvelle échoue).
+  Booking replaced=null;
+  if(r.replacesBookingId()!=null){
+   replaced=locked(r.replacesBookingId());
+   if(!replaced.getClient().getId().equals(client.getId()))throw fail(ErrorCode.INVALID_BOOKING_STATE,"La réservation à modifier appartient à un autre client");
+   if(replaced.getStatus()!=BookingStatus.PENDING&&replaced.getStatus()!=BookingStatus.CONFIRMED)throw fail(ErrorCode.INVALID_BOOKING_STATE,"Seule une réservation en attente ou confirmée peut être modifiée");
+   if(replaced.getCheckedInAt()!=null)throw fail(ErrorCode.INVALID_BOOKING_STATE,"Le service a déjà commencé : la réservation ne peut plus être modifiée");
+   if(paymentLedger.hasCaptured(replaced))throw fail(ErrorCode.INVALID_BOOKING_STATE,"Cette réservation est déjà payée en ligne : faites-la rembourser par l'administration avant de la modifier");
+   restore(replaced);replaced.setStatus(BookingStatus.CANCELLED);replaced.setCancelledAt(now());replaced.setCancelledBy(agent.getId());replaced.setExpiresAt(null);
+   replaced.setCancellationReason("Modifiée au guichet");
+   paymentLedger.cancelActive(replaced,agent,"CANCELLED");
+   em.flush();
+  }
+  String note="Réservation au guichet par "+agent.getFullName()+(replaced==null?"":" (remplace "+replaced.getReference()+")")+(r.notes()==null||r.notes().isBlank()?"":" — "+r.notes().trim());
+  BookingResponse created=create(client,cart,new CreateBookingRequest(PaymentMethod.PAY_ON_ARRIVAL,r.contactPhone()==null||r.contactPhone().isBlank()?client.getPhone():r.contactPhone(),note),agent);
+  if(replaced!=null){
+   replaced.setCancellationReason("Modifiée au guichet : remplacée par "+created.reference());
+   notifications.cancelled(replaced,agent.getFullName());
+  }
+  log.info("booking_counter reference={} agent={} replaces={}",created.reference(),agentId,replaced==null?null:replaced.getReference());
+  return created;
+ }
+
+ /** Création commune : panier du client (agent null) ou panier transitoire du guichet (agent renseigné, panier non persisté). */
+ private BookingResponse create(User client,Cart cart,CreateBookingRequest request,User agent){
+  Long clientId=client.getId();
   if(request.paymentMethod()!=PaymentMethod.ONLINE&&request.paymentMethod()!=PaymentMethod.PAY_ON_ARRIVAL)
    throw new BusinessException(ErrorCode.BAD_REQUEST,"Méthode attendue : ONLINE ou PAY_ON_ARRIVAL");
+  // Au guichet, l'agent encaisse lui-même : la règle « paiement à l'arrivée autorisé » de l'offre ne s'applique pas.
+  PaymentMethod checked=agent!=null?PaymentMethod.ONLINE:request.paymentMethod();
   List<Long> offerIds=cart.getItems().stream().flatMap(i->(i.getOffer()!=null?List.of(i.getOffer()):i.getBundle().getOffers()).stream()).map(Offer::getId).distinct().sorted().toList();
   // Ordre global : panier, offres croissantes, disponibilités croissantes, séquence annuelle.
   for(Offer o:offers.lockAll(offerIds))em.refresh(o,LockModeType.PESSIMISTIC_WRITE);
   Booking booking=new Booking(); booking.setClient(client);booking.setCreatedAt(now());booking.setPaymentMethod(request.paymentMethod());
   booking.setContactPhone(request.contactPhone());booking.setNotes(request.notes());
-  List<Demand> demands=new ArrayList<>();BigDecimal subtotal=BigDecimal.ZERO;
+  List<Demand> demands=new ArrayList<>();BigDecimal subtotal=BigDecimal.ZERO;BigDecimal packDiscount=BigDecimal.ZERO;
   for(CartItem line:cart.getItems()){
    int qty=line.getQuantity();if(qty<1)throw new BusinessException(ErrorCode.BAD_REQUEST,"Quantité invalide");
    if(line.getOffer() instanceof Hotel hotel && (line.getHotelRoomType() != null || !hotel.getRoomTypes().isEmpty())) {
     if(!Boolean.TRUE.equals(hotel.getActive())||(hotel.getModeratedBy()!=null&&!Boolean.TRUE.equals(hotel.getActive())))
      throw fail(ErrorCode.OFFER_INACTIVE,"Offre inactive : "+hotel.getTitle());
-    if(request.paymentMethod()==PaymentMethod.PAY_ON_ARRIVAL&&!Boolean.TRUE.equals(hotel.getAllowsPayOnArrival()))
+    if(checked==PaymentMethod.PAY_ON_ARRIVAL&&!Boolean.TRUE.equals(hotel.getAllowsPayOnArrival()))
      throw fail(ErrorCode.PAY_ON_ARRIVAL_NOT_ALLOWED,"Paiement à l'arrivée indisponible pour « "+hotel.getTitle()+" »");
 
     HotelRoomType roomType=line.getHotelRoomType();
@@ -182,7 +241,7 @@ public class BookingService {
     // Excursion : adultes au prix de base, enfants au prix enfant.
     if(excursionOffer!=null)parent.setLineTotal(ExcursionFares.total(excursionOffer,group));
     if(line.getOffer()!=null) {
-     demands.addAll(demand(parent,line.getOffer(),request.paymentMethod()));
+     demands.addAll(demand(parent,line.getOffer(),checked));
      // Location de voiture : prix par véhicule = somme des prix de chaque jour facturé (+ supplément de restitution).
      Car car=carOf(line.getOffer());
      if(car!=null){
@@ -197,19 +256,25 @@ public class BookingService {
      subtotal=subtotal.add(parent.getLineTotal());
     }
     else {
-     subtotal=subtotal.add(parent.getLineTotal());
      List<Offer> components=line.getBundle().getOffers().stream().sorted(Comparator.comparing(Offer::getId)).toList();
-     if(components.isEmpty())throw fail(ErrorCode.OFFER_INACTIVE,"Ce bundle ne contient aucune offre");
-     BigDecimal sum=components.stream().map(BookingPricing::offer).reduce(BigDecimal.ZERO,BigDecimal::add);
-     BigDecimal remaining=parent.getUnitPrice();
-     for(int i=0;i<components.size();i++){
-      Offer o=components.get(i);
-      BigDecimal share=i==components.size()-1?remaining:sum.signum()==0?BookingPricing.money(parent.getUnitPrice().divide(BigDecimal.valueOf(components.size()),8,RoundingMode.HALF_UP)):BookingPricing.money(parent.getUnitPrice().multiply(BookingPricing.offer(o)).divide(sum,8,RoundingMode.HALF_UP));
-      share=share.min(remaining).max(BigDecimal.ZERO);
-      remaining=remaining.subtract(share);
-      BookingItem child=newItem(booking,o,null,parent,qty,share,line.getTravelCriteria());
-      demands.addAll(demand(child,o,request.paymentMethod()));
+     if(components.isEmpty())throw fail(ErrorCode.OFFER_INACTIVE,"Ce pack ne contient aucune offre");
+     // Pack : chaque fournisseur reçoit son prix (adulte / enfant) ; la remise du pack est financée par l'agence
+     // et inscrite à part sur la réservation (packDiscount), comme un code promo.
+     ExcursionFares.Party packParty=ExcursionFares.party(line.getTravelCriteria());
+     int packChildren=packParty.seats()==qty?packParty.children():0;
+     if(packChildren>=qty)throw new BusinessException(ErrorCode.INVALID_TRAVEL_CRITERIA,"Un adulte au moins doit participer au pack");
+     int packAdults=qty-packChildren;
+     BigDecimal packFull=BigDecimal.ZERO;
+     for(Offer o:components){
+      BookingItem child=newItem(booking,o,null,parent,qty,BookingPricing.offer(o),line.getTravelCriteria());
+      child.setLineTotal(BookingPricing.money(BookingPricing.offer(o).multiply(BigDecimal.valueOf(packAdults)).add(BookingPricing.childBase(o).multiply(BigDecimal.valueOf(packChildren)))));
+      packFull=packFull.add(child.getLineTotal());
+      demands.addAll(demand(child,o,checked));
      }
+     parent.setUnitPrice(BookingPricing.money(components.stream().map(BookingPricing::offer).reduce(BigDecimal.ZERO,BigDecimal::add)));
+     parent.setLineTotal(BookingPricing.money(packFull));
+     subtotal=subtotal.add(parent.getLineTotal());
+     packDiscount=packDiscount.add(BookingPricing.bundleDiscount(line.getBundle(),packAdults,packChildren));
      parent.setServiceStartAt(booking.getItems().stream().filter(i->i.getParentItem()==parent).map(BookingItem::getServiceStartAt).min(Comparator.naturalOrder()).orElseThrow());
      parent.setServiceEndAt(booking.getItems().stream().filter(i->i.getParentItem()==parent).map(BookingItem::getServiceEndAt).max(Comparator.naturalOrder()).orElseThrow());
     }
@@ -233,7 +298,10 @@ public class BookingService {
     throw fail(ErrorCode.PROMO_CODE_INVALID,"Le code promo a expiré ou n'est plus actif");
    booking.setPromoCode(promo);booking.setPromoCodeSnapshot(promo.getCode());booking.setPromoTypeSnapshot(promo.getDiscountType());booking.setPromoValueSnapshot(promo.getValue());
   }
-  booking.setSubtotal(BookingPricing.money(subtotal));booking.setDiscount(BookingPricing.discount(promo,subtotal));booking.setTotal(booking.getSubtotal().subtract(booking.getDiscount()));
+  // Remise pack (agence) d'abord, puis code promo sur le montant restant.
+  booking.setSubtotal(BookingPricing.money(subtotal));booking.setPackDiscount(BookingPricing.money(packDiscount));
+  booking.setDiscount(BookingPricing.discount(promo,subtotal.subtract(packDiscount)));
+  booking.setTotal(booking.getSubtotal().subtract(booking.getPackDiscount()).subtract(booking.getDiscount()));
   booking.setServiceStartAt(booking.getItems().stream().map(BookingItem::getServiceStartAt).filter(Objects::nonNull).min(Comparator.naturalOrder()).orElse(now()));
   booking.setServiceEndAt(booking.getItems().stream().map(BookingItem::getServiceEndAt).filter(Objects::nonNull).max(Comparator.naturalOrder()).orElse(now()));
   if(request.paymentMethod()==PaymentMethod.PAY_ON_ARRIVAL){booking.setStatus(BookingStatus.CONFIRMED);booking.setConfirmedAt(now());}
@@ -246,7 +314,7 @@ public class BookingService {
   paymentLedger.initialize(booking);
   notifications.created(booking);
   if(booking.getStatus()==BookingStatus.CONFIRMED)notifications.confirmed(booking);
-  cart.getItems().clear();cart.setPromoCode(null);carts.flush();
+  if(agent==null){cart.getItems().clear();cart.setPromoCode(null);carts.flush();}
   log.info("booking_created reference={} status={}",booking.getReference(),booking.getStatus());
   return response(booking,client,booking.getItems());
  }
@@ -390,10 +458,14 @@ public class BookingService {
  }
  /** from/to : date de création ; arrivalFrom/arrivalTo : début de prestation (arrivée) ; roomTypeId : type de chambre réservé. */
  public record Filters(BookingStatus status,PaymentStatus paymentStatus,LocalDate from,LocalDate to,String reference,String client,Long supplierId,String search,
-  LocalDate arrivalFrom,LocalDate arrivalTo,Long roomTypeId,LocalDate departureFrom,LocalDate departureTo,Long offerId,LocalDate rideFrom,LocalDate rideTo){
+  LocalDate arrivalFrom,LocalDate arrivalTo,Long roomTypeId,LocalDate departureFrom,LocalDate departureTo,Long offerId,LocalDate rideFrom,LocalDate rideTo,OfferType offerType){
+  public Filters(BookingStatus status,PaymentStatus paymentStatus,LocalDate from,LocalDate to,String reference,String client,Long supplierId,String search,
+   LocalDate arrivalFrom,LocalDate arrivalTo,Long roomTypeId,LocalDate departureFrom,LocalDate departureTo,Long offerId,LocalDate rideFrom,LocalDate rideTo){
+   this(status,paymentStatus,from,to,reference,client,supplierId,search,arrivalFrom,arrivalTo,roomTypeId,departureFrom,departureTo,offerId,rideFrom,rideTo,null);
+  }
   public Filters(BookingStatus status,PaymentStatus paymentStatus,LocalDate from,LocalDate to,String reference,String client,Long supplierId,String search,
    LocalDate arrivalFrom,LocalDate arrivalTo,Long roomTypeId,LocalDate departureFrom,LocalDate departureTo,Long offerId){
-   this(status,paymentStatus,from,to,reference,client,supplierId,search,arrivalFrom,arrivalTo,roomTypeId,departureFrom,departureTo,offerId,null,null);
+   this(status,paymentStatus,from,to,reference,client,supplierId,search,arrivalFrom,arrivalTo,roomTypeId,departureFrom,departureTo,offerId,null,null,null);
   }
   public Filters(BookingStatus status,PaymentStatus paymentStatus,LocalDate from,LocalDate to,String reference,String client,Long supplierId,String search,
    LocalDate arrivalFrom,LocalDate arrivalTo,Long roomTypeId,LocalDate departureFrom,LocalDate departureTo){
@@ -434,6 +506,11 @@ public class BookingService {
     LocalDateTime a=(f.rideFrom()!=null?f.rideFrom():f.rideTo()).atStartOfDay(),z=(f.rideTo()!=null?f.rideTo():f.rideFrom()).plusDays(1).atStartOfDay();
     where.add(cb.or(cb.and(cb.greaterThanOrEqualTo(root.get("serviceStartAt"),a),cb.lessThan(root.get("serviceStartAt"),z)),
      cb.and(cb.greaterThanOrEqualTo(root.get("serviceEndAt"),a),cb.lessThan(root.get("serviceEndAt"),z))));
+   }
+   if(f.offerType()!=null){
+    Class<? extends Offer> kind=switch(f.offerType()){case HOTEL->Hotel.class;case FLIGHT->Flight.class;case CAR->Car.class;case TAXI_TRANSFER->TaxiTransfer.class;case EXCURSION->Excursion.class;};
+    Subquery<Long> byType=query.subquery(Long.class);Root<BookingItem> ti=byType.from(BookingItem.class);
+    byType.select(ti.get("booking").get("id")).where(cb.equal(ti.get("offer").type(),kind));where.add(root.get("id").in(byType));
    }
    if(f.offerId()!=null){
     Subquery<Long> byOffer=query.subquery(Long.class);Root<BookingItem> oi=byOffer.from(BookingItem.class);
@@ -491,10 +568,10 @@ public class BookingService {
   LocalDateTime start=scoped?selected.stream().map(BookingItem::getServiceStartAt).min(Comparator.naturalOrder()).orElse(null):b.getServiceStartAt();
   LocalDateTime end=scoped?selected.stream().map(BookingItem::getServiceEndAt).max(Comparator.naturalOrder()).orElse(null):b.getServiceEndAt();
   boolean voucher=!scoped&&(b.getStatus()==BookingStatus.CONFIRMED||b.getStatus()==BookingStatus.COMPLETED);
-  return new BookingResponse(b.getId(),b.getReference(),b.getStatus(),b.getPaymentStatus(),b.getPaymentMethod(),b.getClient().getFullName(),scoped?null:b.getClient().getEmail(),BookingPricing.money(sub),BookingPricing.money(discount),BookingPricing.money(sub.subtract(discount)),b.getCurrency(),scoped?null:b.getPromoCodeSnapshot(),scoped?null:b.getPromoTypeSnapshot(),scoped?null:b.getPromoValueSnapshot(),b.getCreatedAt(),b.getConfirmedAt(),b.getCancelledAt(),scoped?null:b.getCancellationReason(),scoped?null:b.getCancelledBy(),b.getExpiresAt(),start,end,cancellable(b,u),voucher,scoped,views,!scoped&&all.stream().anyMatch(i->i.getOffer()!=null)&&all.stream().filter(i->i.getOffer()!=null).allMatch(i->Boolean.TRUE.equals(i.getOffer().getAllowsPayOnArrival())),
+  return new BookingResponse(b.getId(),b.getReference(),b.getStatus(),b.getPaymentStatus(),b.getPaymentMethod(),b.getClient().getFullName(),scoped?null:b.getClient().getEmail(),BookingPricing.money(sub),BookingPricing.money(discount),scoped?BookingPricing.money(sub.subtract(discount)):b.getTotal(),b.getCurrency(),scoped?null:b.getPromoCodeSnapshot(),scoped?null:b.getPromoTypeSnapshot(),scoped?null:b.getPromoValueSnapshot(),b.getCreatedAt(),b.getConfirmedAt(),b.getCancelledAt(),scoped?null:b.getCancellationReason(),scoped?null:b.getCancelledBy(),b.getExpiresAt(),start,end,cancellable(b,u),voucher,scoped,views,!scoped&&all.stream().anyMatch(i->i.getOffer()!=null)&&all.stream().filter(i->i.getOffer()!=null).allMatch(i->Boolean.TRUE.equals(i.getOffer().getAllowsPayOnArrival())),
    b.getContactPhone(),b.getNotes(),views.stream().map(BookingItemResponse::offerType).filter(Objects::nonNull).distinct().toList(),
    b.getCheckedInAt(),b.getNoShowAt(),canCheckIn(b,u,all),canMarkNoShow(b,u,all),canCollect(b,u,all),b.getScheduleChangedAt(),cancellationHours(b),
-   b.getReturnedAt(),canReturn(b,u,all));
+   b.getReturnedAt(),canReturn(b,u,all),scoped?BigDecimal.ZERO:b.getPackDiscount());
  }
 
  /* ---------------------------------------------------------------- arrivée des clients (établissement) */

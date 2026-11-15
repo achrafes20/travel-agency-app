@@ -164,7 +164,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET,"/api/payments","/api/payments/*","/api/payments/*/events").hasAnyRole("CLIENT","AGENT","ADMIN")
                         .requestMatchers("/api/payments/**").denyAll()
                         .requestMatchers("/api/bookings/supplier").hasRole("SUPPLIER")
-                        .requestMatchers("/api/bookings/admin").hasAnyRole("ADMIN","AGENT")
+                        .requestMatchers("/api/bookings/admin","/api/bookings/for-client","/api/agent/**").hasAnyRole("ADMIN","AGENT")
                         .requestMatchers(HttpMethod.POST,"/api/bookings/*/confirm").hasAnyRole("ADMIN","AGENT")
                         .requestMatchers(HttpMethod.POST,"/api/bookings/*/check-in","/api/bookings/*/no-show","/api/bookings/*/vehicle-returned","/api/bookings/departures/*/cancel").hasAnyRole("SUPPLIER","ADMIN","AGENT")
                         .requestMatchers(HttpMethod.POST,"/api/bookings/*/accept-schedule-change").hasRole("CLIENT")

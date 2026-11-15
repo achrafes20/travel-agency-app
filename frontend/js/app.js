@@ -460,6 +460,7 @@ const money = (n) => {
 const icon = (name) => AtlasIcons.html(name, "ico");
 const nav = AtlasCatalog.NAV;
 const navUrl = (text) => `${root}catalogue.html?type=${encodeURIComponent(text)}`;
+const packsUrl = () => `${root}catalogue.html?type=Packs`;
 // Lien vers le catalogue complet (sans filtre de type) ; actif sur la page catalogue quand aucun type n'est choisi.
 const allOffersLink = (active) => `<a class="${!active && document.body.dataset.page === "catalogue" ? "active" : ""}" href="${root}catalogue.html">${icon("grid")}Toutes les offres</a>`;
 
@@ -490,7 +491,7 @@ function header(active = "") {
   const cartLink = loggedUser()?.role === "CLIENT"
     ? `<a class="cart-link" href="${cartUrl()}">${icon("cart")} ${cartLabel} <span class="cart-count" id="cart-count">0</span></a>`
     : "";
-  return `<header><div class="topbar"><div class="container"><a class="brand" href="${root}accueil.html"><img src="${root}images/logo.png" alt="Atlas Voyage" class="brand-logo"></a><div class="top-actions">${i18nControls}${cartLink}${accountLinks()}</div></div></div><nav class="main-nav"><div class="container">${allOffersLink(active)}${nav.map(([text, i]) => `<a class="${active === text ? "active" : ""}" href="${navUrl(text)}">${icon(i)}${text}</a>`).join("")}</div></nav></header>`;
+  return `<header><div class="topbar"><div class="container"><a class="brand" href="${root}accueil.html"><img src="${root}images/logo.png" alt="Atlas Voyage" class="brand-logo"></a><div class="top-actions">${i18nControls}${cartLink}${accountLinks()}</div></div></div><nav class="main-nav"><div class="container">${allOffersLink(active)}${nav.map(([text, i]) => `<a class="${active === text ? "active" : ""}" href="${navUrl(text)}">${icon(i)}${text}</a>`).join("")}<a class="${active === "Packs" ? "active" : ""}" href="${packsUrl()}">${icon("gift")}Packs</a></div></nav></header>`;
 }
 function footer() {
   return `<footer><div class="container"><div class="footer-row"><div><a class="brand" href="${root}accueil.html"><img src="${root}images/logo.png" alt="Atlas Voyage" class="brand-logo"></a></div><div class="foot-links">${footerAccountLink()}</div></div></div></footer>`;
@@ -541,10 +542,138 @@ function homeOffersByCategory() {
   }).join("")}</div></div>`;
 }
 
+/* ---- Packs (bundles) : vols et excursions à date fixe, prix par personne ---- */
+async function fetchPacks() {
+  const response = await fetch(`${apiBase()}/api/bundles?size=50`, { headers: { Accept: "application/json" } });
+  if (!response.ok) return [];
+  const payload = await response.json();
+  return (Array.isArray(payload) ? payload : payload.content || []).filter((b) => b.offers?.length && b.offers.every((o) => o.active !== false) && b.stock > 0);
+}
+const PACK_TYPE = { FLIGHT: ["Vol", "plane"], EXCURSION: ["Excursion", "compass"] };
+/** Date de départ d'un pack : celle du vol s'il y en a un, sinon le premier départ d'excursion. */
+function packFirstDeparture(b) {
+  const flight = b.offers.find((o) => o.type === "FLIGHT" && o.departureDateTime);
+  if (flight) return flight.departureDateTime;
+  const dates = b.offers.flatMap((o) => o.type === "FLIGHT" ? [o.departureDateTime] : (o.departures || []).filter((d) => d.remaining > 0).map((d) => d.startAt)).filter(Boolean).sort();
+  return dates[0] || null;
+}
+function packCard(b) {
+  const first = packFirstDeparture(b);
+  return `<a class="pack-card" href="${root}offre.html?pack=${b.id}"><div class="pack-media"><img src="${esc(b.offers.find((o) => o.image)?.image || "images/accueil.jpg")}" alt="" loading="lazy">${b.discountPercentage ? `<span class="pack-badge">−${Number(b.discountPercentage)} %</span>` : ""}</div>
+        <div class="pack-body"><h3>${esc(b.title)}</h3><p>${icon("pin")} ${esc((b.cities || []).join(" · "))}${first ? ` · dès le ${esc(new Date(first).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }))}` : ""}</p><ul>${b.offers.map((o) => `<li>${icon((PACK_TYPE[o.type] || [])[1] || "check")} ${esc(o.title)}</li>`).join("")}</ul>
+        <div class="pack-price">${b.discountPercentage ? `<s>${money(b.sumPrice)}</s>` : ""}<strong>${money(b.finalPrice)}</strong><small>par adulte${b.childFinalPrice != null && b.childFinalPrice < b.finalPrice ? " · enfant " + money(b.childFinalPrice) : ""}</small></div>
+        <span class="pack-more">Voir le pack ${icon("arrow")}</span></div></a>`;
+}
+async function loadHomePacks(after) {
+  try {
+    const packs = await fetchPacks();
+    if (!packs.length) return;
+    after.insertAdjacentHTML("afterend", `<section class="section packs-section" id="packs"><div class="container"><div class="section-head"><div><span class="eyebrow">PACKS ATLAS VOYAGE</span><h2>Nos packs à prix réduit</h2><p>Plusieurs prestations réservées en une fois, au meilleur prix.</p></div><a class="text-link" href="${packsUrl()}">Voir tous les packs →</a></div>
+      <div class="packs-grid">${packs.slice(0, 3).map(packCard).join("")}</div></div></section>`);
+  } catch { /* section facultative */ }
+}
+/** Page « Packs » : tous les packs disponibles, filtre par ville et tri. */
+async function packsPage() {
+  const p = new URLSearchParams(location.search);
+  document.title = "Packs | Atlas Voyage";
+  document.getElementById("app").innerHTML = header("Packs") + `<main id="main-content"><div class="container"><div class="page-intro"><div class="breadcrumb"><a href="${root}accueil.html">Accueil</a> / <a href="${root}catalogue.html">Offres</a> / Packs</div><h1>Packs Atlas Voyage</h1><p>Vol et excursions réunis en une seule réservation, à prix réduit. La remise est offerte par Atlas Voyage.</p></div>
+    <div class="packs-toolbar"><div class="packs-cities" id="packs-cities" role="group" aria-label="Filtrer par ville"></div><select id="packs-sort" aria-label="Trier les packs"><option value="discount">Trier : meilleure remise</option><option value="price-asc">Prix croissant</option><option value="price-desc">Prix décroissant</option><option value="date">Départ le plus proche</option></select></div>
+    <h2 id="packs-count" class="packs-count" role="status" aria-live="polite">Chargement des packs…</h2><div class="packs-grid" id="packs-list"></div>
+    <ul class="packs-how"><li>${icon("gift")}<span><strong>Une remise sur l’ensemble</strong> Le prix du pack est inférieur à la somme des prestations réservées séparément.</span></li><li>${icon("calendar")}<span><strong>Des dates fixes</strong> Le vol est daté ; vous choisissez le départ de l’excursion sur la fiche du pack.</span></li><li>${icon("wallet")}<span><strong>Un seul paiement</strong> Tout se règle en ligne, en une fois, au moment de la réservation.</span></li></ul></div></main>` + footer();
+  const packs = await fetchPacks().catch(() => []);
+  const cities = [...new Set(packs.flatMap((b) => b.cities || []))].sort((a, c) => a.localeCompare(c, "fr"));
+  let city = cities.includes(p.get("ville")) ? p.get("ville") : "";
+  const sortEl = document.getElementById("packs-sort");
+  if ([...sortEl.options].some((o) => o.value === p.get("sort"))) sortEl.value = p.get("sort");
+  const cityBox = document.getElementById("packs-cities");
+  const renderCities = () => {
+    cityBox.innerHTML = cities.length > 1 ? ["", ...cities].map((c) => `<button type="button" class="packs-city${c === city ? " active" : ""}" data-city="${esc(c)}" aria-pressed="${c === city}">${c ? esc(c) : "Toutes les villes"}</button>`).join("") : "";
+  };
+  const render = () => {
+    const sort = sortEl.value;
+    const list = packs.filter((b) => !city || (b.cities || []).includes(city));
+    const first = (b) => packFirstDeparture(b) || "9999";
+    list.sort((a, c) => sort === "price-asc" ? a.finalPrice - c.finalPrice : sort === "price-desc" ? c.finalPrice - a.finalPrice : sort === "date" ? first(a).localeCompare(first(c)) : (Number(c.discountPercentage) || 0) - (Number(a.discountPercentage) || 0) || a.finalPrice - c.finalPrice);
+    document.getElementById("packs-count").textContent = list.length ? `${list.length} pack${list.length > 1 ? "s" : ""} disponible${list.length > 1 ? "s" : ""}${city ? " à " + city : ""}` : "";
+    document.getElementById("packs-list").innerHTML = list.length ? list.map(packCard).join("")
+      : `<div class="empty-state packs-empty"><h3>Aucun pack disponible ${city ? "à " + esc(city) : "pour le moment"}</h3><p>De nouveaux packs sont publiés régulièrement. En attendant, découvrez nos vols et nos excursions.</p><div class="packs-empty__actions"><a class="btn btn-blue" href="${navUrl("Vols")}">Voir les vols</a><a class="btn btn-outline" href="${navUrl("Excursions")}">Voir les excursions</a></div></div>`;
+    const q = new URLSearchParams({ type: "Packs" });
+    if (city) q.set("ville", city);
+    if (sort !== "discount") q.set("sort", sort);
+    history.replaceState(null, "", `${location.pathname}?${q}`);
+  };
+  cityBox.addEventListener("click", (e) => { const btn = e.target.closest("[data-city]"); if (!btn) return; city = btn.dataset.city; renderCities(); render(); });
+  sortEl.addEventListener("change", render);
+  renderCities(); render();
+}
+/** Fiche d'un pack : prestations, choix des départs d'excursion, participants et total. */
+async function packDetail(id) {
+  let b = null;
+  try { const r = await fetch(`${apiBase()}/api/bundles/${id}`); if (r.ok) b = await r.json(); } catch {}
+  if (!b) {
+    document.getElementById("app").innerHTML = header() + `<main><div class="container"><div class="empty-state"><h2>Pack introuvable</h2><p>Ce pack n’est plus proposé ou est complet.</p><a class="btn btn-blue" href="${packsUrl()}">Voir les packs disponibles</a></div></div></main>` + footer();
+    return;
+  }
+  document.title = b.title + " | Atlas Voyage";
+  const when = (iso) => iso ? new Date(iso).toLocaleString("fr-FR", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
+  const cabin = { ECONOMY: "Économique", PREMIUM_ECONOMY: "Économique premium", BUSINESS: "Affaires", FIRST: "Première" };
+  const parts = b.offers.map((o) => o.type === "FLIGHT"
+    ? `<div class="pack-part"><span class="pack-part__type">${icon("plane")} Vol</span><h3>${esc(o.title)}</h3><p>${esc(o.route || "")} · ${cabin[o.cabinClass] || ""}</p><p><strong>Départ ${when(o.departureDateTime)}</strong>${o.roundTrip && o.returnDepartureDateTime ? ` · retour ${when(o.returnDepartureDateTime)}` : ""}</p><small>${o.stock} place${o.stock > 1 ? "s" : ""} restante${o.stock > 1 ? "s" : ""}</small></div>`
+    : `<div class="pack-part"><span class="pack-part__type">${icon("compass")} Excursion</span><h3>${esc(o.title)}</h3><p>${esc(o.cityName || "")}${o.durationHours ? " · " + o.durationHours + " h" : ""}</p>
+      <label>Départ<select data-pack-departure="${o.id}">${(o.departures || []).map((d) => `<option value="${esc(d.startAt.slice(0, 16))}" data-left="${d.remaining}">${esc(when(d.startAt))} · ${d.remaining} place${d.remaining > 1 ? "s" : ""}</option>`).join("") || '<option value="">Aucun départ</option>'}</select></label></div>`).join("");
+  document.getElementById("app").innerHTML = header("Packs") + `<main id="main-content"><div class="container"><div class="page-intro"><div class="breadcrumb"><a href="${root}accueil.html">Accueil</a> / <a href="${packsUrl()}">Packs</a> / ${esc(b.title)}</div><h1>${esc(b.title)}</h1><p>${icon("pin")} ${esc((b.cities || []).join(" · "))}</p></div>
+    <div class="detail-grid"><div><div class="detail-copy"><p>${esc(b.description || "")}</p><h2>Ce pack comprend</h2><div class="pack-parts">${parts}</div>
+      <h2>Bon à savoir</h2><ul class="car-conditions"><li>${icon("users")} Prix par personne remisé : adulte ${money(b.finalPrice)}${b.childFinalPrice != null && b.childFinalPrice !== b.finalPrice ? `, enfant (2 à 11 ans) ${money(b.childFinalPrice)}` : ""}.</li><li>${icon("wallet")} Un pack se règle en ligne au moment de la réservation.</li><li>${icon("check")} Annulation selon les conditions de chaque prestation.</li></ul></div></div>
+    <aside class="panel booking-box"><p style="margin:4px 0">Prix par personne</p><div class="result-price">${money(b.finalPrice)}</div>${b.discountPercentage ? `<p class="price-note"><s>${money(b.sumPrice)}</s> · remise de ${Number(b.discountPercentage)} %</p>` : ""}
+      <div id="pack-quote" class="car-quote"></div><div class="exc-party"><label>Adultes <small>12 ans et +</small><input id="pack-people" type="number" min="1" max="30" value="1"></label><label>Enfants <small>2 à 11 ans</small><input id="pack-children" type="number" min="0" max="29" value="0"></label></div>
+      <button class="btn btn-outline" id="pack-cart">${icon("cart")} Ajouter au panier</button><button class="btn btn-yellow" id="pack-book">Réserver maintenant ${icon("arrow")}</button></aside></div></div></main>` + footer();
+  const people = document.getElementById("pack-people"), kids = document.getElementById("pack-children");
+  const childPrice = b.childFinalPrice != null ? b.childFinalPrice : b.finalPrice;
+  let problem = null;
+  const refresh = () => {
+    const adults = Math.max(1, Number(people.value) || 1), children = Math.max(0, Number(kids.value) || 0), n = adults + children;
+    const flightLeft = Math.min(...b.offers.filter((o) => o.type === "FLIGHT").map((o) => o.stock), 999);
+    const excLeft = Math.min(...[...document.querySelectorAll("[data-pack-departure]")].map((s) => Number(s.selectedOptions[0]?.dataset.left || 0)), 999);
+    const left = Math.min(flightLeft, excLeft);
+    problem = [...document.querySelectorAll("[data-pack-departure]")].some((s) => !s.value) ? "Une excursion du pack n’a aucun départ disponible." : n > left ? `Plus que ${left} place${left > 1 ? "s" : ""} pour ce pack.` : null;
+    const total = adults * b.finalPrice + children * childPrice;
+    document.getElementById("pack-quote").innerHTML = `<div class="car-quote__line"><span>${adults} adulte${adults > 1 ? "s" : ""} × ${money(b.finalPrice)}</span><strong>${money(adults * b.finalPrice)}</strong></div>${children ? `<div class="car-quote__line"><span>${children} enfant${children > 1 ? "s" : ""} × ${money(childPrice)}</span><strong>${money(children * childPrice)}</strong></div>` : ""}<div class="car-quote__total"><span>Total</span><strong>${money(total)}</strong></div>${problem ? `<p class="car-quote__problem">${esc(problem)}</p>` : ""}`;
+    ["pack-cart", "pack-book"].forEach((x) => { document.getElementById(x).disabled = !!problem; });
+  };
+  people.addEventListener("input", refresh); kids.addEventListener("input", refresh);
+  document.querySelectorAll("[data-pack-departure]").forEach((s) => s.addEventListener("change", refresh));
+  refresh();
+  const criteria = () => {
+    const adults = Math.max(1, Number(people.value) || 1), children = Math.max(0, Number(kids.value) || 0), n = adults + children, offers = {};
+    b.offers.forEach((o) => {
+      if (o.type === "FLIGHT") offers[o.id] = { startDate: String(o.departureDateTime).slice(0, 10), endDate: o.roundTrip && o.returnDepartureDateTime ? String(o.returnDepartureDateTime).slice(0, 10) : undefined, trip: o.roundTrip ? "round" : "oneway", cabinClass: o.cabinClass, adults, children, passengers: n, travelers: n };
+      else offers[o.id] = { startDate: document.querySelector(`[data-pack-departure="${o.id}"]`).value, adults, children, participants: n, travelers: n };
+    });
+    return { adults, children, participants: n, travelers: n, offers };
+  };
+  const go = async (checkout) => {
+    if (problem) { toast(problem); return; }
+    const user = loggedUser();
+    if (!user) { location.href = `${root}connexion.html?redirect=${encodeURIComponent(location.pathname.split("/").pop() + location.search)}`; return; }
+    const n = Math.max(1, Number(people.value) || 1) + Math.max(0, Number(kids.value) || 0);
+    if (isStaffUser() && counterClient()) { try { await counterBook({ id: b.id, title: b.title, bundle: true }, criteria(), { quantity: n }); } catch (e) { toast(e.message); } return; }
+    if (user.role !== "CLIENT") { toast("Seuls les comptes clients peuvent réserver."); return; }
+    try {
+      const response = await fetch(`${apiBase()}/api/cart/items`, { method: "POST", headers: { Accept: "application/json", "Content-Type": "application/json", Authorization: `Bearer ${Auth.getToken()}` }, body: JSON.stringify({ bundleId: b.id, quantity: n, travelCriteria: JSON.stringify(criteria()) }) });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.message || "Impossible d’ajouter ce pack.");
+      await refreshCart(); toast("Pack ajouté à votre panier");
+      if (checkout) location.href = cartUrl();
+    } catch (e) { toast(e.message); }
+  };
+  document.getElementById("pack-cart").onclick = () => go(false);
+  document.getElementById("pack-book").onclick = () => go(true);
+}
+
 function home() {
   document.getElementById("app").innerHTML =
     header("") +
-    `<main id="main-content"><section class="hero"><div class="container"><div class="eyebrow">L’ÉVASION COMMENCE ICI</div><h1>Le Maroc vous attend.<br>Vivez-le pleinement.</h1><p>Des ruelles bleues aux dunes dorées, trouvez le voyage qui vous ressemble avec Atlas Voyage.</p></div></section><div class="container search-wrap">${searchBar()}</div><div class="container"><div class="quick-row">${nav.map(([t, i]) => `<a class="quick" href="${navUrl(t)}"><span class="quick-ico">${icon(i)}</span><span>${t}</span></a>`).join("")}</div></div><section class="section"><div class="container"><div class="section-head"><div><h2>Offres disponibles</h2><p>Des offres réelles, actives et disponibles.</p></div><a class="text-link" href="${root}catalogue.html">Explorer toutes les offres →</a></div><div class="dest-grid">${data.length ? data.slice(0, 4).map(card).join("") : `<div class="empty-state"><h3>Aucune offre disponible</h3><p>${esc(offersLoadError || "De nouvelles offres seront bientôt publiées.")}</p></div>`}</div></div></section></main>` +
+    `<main id="main-content"><section class="hero"><div class="container"><div class="eyebrow">L’ÉVASION COMMENCE ICI</div><h1>Le Maroc vous attend.<br>Vivez-le pleinement.</h1><p>Des ruelles bleues aux dunes dorées, trouvez le voyage qui vous ressemble avec Atlas Voyage.</p></div></section><div class="container search-wrap">${searchBar()}</div><div class="container"><div class="quick-row">${nav.map(([t, i]) => `<a class="quick" href="${navUrl(t)}"><span class="quick-ico">${icon(i)}</span><span>${t}</span></a>`).join("")}<a class="quick quick--packs" href="${packsUrl()}"><span class="quick-ico">${icon("gift")}</span><span>Packs</span></a></div></div><section class="section"><div class="container"><div class="section-head"><div><h2>Offres disponibles</h2><p>Des offres réelles, actives et disponibles.</p></div><a class="text-link" href="${root}catalogue.html">Explorer toutes les offres →</a></div><div class="dest-grid">${data.length ? data.slice(0, 4).map(card).join("") : `<div class="empty-state"><h3>Aucune offre disponible</h3><p>${esc(offersLoadError || "De nouvelles offres seront bientôt publiées.")}</p></div>`}</div></div></section></main>` +
     footer();
     const homeMain = document.querySelector("main");
     const searchWrap = homeMain.querySelector(".search-wrap");
@@ -555,6 +684,7 @@ function home() {
     homeMain.appendChild(dynamicContent);
     const offersSection = dynamicContent.querySelector(".section");
     if (offersSection) offersSection.innerHTML = homeOffersByCategory();
+    if (offersSection) loadHomePacks(offersSection);
 
     // Carrousel pour la section Hero avec animation fluide (Crossfade)
   const hero = document.querySelector(".hero");
@@ -1861,7 +1991,62 @@ function toast(msg) {
   document.body.append(div);
   setTimeout(() => div.remove(), 3500);
 }
+/* ---- Mode guichet (agent / admin) : réservation au nom d'un client ---- */
+const COUNTER_KEY = "atlas.counterClient";
+const isStaffUser = () => loggedUser()?.role === "AGENT";
+function counterClient() {
+  try {
+    const p = new URLSearchParams(location.search);
+    if (p.get("pourClient")) {
+      const c = { id: Number(p.get("pourClient")), name: p.get("clientName") || "Client", replaces: p.get("remplace") ? Number(p.get("remplace")) : null, replacesRef: p.get("remplaceRef") || "" };
+      sessionStorage.setItem(COUNTER_KEY, JSON.stringify(c));
+      return c;
+    }
+    return JSON.parse(sessionStorage.getItem(COUNTER_KEY) || "null");
+  } catch { return null; }
+}
+function counterBanner() {
+  const c = counterClient();
+  if (!c || !isStaffUser()) return;
+  const space = "agent";
+  document.body.insertAdjacentHTML("afterbegin", `<div class="counter-banner" role="status">${icon("headset")}<span>${c.replaces ? `Modification de <strong>${esc(c.replacesRef)}</strong> pour <strong>${esc(c.name)}</strong> : choisissez les nouvelles dates ou participants puis « Réserver » ; l’ancienne réservation sera annulée.` : `Mode guichet : vous réservez pour <strong>${esc(c.name)}</strong>. Choisissez une offre puis « Réserver ».`}</span><a href="${root}${space}/index.html?page=client&id=${c.id}">Fiche du client</a><button type="button" data-counter-exit>Quitter le mode guichet</button></div>`);
+  document.querySelector("[data-counter-exit]").addEventListener("click", () => { try { sessionStorage.removeItem(COUNTER_KEY); } catch {} location.href = `${root}${space}/index.html?page=clients`; });
+}
+/** Réservation au guichet : coordonnées, puis POST /api/bookings/for-client ; l'agent est renvoyé vers la réservation créée. */
+function counterBook(target, criteria, extra = {}) {
+  const c = counterClient();
+  return new Promise((resolve, reject) => {
+    const dialog = document.createElement("dialog");
+    dialog.className = "counter-dialog";
+    dialog.innerHTML = `<form method="dialog"><h2>${c.replaces ? "Modifier " + esc(c.replacesRef) : "Réserver pour " + esc(c.name)}</h2><p>${esc(target.title)} · paiement au guichet : la réservation est confirmée et l’encaissement se fait dans « Paiements à l’arrivée ».${c.replaces ? ` La réservation ${esc(c.replacesRef)} sera annulée et ses places libérées.` : ""}</p>
+      <label>Téléphone du client<input name="phone" type="tel" maxlength="40" placeholder="Laisser vide = téléphone du compte"></label>
+      <label>Note interne (facultatif)<textarea name="notes" maxlength="500" rows="2"></textarea></label>
+      <p class="counter-error" role="alert"></p>
+      <div class="counter-actions"><button type="button" value="cancel" class="btn btn-outline">Annuler</button><button type="submit" value="ok" class="btn btn-yellow">Confirmer la réservation</button></div></form>`;
+    document.body.append(dialog); dialog.showModal();
+    dialog.querySelector('button[value="cancel"]').onclick = () => { dialog.close(); dialog.remove(); reject(new Error("Réservation au guichet abandonnée.")); };
+    dialog.querySelector("form").onsubmit = async (event) => {
+      event.preventDefault();
+      const f = event.target, btn = f.querySelector('[type="submit"]'); btn.disabled = true;
+      try {
+        const body = { clientId: c.id, quantity: extra.quantity || 1, travelCriteria: JSON.stringify(criteria || {}), contactPhone: f.elements.phone.value.trim() || null, notes: f.elements.notes.value.trim() || null,
+          roomTypeId: extra.roomTypeId || null, checkInDate: extra.checkInDate || null, checkOutDate: extra.checkOutDate || null, rooms: extra.rooms || null };
+        if (target.bundle) body.bundleId = target.id; else body.offerId = target.id;
+        if (c.replaces) body.replacesBookingId = c.replaces;
+        const response = await fetch(`${apiBase()}/api/bookings/for-client`, { method: "POST", headers: { Accept: "application/json", "Content-Type": "application/json", Authorization: `Bearer ${Auth.getToken()}` }, body: JSON.stringify(body) });
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(payload.message || "Réservation impossible.");
+        const space = "agent";
+        // La modification est faite : le mode guichet reste ouvert pour ce client, sans remplacement.
+        try { sessionStorage.setItem(COUNTER_KEY, JSON.stringify({ id: c.id, name: c.name })); } catch {}
+        location.href = `${root}${space}/index.html?page=booking&id=${payload.id}`;
+      } catch (e) { f.querySelector(".counter-error").textContent = e.message; btn.disabled = false; }
+    };
+  });
+}
+
 async function addItem(d, dates, extraPayload = {}) {
+  if (isStaffUser() && counterClient()) return counterBook(d, dates, extraPayload);
   const user = loggedUser();
   if (user?.role === "CLIENT") {
     const payload = {
@@ -2309,8 +2494,8 @@ function detail() {
       redirectToLogin();
       return;
     }
-    if (user.role !== "CLIENT") {
-      toast("Seuls les comptes clients peuvent réserver. Connectez-vous avec un compte client.");
+    if (user.role !== "CLIENT" && !(isStaffUser() && counterClient())) {
+      toast(isStaffUser() ? "Pour réserver au nom d’un client, ouvrez sa fiche dans votre espace puis « Nouvelle réservation »." : "Seuls les comptes clients peuvent réserver. Connectez-vous avec un compte client.");
       return;
     }
     let start = document.getElementById("start-date").value,
@@ -2742,9 +2927,13 @@ async function renderActiveView() {
     await loadPublicOffers();
   }
   if (page === "home") home();
-  if (page === "catalogue") { const sp = new URLSearchParams(location.search); await Promise.all([loadHotelAvailability(sp), loadCarAvailability(sp), loadTaxiAvailability(sp)]); catalogue(); }
-  if (page === "detail") detail();
+  if (page === "catalogue" && new URLSearchParams(location.search).get("type") === "Packs") await packsPage();
+  else if (page === "catalogue") { const sp = new URLSearchParams(location.search); await Promise.all([loadHotelAvailability(sp), loadCarAvailability(sp), loadTaxiAvailability(sp)]); catalogue(); }
+  const packId = new URLSearchParams(location.search).get("pack");
+  if (page === "detail" && packId) await packDetail(Number(packId));
+  else if (page === "detail") detail();
   if (page === "checkout") checkout();
+  counterBanner();
   await refreshCart();
   if (typeof I18n !== "undefined") I18n.bindLanguageSwitcher();
   if (typeof AtlasCurrency !== "undefined") AtlasCurrency.bindCurrencySwitcher();

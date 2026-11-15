@@ -203,8 +203,8 @@ const StatsUI = (() => {
   kpi(blocks[0],"Réservations en attente · période",data.pendingBookings);
   metric(blocks[0],"Paiements à encaisser",data.cashPendingCount);metric(blocks[0],"Montant à encaisser",data.cashPendingAmount,money);
   kpi(blocks[0],"Réservations créées aujourd’hui",data.bookingsToday);
-  const recent=panel("Réservations récentes");bookingTable(recent,data.recentBookings,"AGENT");blocks[2].append(recent);
-  const payments=panel("Paiements à venir","Paiements à l’arrivée non encaissés, par date de service");
+  const recent=panel("Réservations récentes");recent.classList.add("st-wide");bookingTable(recent,data.recentBookings,"AGENT");blocks[2].append(recent);
+  const payments=panel("Paiements à venir","Paiements à l’arrivée non encaissés, par date de service");payments.classList.add("st-wide");
   table(payments,["Référence","Client","Date de service","Montant"],data.upcomingPayments,p=>[link("AGENT","payments",p.reference),p.clientName,time(p.serviceStartAt),money(p.amount)],"Aucun paiement à l’arrivée à encaisser.");
   payments.append(link("AGENT","payments","Ouvrir les encaissements"));blocks[2].append(payments);
  }

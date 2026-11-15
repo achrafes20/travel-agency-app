@@ -414,6 +414,7 @@ function cartSummary(c) {
   const promo = c.promo;
   return `<aside class="summary card"><h2>Récapitulatif</h2>
     <div class="sum-row"><span>Sous-total</span><b>${money(c.subtotal)}</b></div>
+    ${Number(c.packDiscount) > 0 ? `<div class="sum-row green"><span>Remise pack<small style="display:block;font-weight:400">offerte par Atlas Voyage</small></span><b>–${money(c.packDiscount)}</b></div>` : ""}
     <div class="promo"><label for="promo-input">CODE PROMO</label>
       <div><input id="promo-input" placeholder="Votre code" value="${esc(promo ? promo.code : "")}" ${promo ? "disabled" : ""} maxlength="30">${promo ? '<button data-action="promo-remove">Retirer</button>' : '<button data-action="promo-apply">Appliquer</button>'}</div>
       ${promo ? `<p>${icon("check", 14)} Code ${esc(promo.code)} appliqué</p>` : ""}</div>

@@ -28,6 +28,11 @@ public class Booking {
     private BigDecimal discount = BigDecimal.ZERO;
     @Column(nullable=false, precision=12, scale=2)
     private BigDecimal total = BigDecimal.ZERO;
+    /** Remise des packs, financée par Atlas Voyage (les lignes des fournisseurs restent au prix plein). */
+    @Column(name="pack_discount", nullable=false, precision=12, scale=2)
+    private BigDecimal packDiscount = BigDecimal.ZERO;
+    public BigDecimal getPackDiscount() { return packDiscount == null ? BigDecimal.ZERO : packDiscount; }
+    public void setPackDiscount(BigDecimal value) { packDiscount = value == null ? BigDecimal.ZERO : value; }
     @Column(nullable=false, length=3)
     private String currency = "MAD";
     @ManyToOne(fetch=FetchType.LAZY) @JoinColumn(name="promo_code_id")

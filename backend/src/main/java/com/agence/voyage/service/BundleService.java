@@ -102,8 +102,14 @@ public class BundleService {
         }
         List<Offer> offers = new ArrayList<>();
         for (Long offerId : offerIds) {
-            offers.add(offerRepository.findById(offerId)
-                    .orElseThrow(() -> new ResourceNotFoundException("Offre introuvable : id=" + offerId)));
+            Offer offer = offerRepository.findById(offerId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Offre introuvable : id=" + offerId));
+            // Un pack se réserve en une fois : seules les offres à date fixe (vols, départs d'excursion) s'y prêtent.
+            Object real = org.hibernate.Hibernate.unproxy(offer);
+            if (!(real instanceof com.agence.voyage.entity.Flight) && !(real instanceof com.agence.voyage.entity.Excursion)) {
+                throw new BusinessException("« " + offer.getTitle() + " » ne peut pas entrer dans un pack : seuls les vols et les excursions (offres à date fixe) sont acceptés");
+            }
+            offers.add(offer);
         }
 
         bundle.setTitle(r.getTitle().trim());

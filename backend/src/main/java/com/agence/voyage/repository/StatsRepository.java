@@ -31,7 +31,7 @@ public class StatsRepository {
    +(supplier==null?"":" AND i.offer_id IS NOT NULL AND i.supplier_id=:supplier")
    +(client==null?"":" AND b.client_id=:client");
  }
- private String value(Long supplier){return supplier==null?"b.total":"i.unit_price*i.quantity";}
+ private String value(Long supplier){return supplier==null?"b.total":"i.line_total";}
  private BigDecimal money(ResultSet row,String column)throws SQLException{BigDecimal v=row.getBigDecimal(column);return v==null?BigDecimal.ZERO:v;}
  private LocalDateTime at(ResultSet row,String name)throws SQLException{Timestamp t=row.getTimestamp(name);return t==null?null:t.toLocalDateTime();}
  public Totals totals(StatsPeriod p,Long supplier,Long client){
@@ -78,7 +78,7 @@ public class StatsRepository {
   return " FROM booking_items i JOIN bookings b ON b.id=i.booking_id JOIN offers o ON o.id=i.offer_id JOIN cities c ON c.id=o.city_id"
    +" WHERE i.offer_id IS NOT NULL AND "+EARNED+" AND b.created_at>=:from AND b.created_at<:until";
  }
- private static final String NET_LINE="COALESCE(i.unit_price*i.quantity*b.total/NULLIF(b.subtotal,0),0)";
+ private static final String NET_LINE="COALESCE(i.line_total*b.total/NULLIF(b.subtotal,0),0)";
  public List<Destination> destinations(StatsPeriod p){
   return jdbc.query("SELECT c.id,c.name,COUNT(DISTINCT b.id) AS qty,SUM("+NET_LINE+") AS revenue"+topJoins()
    +" GROUP BY c.id,c.name ORDER BY qty DESC,revenue DESC,c.id LIMIT 5",params(p,null,null),
@@ -134,7 +134,7 @@ public class StatsRepository {
   return new AvailabilityStats(total,rows);
  }
  public List<RecentBooking> recent(StatsPeriod p,Long supplier,Long client,boolean next,LocalDateTime now){
-  String amount=supplier==null?"b.total":"SUM(i.unit_price*i.quantity)";
+  String amount=supplier==null?"b.total":"SUM(i.line_total)";
   String select="SELECT b.id,b.reference,b.status,b.payment_status,u.full_name,"+amount+" AS amount,b.currency,b.created_at,b.service_start_at,b.service_end_at"
    +" FROM "+source(supplier)+" JOIN users u ON u.id=b.client_id"+where(p,supplier,client);
   if(next)select+=" AND b.status='CONFIRMED' AND b.service_start_at>:now";
@@ -160,7 +160,7 @@ public class StatsRepository {
   return jdbc.query(query,Map.of(),(r,n)->new CashPayment(r.getLong("id"),r.getLong("booking_id"),r.getString("reference"),r.getString("full_name"),money(r,"amount"),at(r,"service_start_at")));
  }
  public long createdBetween(LocalDateTime from,LocalDateTime until){
-  return jdbc.queryForObject("SELECT COUNT(*) FROM bookings WHERE created_at>=:from AND created_at<:until",Map.of("from",from,"until",until),Long.class);
+  return jdbc.queryForObject("SELECT COUNT(*) FROM bookings WHERE created_at>=:from AND created_at<:until AND status NOT IN ('CANCELLED','EXPIRED')",Map.of("from",from,"until",until),Long.class);
  }
  public BigDecimal spent(StatsPeriod period,Long client){
   var args=params(period,null,client);

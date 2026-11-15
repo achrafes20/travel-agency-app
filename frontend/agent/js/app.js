@@ -16,8 +16,10 @@ const photos = {
 
 const navItems = [
   ["dashboard", "Tableau de bord", "grid", ""],
-  ["bundles", "Bundles", "package", ""],
+  ["clients", "Clients & guichet", "users", ""],
   ["bookings", "Réservations", "calendar", ""],
+  ["catalogue", "Offres & disponibilités", "search", ""],
+  ["bundles", "Packs", "package", ""],
   ["payments", "Paiements à l'arrivée", "wallet", ""],
   ["tickets", "Tickets de support", "message", ""],
   ["profile", "Mon profil", "user", ""],
@@ -33,7 +35,7 @@ function hydrateIcons(root = document) {
 
 function renderNav() {
   document.querySelector("#main-nav").innerHTML = navItems.map(([id, label, iconName, count]) => `
-    <button class="av-nav-item ${currentPage === id || (currentPage === "booking" && id === "bookings") ? "active" : ""}" data-page="${id}" title="${label}">
+    <button class="av-nav-item ${currentPage === id || (currentPage === "booking" && id === "bookings") || (currentPage === "client" && id === "clients") ? "active" : ""}" data-page="${id}" title="${label}">
       ${icon(iconName)}<span>${label}</span>${count ? `<b class="av-nav-count">${count}</b>` : ""}
     </button>`).join("");
 }
@@ -84,9 +86,9 @@ async function ensureAgent() {
 const bundleImage = (bundle) => bundle.offers.find((o) => o.image)?.image || photos.blue;
 
 function bundlesPage() {
-  return pageHead("Catalogue", "Bundles", "Composez des expériences uniques à partir des offres disponibles.", button(`${icon("plus")} Nouveau bundle`, "primary", 'data-page="bundle-editor"'))
-    + `<section class="card bundle-toolbar"><label class="quick-search">${icon("search")}<input id="bundle-search" placeholder="Rechercher un bundle…" /></label></section>
-      <div id="bundle-results"><section class="card padded-card">Chargement des bundles…</section></div>`;
+  return pageHead("Catalogue", "Packs", "Vols et excursions réunis à prix réduit, affichés sur la page d’accueil du site et réservables en une fois.", button(`${icon("plus")} Nouveau pack`, "primary", 'data-page="bundle-editor"'))
+    + `<section class="card bundle-toolbar"><label class="quick-search">${icon("search")}<input id="bundle-search" placeholder="Rechercher un pack…" /></label></section>
+      <div id="bundle-results"><section class="card padded-card">Chargement des packs…</section></div>`;
 }
 
 async function loadBundlesPage() {
@@ -97,7 +99,7 @@ async function loadBundlesPage() {
   } catch (err) {
     const root = document.querySelector("#bundle-results");
     if (!root) return;
-    root.innerHTML = `<section class="card padded-card"><div class="alert-banner danger" style="margin:0"><span>${icon("alert")}</span><div><strong>Impossible de charger les bundles</strong><p>${esc(err.message)}</p></div><button class="button button-outline" data-bundle-retry>Réessayer</button></div></section>`;
+    root.innerHTML = `<section class="card padded-card"><div class="alert-banner danger" style="margin:0"><span>${icon("alert")}</span><div><strong>Impossible de charger les packs</strong><p>${esc(err.message)}</p></div><button class="button button-outline" data-bundle-retry>Réessayer</button></div></section>`;
     hydrateIcons(root);
   }
 }
@@ -111,9 +113,9 @@ function renderBundleList() {
     .filter((b) => b.title.toLowerCase().includes(query))
     .sort((a, b) => b.id - a.id);
   if (!all.length) {
-    root.innerHTML = `<section class="card padded-card" style="text-align:center;padding:48px"><h2>Aucun bundle pour le moment</h2><p style="color:var(--muted);font-size:10px;margin:8px 0 16px">Assemblez plusieurs offres de fournisseurs pour créer votre premier bundle.</p>${button(`${icon("plus")} Nouveau bundle`, "primary", 'data-page="bundle-editor"')}</section>`;
+    root.innerHTML = `<section class="card padded-card" style="text-align:center;padding:48px"><h2>Aucun pack pour le moment</h2><p style="color:var(--muted);font-size:10px;margin:8px 0 16px">Assemblez plusieurs offres de fournisseurs pour créer votre premier pack.</p>${button(`${icon("plus")} Nouveau pack`, "primary", 'data-page="bundle-editor"')}</section>`;
   } else if (!list.length) {
-    root.innerHTML = `<section class="card padded-card" style="text-align:center;padding:48px"><h2>Aucun bundle ne correspond</h2><p style="color:var(--muted);font-size:10px;margin-top:8px">Modifiez la recherche.</p></section>`;
+    root.innerHTML = `<section class="card padded-card" style="text-align:center;padding:48px"><h2>Aucun pack ne correspond</h2><p style="color:var(--muted);font-size:10px;margin-top:8px">Modifiez la recherche.</p></section>`;
   } else {
     root.innerHTML = `<div class="bundle-grid">${list.map(bundleCard).join("")}</div>`;
   }
@@ -156,7 +158,7 @@ function bundleRecapHtml() {
   const d = bundleState.draft;
   const t = bundleTotals();
   const image = d.offers.find((o) => o.image)?.image || photos.riad;
-  return `<section class="card recap-card"><h2>Récapitulatif en temps réel</h2><img src="${esc(image)}" alt="" /><strong>${esc(d.title || "Titre du bundle")}</strong>
+  return `<section class="card recap-card"><h2>Récapitulatif en temps réel</h2><img src="${esc(image)}" alt="" /><strong>${esc(d.title || "Titre du pack")}</strong>
     <div class="summary-row"><span>Somme des offres</span><strong>${money(t.sum)}</strong></div>
     <div class="summary-row discount"><span>Remise (${t.discount} %)</span><strong>−${money(t.saved)}</strong></div>
     <div class="final-price"><span>Prix final</span><strong>${money(t.final)}</strong><small>${d.offers.length} offre${d.offers.length > 1 ? "s" : ""} combinée${d.offers.length > 1 ? "s" : ""}</small></div>
@@ -168,16 +170,16 @@ function bundleEditorPage() {
   if (!bundleState.draft) startNewBundle();
   const d = bundleState.draft;
   const editing = bundleState.editingId !== null;
-  return `<button class="back-link" data-page="bundles">← Retour aux bundles</button>`
-    + pageHead(editing ? "Modifier le bundle" : "Nouveau bundle", editing ? "Modifier l’expérience" : "Créer une expérience", "Assemblez les offres et définissez la remise.", bundleSaveButtons())
+  return `<button class="back-link" data-page="bundles">← Retour aux packs</button>`
+    + pageHead(editing ? "Modifier le pack" : "Nouveau pack", editing ? "Modifier l’expérience" : "Créer une expérience", "Assemblez les offres et définissez la remise.", bundleSaveButtons())
     + `<div class="editor-grid"><div>
-      <section class="card form-card"><span class="step">01</span><h2>Informations générales</h2><p>Présentez l'expérience aux voyageurs. L’image du bundle est celle de sa première offre.</p>
-        <label class="full-field"><span>Titre du bundle</span><input data-b="title" value="${esc(d.title)}" placeholder="Escapade entre médina et océan" /></label>
+      <section class="card form-card"><span class="step">01</span><h2>Informations générales</h2><p>Présentez l'expérience aux voyageurs. L’image du pack est celle de sa première offre.</p>
+        <label class="full-field"><span>Titre du pack</span><input data-b="title" value="${esc(d.title)}" placeholder="Escapade entre médina et océan" /></label>
         <label class="full-field"><span>Description</span><textarea data-b="description" placeholder="Décrivez l’expérience proposée…">${esc(d.description)}</textarea></label></section>
-      <section class="card form-card"><span class="step">02</span><h2>Composantes</h2><p>Un bundle contient au moins ${MIN_BUNDLE_OFFERS} offres de fournisseurs.</p><div id="bundle-components">${bundleComponentsHtml()}</div>${button(`${icon("plus")} Ajouter une offre`, "outline", "data-bundle-pick")}</section>
-      <section class="card form-card"><span class="step">03</span><h2>Réduction globale</h2><p>Définissez un avantage clair pour ce package (en pourcentage de la somme des offres).</p>
+      <section class="card form-card"><span class="step">02</span><h2>Composantes</h2><p>Un pack contient au moins ${MIN_BUNDLE_OFFERS} offres : des <strong>vols</strong> et des <strong>excursions</strong> (offres à date fixe), que le client réserve en une fois avec un prix par personne.</p><div id="bundle-components">${bundleComponentsHtml()}</div>${button(`${icon("plus")} Ajouter une offre`, "outline", "data-bundle-pick")}</section>
+      <section class="card form-card"><span class="step">03</span><h2>Réduction globale</h2><p>Définissez un avantage clair pour ce pack (en pourcentage de la somme des offres). La remise est prise en charge par Atlas Voyage : chaque fournisseur reçoit son prix habituel.</p>
         <label class="full-field"><span>Remise (%)</span><input type="number" min="0" max="100" step="any" data-b="discountPercentage" value="${esc(d.discountPercentage)}" /></label>
-        <div class="alert-banner" style="margin:0;min-height:45px"><span>${icon("alert")}</span><div><strong>Un bundle est toujours payé immédiatement.</strong></div></div></section>
+        <div class="alert-banner" style="margin:0;min-height:45px"><span>${icon("alert")}</span><div><strong>Un pack se paie en ligne à la réservation (ou au guichet).</strong></div></div></section>
     </div><aside id="bundle-recap">${bundleRecapHtml()}</aside></div>`;
 }
 
@@ -190,8 +192,8 @@ function refreshBundleEditor(components = true) {
 
 function validateBundleDraft() {
   const d = bundleState.draft;
-  if (!d.title.trim()) return "Le titre du bundle est obligatoire.";
-  if (d.offers.length < MIN_BUNDLE_OFFERS) return `Ajoutez au moins ${MIN_BUNDLE_OFFERS} offres au bundle.`;
+  if (!d.title.trim()) return "Le titre du pack est obligatoire.";
+  if (d.offers.length < MIN_BUNDLE_OFFERS) return `Ajoutez au moins ${MIN_BUNDLE_OFFERS} offres au pack.`;
   const discount = Number(d.discountPercentage);
   if (d.discountPercentage !== "" && (Number.isNaN(discount) || discount < 0 || discount > 100)) return "La remise doit être comprise entre 0 et 100 %.";
   return null;
@@ -207,7 +209,7 @@ async function saveBundle() {
     const agent = await ensureAgent();
     const payload = { title: d.title.trim(), description: d.description.trim() || null, discountPercentage: Number(d.discountPercentage) || 0, offerIds: d.offers.map((o) => o.id), createdById: agent.id };
     if (bundleState.editingId !== null) await api.put(`/api/bundles/${bundleState.editingId}`, payload); else await api.post("/api/bundles", payload);
-    showToast(bundleState.editingId !== null ? "Bundle modifié" : "Bundle créé");
+    showToast(bundleState.editingId !== null ? "Pack modifié" : "Pack créé");
     bundleState.draft = null;
     bundleState.editingId = null;
     renderPage("bundles");
@@ -229,14 +231,15 @@ const closeDialog = () => { document.querySelector("#modal-root").innerHTML = ""
 async function openOfferPicker() {
   openDialog(`<h2>Ajouter des offres</h2><p>Chargement du catalogue…</p>`, 640);
   try {
-    bundleState.catalog = (await api.get("/api/offers")).filter((o) => o.active);
+    // Un pack se réserve en une fois : seules les offres à date fixe (vols, excursions) peuvent le composer.
+    bundleState.catalog = (await api.get("/api/offers")).filter((o) => o.active && ["FLIGHT", "EXCURSION"].includes(o.type));
   } catch (err) {
     closeDialog();
     showToast(err.message, true);
     return;
   }
   bundleState.pick = new Set(bundleState.draft.offers.map((o) => o.id));
-  openDialog(`<h2>Ajouter des offres</h2><p>Sélectionnez les offres actives à intégrer au bundle.</p>
+  openDialog(`<h2>Ajouter des offres</h2><p>Sélectionnez les offres actives à intégrer au pack (vols et excursions).</p>
     <label class="quick-search" style="width:100%;margin-bottom:10px">${icon("search")}<input id="pick-search" placeholder="Rechercher une offre…" /></label>
     <div id="pick-list" style="max-height:340px;overflow:auto"></div>
     <div class="modal-actions"><span id="pick-count" style="margin-right:auto;font-size:9px;color:var(--muted);align-self:center"></span>${button("Annuler", "ghost", 'data-action="close-modal"')}${button("Ajouter la sélection", "primary", "data-bundle-pick-confirm")}</div>`, 640);
@@ -249,7 +252,7 @@ function renderPickList() {
   const query = (document.querySelector("#pick-search")?.value || "").trim().toLowerCase();
   const offers = bundleState.catalog.filter((o) => o.title.toLowerCase().includes(query) || (o.cityName || "").toLowerCase().includes(query));
   list.innerHTML = offers.length
-    ? offers.map((o) => `<label class="component-row" style="grid-template-columns:20px 36px 1fr auto auto;cursor:${o.stock > 0 ? "pointer" : "not-allowed"};opacity:${o.stock > 0 ? 1 : .5}"><input type="checkbox" data-pick-offer="${o.id}" ${bundleState.pick.has(o.id) ? "checked" : ""} ${o.stock > 0 ? "" : "disabled"} /><span class="offer-icon">${icon(OFFER_TYPE_ICONS[o.type] || "package")}</span><div><strong>${esc(o.title)}</strong><small>${OFFER_TYPE_LABELS[o.type]} · ${esc(o.cityName)} · ${esc(o.supplierName)} · Capacité : ${o.stock}</small></div><span></span><b>${money(o.basePrice)}</b></label>`).join("")
+    ? offers.map((o) => ({ ...o, stock: Number(o.availableCapacity ?? o.stock ?? 0) })).map((o) => `<label class="component-row" style="grid-template-columns:20px 36px 1fr auto auto;cursor:${o.stock > 0 ? "pointer" : "not-allowed"};opacity:${o.stock > 0 ? 1 : .5}"><input type="checkbox" data-pick-offer="${o.id}" ${bundleState.pick.has(o.id) ? "checked" : ""} ${o.stock > 0 ? "" : "disabled"} /><span class="offer-icon">${icon(OFFER_TYPE_ICONS[o.type] || "package")}</span><div><strong>${esc(o.title)}</strong><small>${OFFER_TYPE_LABELS[o.type]} · ${esc(o.cityName)} · ${esc(o.supplierName)} · Capacité : ${o.stock}</small></div><span></span><b>${money(o.basePrice)}</b></label>`).join("")
     : `<p style="color:var(--muted);font-size:9px;padding:14px 0">Aucune offre active ne correspond.</p>`;
   hydrateIcons(list);
   const count = document.querySelector("#pick-count");
@@ -262,14 +265,14 @@ function confirmOfferPicker() {
   const known = new Set(kept.map((o) => o.id));
   const added = bundleState.catalog
     .filter((o) => bundleState.pick.has(o.id) && !known.has(o.id))
-    .map((o) => ({ id: o.id, type: o.type, title: o.title, cityName: o.cityName, basePrice: o.basePrice, stock: o.stock, active: o.active, image: o.images[0] || null }));
+    .map((o) => ({ id: o.id, type: o.type, title: o.title, cityName: o.cityName, basePrice: o.basePrice, stock: Number(o.availableCapacity ?? o.stock ?? 0), active: o.active, image: o.images[0] || null }));
   d.offers = [...kept, ...added];
   closeDialog();
   refreshBundleEditor();
 }
 
 function confirmDeleteBundle(bundle) {
-  openDialog(`<span class="modal-icon red">${icon("alert")}</span><h2>Supprimer ce bundle ?</h2><p>« ${esc(bundle.title)} » sera supprimé définitivement. Les offres qui le composent ne sont pas affectées.</p>
+  openDialog(`<span class="modal-icon red">${icon("alert")}</span><h2>Supprimer ce pack ?</h2><p>« ${esc(bundle.title)} » sera supprimé définitivement. Les offres qui le composent ne sont pas affectées.</p>
     <div class="modal-actions">${button("Annuler", "ghost", 'data-action="close-modal"')}${button("Supprimer", "danger", `data-bundle-confirm-delete="${bundle.id}"`)}</div>`);
 }
 
@@ -317,7 +320,7 @@ document.addEventListener("click", (event) => {
   if (confirmDelete) {
     const bundle = find(confirmDelete.dataset.bundleConfirmDelete);
     api.delete(`/api/bundles/${bundle.id}`)
-      .then(() => runBundleAction(async () => {}, "Bundle supprimé"))
+      .then(() => runBundleAction(async () => {}, "Pack supprimé"))
       .catch((err) => {
         openDialog(`<span class="modal-icon red">${icon("alert")}</span><h2>Suppression impossible</h2><p>${esc(err.message)}</p><div class="modal-actions">${button("Fermer", "ghost", 'data-action="close-modal"')}</div>`);
       });
@@ -337,6 +340,65 @@ document.addEventListener("click", (event) => {
 function paymentsPage() { return '<div id="payment-module"></div>';
 }
 
+/* ---------- Clients & guichet ---------- */
+function clientsPage() {
+  return pageHead("Guichet", "Clients & guichet", "Retrouvez un client, consultez ses réservations ou réservez en son nom.", button(`${icon("plus")} Nouveau client`, "primary", 'data-action="new-client"'))
+    + `<section class="card padded-card"><label class="agent-search">${icon("search")}<input id="client-search" placeholder="Nom, e-mail ou téléphone…" autocomplete="off"></label><div id="client-list" class="mt-4"></div></section>`;
+}
+async function loadClients() {
+  const input = document.getElementById("client-search"), list = document.getElementById("client-list");
+  if (!input) return;
+  let timer = null;
+  const draw = async () => {
+    list.innerHTML = '<p class="agent-muted">Recherche…</p>';
+    try {
+      const rows = await api.get("/api/agent/clients?q=" + encodeURIComponent(input.value.trim()));
+      list.innerHTML = rows.length ? `<div class="table-wrap"><table class="data-table"><thead><tr><th>Client</th><th>E-mail</th><th>Téléphone</th><th>Inscrit le</th><th></th></tr></thead><tbody>${rows.map((c) => `<tr><td><strong>${esc(c.fullName)}</strong>${c.archived ? ' <span class="badge">Archivé</span>' : ""}</td><td>${esc(c.email)}</td><td>${esc(c.phone || "—")}</td><td>${c.createdAt ? new Date(c.createdAt + "Z").toLocaleDateString("fr-FR") : "—"}</td><td class="table-actions-cell">${button("Ouvrir", "outline", `data-open-client="${c.id}"`)}</td></tr>`).join("")}</tbody></table></div>` : '<p class="agent-muted">Aucun client ne correspond. Créez-le avec « Nouveau client ».</p>';
+    } catch (err) { list.innerHTML = `<p class="agent-error">${esc(err.message)}</p>`; }
+  };
+  input.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(draw, 250); });
+  draw();
+}
+function newClientModal() {
+  document.querySelector("#modal-root").innerHTML = `<div class="modal-backdrop" data-action="close-modal"><form class="modal agent-form" style="width:460px;max-width:94vw" id="new-client-form" onclick="event.stopPropagation()"><h2>Nouveau client</h2><p class="agent-muted">Le client recevra ses identifiants en choisissant son mot de passe avec « Mot de passe oublié ».</p>
+    <label>Nom complet<input name="fullName" required minlength="3"></label><label>E-mail<input name="email" type="email" required></label><label>Téléphone<input name="phone" type="tel"></label>
+    <p class="agent-error" role="alert"></p><div class="modal-actions">${button("Annuler", "outline", 'type="button" data-action="close-modal"')}${button("Créer le client", "primary", 'type="submit"')}</div></form></div>`;
+  document.getElementById("new-client-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const f = e.target, data = Object.fromEntries(new FormData(f));
+    try { const c = await api.post("/api/agent/clients", data); document.querySelector("#modal-root").innerHTML = ""; showToast("Client créé"); openClient(c.id); }
+    catch (err) { f.querySelector(".agent-error").textContent = err.message; }
+  });
+}
+function openClient(id) {
+  const params = new URLSearchParams(window.location.search); params.set("id", id);
+  window.history.replaceState({}, "", `${window.location.pathname}?${params}`);
+  renderPage("client");
+}
+function clientPage() { return '<div id="client-detail"><p class="agent-muted">Chargement…</p></div>'; }
+async function loadClient() {
+  const box = document.getElementById("client-detail"), id = new URLSearchParams(window.location.search).get("id");
+  if (!box || !id) return;
+  try {
+    const c = await api.get(`/api/agent/clients/${id}`);
+    const page = await api.get(`/api/bookings/admin?client=${encodeURIComponent(c.email)}&size=20&sort=createdAt,desc`);
+    const labels = { PENDING: "En attente", CONFIRMED: "Confirmée", COMPLETED: "Terminée", CANCELLED: "Annulée", EXPIRED: "Expirée" };
+    const start = (q) => `../catalogue.html?pourClient=${c.id}&clientName=${encodeURIComponent(c.fullName)}${q || ""}`;
+    box.innerHTML = `<button class="back-link" data-page="clients">← Retour aux clients</button>`
+      + pageHead("Client", esc(c.fullName), `${esc(c.email)}${c.phone ? " · " + esc(c.phone) : ""}`, `<a class="button button-primary" href="${start("")}">${icon("plus")} Nouvelle réservation</a>`)
+      + `<section class="card padded-card"><h2>Réserver au guichet</h2><p class="agent-muted">Choisissez la prestation : le site s’ouvre en mode guichet et la réservation est créée au nom de ${esc(c.fullName)}, paiement au guichet.</p>
+        <div class="agent-quick">${[["Hôtels & Riads", "bed"], ["Vols", "plane"], ["Location de voiture", "car"], ["Taxi/Transferts", "taxi"], ["Excursions", "compass"]].map(([t, ic]) => `<a class="button button-outline" href="${start("&type=" + encodeURIComponent(t))}">${icon(ic)} ${t}</a>`).join("")}<a class="button button-outline" href="../accueil.html?pourClient=${c.id}&clientName=${encodeURIComponent(c.fullName)}#packs">${icon("package")} Packs</a></div></section>
+      <section class="card padded-card mt-4"><h2>Réservations (${page.totalElements})</h2>${page.content.length ? `<div class="table-wrap"><table class="data-table"><thead><tr><th>Référence</th><th>Service</th><th>Total TTC</th><th>Statut</th><th></th></tr></thead><tbody>${page.content.map((b) => `<tr><td><strong>${esc(b.reference)}</strong></td><td>${b.serviceStartAt ? new Date(b.serviceStartAt).toLocaleString("fr-FR", { dateStyle: "medium", timeStyle: "short" }) : "—"}</td><td>${money(b.total)}</td><td><span class="bk-badge bk-${esc(b.status)}">${labels[b.status] || b.status}</span></td><td class="table-actions-cell"><a class="button button-outline" href="?page=booking&id=${b.id}">Voir</a></td></tr>`).join("")}</tbody></table></div>` : '<p class="agent-muted">Aucune réservation pour ce client.</p>'}</section>`;
+    hydrateIcons(box);
+  } catch (err) { box.innerHTML = `<p class="agent-error">${esc(err.message)}</p>`; }
+}
+function cataloguePage() {
+  const types = [["Hôtels & Riads", "bed", "Chambres libres nuit par nuit selon les dates et voyageurs."], ["Vols", "plane", "Places restantes par vol et par classe."], ["Location de voiture", "car", "Véhicules libres et prix au jour."], ["Taxi/Transferts", "taxi", "Véhicules libres à l’horaire demandé."], ["Excursions", "compass", "Départs et places restantes."]];
+  return pageHead("Catalogue", "Offres & disponibilités", "Consultez les disponibilités réelles pour répondre à un client (le catalogue public s’ouvre dans un nouvel onglet).")
+    + `<div class="agent-cat-grid">${types.map(([t, ic, text]) => `<a class="card padded-card agent-cat" href="../catalogue.html?type=${encodeURIComponent(t)}" target="_blank" rel="noopener"><span>${icon(ic)}</span><strong>${t}</strong><small>${text}</small></a>`).join("")}</div>
+      <p class="agent-muted mt-4">Pour réserver au nom d’un client, passez par sa fiche dans « Clients & guichet » : le site s’ouvre alors en mode guichet.</p>`;
+}
+
 function ticketsPage() {
   return '<div id="tickets-module"></div>';
 }
@@ -345,7 +407,7 @@ function notificationsPage() { return '<div id="notification-module"></div>'; }
 
 function profilePage() { return '<div id="profile-module"></div>'; }
 
-const pageHooks = { bundles: loadBundlesPage };
+const pageHooks = { bundles: loadBundlesPage, clients: loadClients, client: loadClient };
 
 const pageRenderers = {
   dashboard: dashboardPage,
@@ -353,6 +415,9 @@ const pageRenderers = {
   booking: bookingPage,
   bundles: bundlesPage,
   "bundle-editor": bundleEditorPage,
+  clients: clientsPage,
+  client: clientPage,
+  catalogue: cataloguePage,
   payments: paymentsPage,
   tickets: ticketsPage,
   notifications: notificationsPage,
@@ -393,6 +458,8 @@ function showToast(message, error = false) {
 
 
 document.addEventListener("click", (event) => {
+  const clientButton = event.target.closest("[data-open-client]");
+  if (clientButton) { openClient(clientButton.dataset.openClient); return; }
   const pageButton = event.target.closest("[data-page]");
   if (pageButton) {
     if (pageButton.dataset.page === "bundle-editor") startNewBundle();
@@ -408,6 +475,7 @@ document.addEventListener("click", (event) => {
   if (actionButton.dataset.action === "close-modal" && (event.target === actionButton || actionButton.tagName === "BUTTON")) document.querySelector("#modal-root").innerHTML = "";
 
   if (actionButton.dataset.action === "close-toast") document.querySelector("#toast-root").innerHTML = "";
+  if (actionButton.dataset.action === "new-client") newClientModal();
   if (actionButton.dataset.action === "send-reply") {
     const reply = document.querySelector("#ticket-reply");
     if (reply.value.trim()) {
