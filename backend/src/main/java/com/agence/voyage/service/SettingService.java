@@ -119,7 +119,7 @@ public class SettingService {
                 AuditAction.SETTING_UPDATED.name(),
                 "SETTING",
                 saved.getId(),
-                "Modification du paramtre " + key + " = " + value,
+                "Modification du paramètre " + key + " = " + value,
                 "{\"key\":\"" + key + "\",\"value\":\"" + (before != null ? before : "") + "\"}",
                 "{\"key\":\"" + key + "\",\"value\":\"" + (value != null ? value : "") + "\"}"
         );
@@ -164,7 +164,7 @@ public class SettingService {
                     AuditAction.SETTING_UPDATED.name(),
                     "SETTING",
                     saved.getId(),
-                    "Modification du paramtre " + setting.getSettingKey() + " = " + newValue,
+                    "Modification du paramètre " + setting.getSettingKey() + " = " + newValue,
                     "{\"key\":\"" + setting.getSettingKey() + "\",\"value\":\"" + (before != null ? before : "") + "\"}",
                     "{\"key\":\"" + setting.getSettingKey() + "\",\"value\":\"" + (newValue != null ? newValue : "") + "\"}"
             );
@@ -177,7 +177,7 @@ public class SettingService {
 
     private void validateSettingValue(Setting setting, String value) {
         if (value == null) {
-            throw new BusinessException(ErrorCode.BAD_REQUEST, "La valeur du paramtre " + setting.getSettingKey() + " ne peut pas Ǧtre nulle");
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "La valeur du paramètre " + setting.getSettingKey() + " ne peut pas être nulle");
         }
 
         String trimmed = value.trim();
@@ -189,18 +189,18 @@ public class SettingService {
                 try {
                     intVal = Integer.parseInt(trimmed);
                 } catch (NumberFormatException e) {
-                    throw new BusinessException(ErrorCode.BAD_REQUEST, "Valeur entire invalide pour le paramtre " + key + " : " + value);
+                    throw new BusinessException(ErrorCode.BAD_REQUEST, "Valeur entière invalide pour le paramètre " + key + " : " + value);
                 }
                 if (setting.getMinValue() != null && intVal < setting.getMinValue().intValue()) {
-                    throw new BusinessException(ErrorCode.BAD_REQUEST, "La valeur pour " + key + " doit Ǧtre supǸrieure ou Ǹgale  " + setting.getMinValue().intValue());
+                    throw new BusinessException(ErrorCode.BAD_REQUEST, "La valeur pour " + key + " doit être supérieure ou égale à " + setting.getMinValue().intValue());
                 }
                 if (setting.getMaxValue() != null && intVal > setting.getMaxValue().intValue()) {
-                    throw new BusinessException(ErrorCode.BAD_REQUEST, "La valeur pour " + key + " doit Ǧtre infǸrieure ou Ǹgale  " + setting.getMaxValue().intValue());
+                    throw new BusinessException(ErrorCode.BAD_REQUEST, "La valeur pour " + key + " doit être inférieure ou égale à " + setting.getMaxValue().intValue());
                 }
             }
             case BOOLEAN -> {
                 if (!trimmed.equalsIgnoreCase("true") && !trimmed.equalsIgnoreCase("false")) {
-                    throw new BusinessException(ErrorCode.BAD_REQUEST, "Valeur boolǸenne invalide pour le paramtre " + key + " : " + value + " (attendu: true ou false)");
+                    throw new BusinessException(ErrorCode.BAD_REQUEST, "Valeur booléenne invalide pour le paramètre " + key + " : " + value + " (attendu: true ou false)");
                 }
             }
             case DECIMAL -> {
@@ -208,19 +208,19 @@ public class SettingService {
                 try {
                     decVal = Double.parseDouble(trimmed);
                 } catch (NumberFormatException e) {
-                    throw new BusinessException(ErrorCode.BAD_REQUEST, "Valeur dǸcimale invalide pour le paramtre " + key + " : " + value);
+                    throw new BusinessException(ErrorCode.BAD_REQUEST, "Valeur décimale invalide pour le paramètre " + key + " : " + value);
                 }
                 if (setting.getMinValue() != null && decVal < setting.getMinValue()) {
-                    throw new BusinessException(ErrorCode.BAD_REQUEST, "La valeur pour " + key + " doit Ǧtre supǸrieure ou Ǹgale  " + setting.getMinValue());
+                    throw new BusinessException(ErrorCode.BAD_REQUEST, "La valeur pour " + key + " doit être supérieure ou égale à " + setting.getMinValue());
                 }
                 if (setting.getMaxValue() != null && decVal > setting.getMaxValue()) {
-                    throw new BusinessException(ErrorCode.BAD_REQUEST, "La valeur pour " + key + " doit Ǧtre infǸrieure ou Ǹgale  " + setting.getMaxValue());
+                    throw new BusinessException(ErrorCode.BAD_REQUEST, "La valeur pour " + key + " doit être inférieure ou égale à " + setting.getMaxValue());
                 }
             }
             case STRING -> {
                 if (SettingKeys.CURRENCY_DEFAULT.equals(key)) {
                     if (!ALLOWED_CURRENCIES.contains(trimmed.toUpperCase())) {
-                        throw new BusinessException(ErrorCode.BAD_REQUEST, "Devise non autorisǸe : " + value + ". Devises acceptǸes : " + String.join(", ", ALLOWED_CURRENCIES));
+                        throw new BusinessException(ErrorCode.BAD_REQUEST, "Devise non autorisée : " + value + ". Devises acceptées : " + String.join(", ", ALLOWED_CURRENCIES));
                     }
                 }
             }
@@ -235,7 +235,7 @@ public class SettingService {
             case SettingKeys.CURRENCY_DEFAULT -> "MAD";
             case SettingKeys.PAYMENT_CASH_ENABLED -> "true";
             case SettingKeys.MAINTENANCE_ENABLED -> "false";
-            case SettingKeys.MAINTENANCE_MESSAGE -> "Atlas Voyage est actuellement en maintenance. Nous serons de retour trs bientt.";
+            case SettingKeys.MAINTENANCE_MESSAGE -> "Atlas Voyage est actuellement en maintenance. Nous serons de retour très bientôt.";
             case SettingKeys.HOTEL_MAX_STAY_NIGHTS -> "30";
             default -> "";
         };

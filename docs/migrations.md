@@ -23,6 +23,8 @@ Flyway valide leurs checksums ; ne pas utiliser repair pour masquer une divergen
 
 `scripts/migrations/V17__booking_arrival_tracking.sql` ajoute `bookings.checked_in_at` et `bookings.no_show_at`.
 En dev, Hibernate `update` crée ces colonnes ; en prod (`validate`), appliquer le script avant de déployer.
+`scripts/migrations/V24__bundle_moderation.sql` ajoute `bundles.active`, `bundles.moderation_reason` et `bundles.moderated_at` (retrait d'un pack par l'administration).
+`scripts/migrations/V23__booking_pack_discount.sql` ajoute `bookings.pack_discount` (remise des packs à la charge de l'agence).
 `scripts/migrations/V22__excursion_details.sql` ajoute les informations pratiques des excursions (le prix enfant réutilise `child_price`).
 `scripts/migrations/V21__taxi_fleet_and_vehicle_details.sql` ajoute la capacité des véhicules, la durée du trajet, l'attente incluse et le prix aller-retour des transferts ; il rend aux périodes de transferts les véhicules retirés par l'ancien modèle et supprime ces allocations.
 `scripts/migrations/V20__car_fleet_and_rental_details.sql` ajoute la flotte et les caractéristiques des voitures et `bookings.returned_at` ; il rend aux périodes de voitures les véhicules retirés par l'ancien modèle et supprime ces allocations.

@@ -21,7 +21,7 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/settings")
-@Tag(name = "Paramtres", description = "Gestion des paramtres globaux de la plateforme")
+@Tag(name = "Paramètres", description = "Gestion des paramètres globaux de la plateforme")
 public class SettingController {
 
     private final SettingService settingService;
@@ -31,7 +31,7 @@ public class SettingController {
     }
 
     @GetMapping
-    @Operation(summary = "Obtenir la liste complte des paramtres systme (ADMIN)")
+    @Operation(summary = "Obtenir la liste complète des paramètres système (ADMIN)")
     public List<SettingResponse> getAll() {
         return settingService.getAll();
     }
@@ -47,7 +47,7 @@ public class SettingController {
     }
 
     @PutMapping
-    @Operation(summary = "Mise  jour groupe et atomique des paramtres (ADMIN)")
+    @Operation(summary = "Mise à jour groupée et atomique des paramètres (ADMIN)")
     public List<SettingResponse> updateAll(
             @AuthenticationPrincipal AppUserDetails user,
             @Valid @RequestBody SettingBulkUpdateRequest request) {
@@ -56,7 +56,7 @@ public class SettingController {
     }
 
     @GetMapping("/public")
-    @Operation(summary = "Obtenir les paramtres publics non sensibles")
+    @Operation(summary = "Obtenir les paramètres publics non sensibles")
     public PublicSettingsResponse getPublicSettings() {
         return settingService.getPublicSettings();
     }

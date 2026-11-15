@@ -141,6 +141,35 @@ class AgentCounterIntegrationTest {
     }
 
     @Test
+    @DisplayName("Packs : retrait par l'administration (motif obligatoire), pack retiré refusé au guichet, remise en vente")
+    void adminWithdrawsPack() {
+        User admin = userRepository.save(new User("Admin " + UUID.randomUUID().toString().substring(0, 6),
+                "adm-" + UUID.randomUUID().toString().substring(0, 8) + "@atlas.test", "x", Role.ADMIN));
+        Excursion a = excursion(true), b = excursion(true);
+        BundleRequest r = new BundleRequest();
+        r.setTitle("Pack retiré");
+        r.setDiscountPercentage(10.0);
+        r.setOfferIds(List.of(a.getId(), b.getId()));
+        r.setCreatedById(agent.getId());
+        Bundle pack = bundleService.create(r);
+
+        assertThrows(BusinessException.class, () -> bundleService.moderate(pack.getId(), false, " ", admin.getId()), "Motif obligatoire");
+        assertThrows(ForbiddenException.class, () -> bundleService.moderate(pack.getId(), false, "Remise", agent.getId()), "Réservé à l'admin");
+
+        Bundle withdrawn = bundleService.moderate(pack.getId(), false, "Remise trop élevée", admin.getId());
+        assertFalse(withdrawn.isActive());
+        assertEquals("Remise trop élevée", withdrawn.getModerationReason());
+        String day = departure.toString().substring(0, 16);
+        String criteria = "{\"adults\":1,\"participants\":1,\"travelers\":1,\"offers\":{\"" + a.getId() + "\":{\"startDate\":\"" + day + "\",\"adults\":1,\"participants\":1},\""
+                + b.getId() + "\":{\"startDate\":\"" + day + "\",\"adults\":1,\"participants\":1}}}";
+        BusinessException refused = assertThrows(BusinessException.class, () -> bookingService.createForClient(agent.getId(),
+                new BookingService.CounterRequest(client.getId(), null, pack.getId(), 1, criteria, null, null, null, null, null, null)));
+        assertTrue(refused.getMessage().contains("n'est plus proposé"));
+
+        assertTrue(bundleService.moderate(pack.getId(), true, null, admin.getId()).isActive());
+    }
+
+    @Test
     @DisplayName("Packs : seules les offres à date fixe (vols, excursions) sont acceptées")
     void packsOnlyFixedDateOffers() {
         Excursion e = excursion(true);

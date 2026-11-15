@@ -9,7 +9,7 @@ Les pages Réservations conservent leurs listes complètes et leurs actions.
 
 | GET | Accès | Résultat |
 |---|---|---|
-| /api/stats/admin | ADMIN | Utilisateurs, réservations, CA, tops, promos, alertes |
+| /api/stats/admin | ADMIN | Utilisateurs, réservations, CA, tops, promos, alertes, `packs` (remises packs offertes et nombre de réservations de pack, confirmées ou terminées) |
 | /api/stats/supplier | SUPPLIER | Offres et lignes du sujet JWT uniquement |
 | /api/stats/agent | AGENT ou ADMIN | Réservations et encaissements opérationnels |
 | /api/stats/client | CLIENT | Voyages, dépenses et notifications personnels |

@@ -34,6 +34,13 @@ public class StatsRepository {
  private String value(Long supplier){return supplier==null?"b.total":"i.line_total";}
  private BigDecimal money(ResultSet row,String column)throws SQLException{BigDecimal v=row.getBigDecimal(column);return v==null?BigDecimal.ZERO:v;}
  private LocalDateTime at(ResultSet row,String name)throws SQLException{Timestamp t=row.getTimestamp(name);return t==null?null:t.toLocalDateTime();}
+ public record Packs(BigDecimal discount,long bookings){}
+ /** Remises packs accordées par l'agence sur la période (réservations confirmées ou terminées). */
+ public Packs packs(StatsPeriod p){
+  String sql="SELECT COALESCE(SUM(b.pack_discount),0) AS discount,COUNT(DISTINCT CASE WHEN b.pack_discount>0 THEN b.id END) AS qty FROM bookings b"
+   +where(p,null,null)+" AND "+EARNED;
+  return jdbc.queryForObject(sql,params(p,null,null),(r,n)->new Packs(money(r,"discount"),r.getLong("qty")));
+ }
  public Totals totals(StatsPeriod p,Long supplier,Long client){
   String sql="SELECT COUNT(DISTINCT b.id) AS count_value,COUNT(DISTINCT CASE WHEN "+EARNED+" THEN b.id END) AS confirmed_count,"
    +"COALESCE(SUM(CASE WHEN "+EARNED+" THEN "+value(supplier)+" ELSE 0 END),0) AS revenue,"

@@ -134,3 +134,33 @@ tbody tr.hidden { display: none !important; }
   .kpi-grid,.analytics-grid,.bottom-grid { gap: 18px; }
 }
 
+
+/* Packs (supervision) */
+.bundle-parts { margin: 0; padding: 0; list-style: none; display: grid; gap: 3px; font-size: 12px; }
+.bundle-parts li { display: flex; align-items: center; gap: 5px; }
+.bundle-parts .av-icon { color: var(--primary-700); }
+.bundle-price { display: flex; flex-direction: column; }
+.bundle-price s { color: var(--light); font-size: 11px; }
+.bundle-reason { display: block; max-width: 180px; margin-top: 4px; overflow: hidden; color: var(--muted); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.action-btn[disabled] { opacity: .35; cursor: not-allowed; }
+.toast.toast-error { border-left-color: var(--danger); }
+.toast.toast-error .toast-icon { background: #fdecec; color: var(--danger); }
+.offer-detail-grid strong { white-space: pre-line; }
+.offer-moderation-note ul { margin: 4px 0 0; padding-left: 18px; display: grid; gap: 3px; color: var(--muted); font-size: 12px; }
+.offer-moderation-note li strong { font-size: 12px; color: var(--text); }
+.offer-detail-grid { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+
+/* Modules partagés intégrés sous le titre de la page admin */
+.embedded-module > h1 { display: none; }
+.embedded-module .ntf-page-header { justify-content: flex-end; margin-bottom: 14px; }
+.embedded-module .ntf-page-header > div:first-child { display: none; }
+.embedded-module .account-tabs { margin-top: 0; }
+.embedded-module .account-card h2 { font-size: 18px; margin: 0 0 18px; }
+.embedded-module .account-card h3 { font-size: 15px; font-weight: 700; margin: 24px 0 10px; }
+/* Tickets : actions compactes */
+.ticket-table .ticket-actions { display: inline-flex; gap: 6px; justify-content: flex-end; }
+#tickets-module .ticket-table th, #tickets-module .ticket-table td { padding-left: 11px; padding-right: 11px; }
+#tickets-module .ticket-table td:nth-child(2) { min-width: 14rem; }
+/* Tableaux admin : marges de cellules resserrées pour tenir dans la largeur de la page */
+#main-content table:not(.av-table-plain) th, #main-content table:not(.av-table-plain) td { padding-left: 12px; padding-right: 12px; }
+#main-content .offer-cell strong { white-space: normal; }

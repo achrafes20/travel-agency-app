@@ -20,7 +20,7 @@
   // Hôtellerie : mêmes codes que le backend (HotelAmenity, RoomAmenity, MealPlan).
   const HOTEL_AMENITIES = Object.freeze({
     WIFI: "Wi-Fi", SWIMMING_POOL: "Piscine", SPA: "Spa & bien-être", PARKING: "Parking", RESTAURANT: "Restaurant",
-    BAR: "Bar / lounge", FITNESS_CENTER: "Salle de sport", AIRPORT_SHUTTLE: "Navette aéroport", ROOM_SERVICE: "Service en chambre",
+    BAR: "Bar / lounge", FITNESS_CENTER: "Salle de sport", AIRPORT_SHUTTLE: "Navette aéroport", RECEPTION_24H: "Réception 24h/24", ROOM_SERVICE: "Service en chambre",
     GARDEN: "Jardin", TERRACE: "Terrasse",
   });
   const ROOM_AMENITIES = Object.freeze({

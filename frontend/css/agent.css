@@ -375,3 +375,6 @@ td small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px
 /* Menu latéral repliable (même principe que l'espace administrateur) */
 
 /* Coque de l'espace agent : même présentation que l'espace fournisseur (en-tête bleu pleine largeur, menu latéral sous l'en-tête) */
+
+.bundle-withdrawn { display: grid; gap: 2px; margin: 0 0 10px; padding: 8px 10px; border-radius: 8px; background: #fdecec; color: #b42318; font-size: 12px; }
+.bundle-withdrawn span { color: #7a271a; }

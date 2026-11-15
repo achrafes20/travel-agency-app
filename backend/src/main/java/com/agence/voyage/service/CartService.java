@@ -555,6 +555,9 @@ public class CartService {
             }
         } else {
             Bundle bundle = item.getBundle();
+            if (!bundle.isActive()) {
+                throw new BusinessException(com.agence.voyage.exception.ErrorCode.OFFER_INACTIVE, "Ce pack n'est plus proposé");
+            }
             // Chaque offre d'un pack lit ses propres critères (offers.<id>) : dates du vol, départ de l'excursion.
             if (bundle.getOffers().stream().anyMatch(o -> { LocalDateTime[] own = requestedPeriod(scopedCriteria(item.getTravelCriteria(), o.getId()));
                     return !OfferService.isAvailable(o, own[0], own[1], wanted); })) {

@@ -34,7 +34,7 @@ public class FavoriteController {
     }
 
     @GetMapping
-    @Operation(summary = "Lister les offres favorites du client connectǸ (paginǸe)")
+    @Operation(summary = "Lister les offres favorites du client connecté (paginée)")
     public PageResponse<FavoriteResponse> list(
             @AuthenticationPrincipal AppUserDetails user,
             @RequestParam(defaultValue = "0") int page,
@@ -55,7 +55,7 @@ public class FavoriteController {
     }
 
     @GetMapping("/ids")
-    @Operation(summary = "Obtenir la liste des IDs des offres favorites du client connectǸ")
+    @Operation(summary = "Obtenir la liste des IDs des offres favorites du client connecté")
     public FavoriteIdsResponse listIds(@AuthenticationPrincipal AppUserDetails user) {
         return new FavoriteIdsResponse(favoriteService.listIds(user.getId()));
     }

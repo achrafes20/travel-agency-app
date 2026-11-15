@@ -69,6 +69,13 @@ public class NotificationEventListener {
    "?page=offers","OFFER",e.offerId(),e.eventId());
  }
  @TransactionalEventListener(phase=TransactionPhase.AFTER_COMMIT)
+ public void bundleModeration(BundleModerationChangedEvent e){
+  deliver(e.agentId(),e.active()?NotificationType.OFFER_REACTIVATED:NotificationType.OFFER_DEACTIVATED,
+   e.active()?"Votre pack est de nouveau en vente":"Votre pack a été retiré de la vente",
+   e.title()+" — "+(e.active()?"Remis en ligne par l'administration.":"Motif : "+cut(e.reason(),700)),
+   "?page=bundles","BUNDLE",e.bundleId(),e.eventId());
+ }
+ @TransactionalEventListener(phase=TransactionPhase.AFTER_COMMIT)
  public void low(AvailabilityLowEvent e){
   deliver(e.supplierId(),NotificationType.AVAILABILITY_LOW,"Capacité bientôt épuisée",
    e.title()+" — Il reste "+e.remaining()+" unité(s) disponible(s) sur cette période.",

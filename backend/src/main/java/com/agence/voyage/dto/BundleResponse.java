@@ -17,6 +17,12 @@ public class BundleResponse {
     private Double discountPercentage;
     private Long createdById;
     private String createdByName;
+    private boolean active = true;
+    private String moderationReason;
+    private java.time.LocalDateTime moderatedAt;
+    public boolean isActive() { return active; }
+    public String getModerationReason() { return moderationReason; }
+    public java.time.LocalDateTime getModeratedAt() { return moderatedAt; }
     private List<OfferSummary> offers;
     private List<String> cities;
     private Double sumPrice;
@@ -121,6 +127,9 @@ public class BundleResponse {
         r.title = bundle.getTitle();
         r.description = bundle.getDescription();
         r.discountPercentage = bundle.getDiscountPercentage();
+        r.active = bundle.isActive();
+        r.moderationReason = bundle.getModerationReason();
+        r.moderatedAt = bundle.getModeratedAt();
         if (bundle.getCreatedBy() != null) {
             r.createdById = bundle.getCreatedBy().getId();
             r.createdByName = bundle.getCreatedBy().getFullName();

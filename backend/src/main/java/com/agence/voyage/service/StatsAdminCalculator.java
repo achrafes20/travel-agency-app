@@ -28,7 +28,9 @@ public class StatsAdminCalculator {
   if(late>0)alerts.add(new Alert("OLD_PENDING","Réservations en attente au-delà du délai de paiement",late,"/frontend/admin/index.html?page=bookings"));
   var destinations=repository.destinations(p).stream().map(d->new Destination(d.cityId(),d.name(),d.bookings(),StatsService.money(d.revenue()))).toList();
   var offers=repository.topOffers(p).stream().map(o->new TopOffer(o.id(),o.title(),o.type(),o.city(),o.bookings(),StatsService.money(o.revenue()))).toList();
+  var packs=repository.packs(p);var packsBefore=repository.packs(previous);
+  var packStats=new PackStats(StatsService.kpi(StatsService.money(packs.discount()),StatsService.money(packsBefore.discount())),StatsService.kpi(packs.bookings(),packsBefore.bookings()));
   return new Admin(p.code(),p.from(),p.to(),StatsService.generated(clock),"Africa/Casablanca","MAD",userStats,bookingStats,revenueStats,
-   destinations,offers,repository.promoWatch(p,LocalDate.now(clock.withZone(StatsPeriod.ZONE))),List.copyOf(alerts));
+   destinations,offers,repository.promoWatch(p,LocalDate.now(clock.withZone(StatsPeriod.ZONE))),List.copyOf(alerts),packStats);
  }
 }

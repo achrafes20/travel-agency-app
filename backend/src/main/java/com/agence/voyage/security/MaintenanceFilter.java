@@ -47,7 +47,7 @@ public class MaintenanceFilter extends OncePerRequestFilter {
             return;
         }
 
-        // 2. Les administrateurs conservent l'accs  l'ensemble des routes
+        // 2. Les administrateurs conservent l'accès à l'ensemble des routes
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         if (auth != null && auth.isAuthenticated() && auth.getAuthorities().stream()
                 .anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN"))) {
@@ -58,7 +58,7 @@ public class MaintenanceFilter extends OncePerRequestFilter {
         // 3. Toutes les autres requtes renvoient HTTP 503
         String message = settingService.getString(SettingKeys.MAINTENANCE_MESSAGE);
         if (message == null || message.isBlank()) {
-            message = "Atlas Voyage est actuellement en maintenance. Nous serons de retour trs bientt.";
+            message = "Atlas Voyage est actuellement en maintenance. Nous serons de retour très bientôt.";
         }
 
         response.setStatus(HttpStatus.SERVICE_UNAVAILABLE.value());

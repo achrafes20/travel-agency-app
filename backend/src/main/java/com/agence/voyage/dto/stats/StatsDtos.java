@@ -24,9 +24,11 @@ public final class StatsDtos {
  public record TicketStats(boolean available,long count,List<String> items){}
  public record UnreadNotifications(boolean available,long count,List<Activity> items){}
  public record ClientTotals(long bookings,BigDecimal spent){}
+ /** Remises des packs prises en charge par l'agence (réservations confirmées ou terminées). */
+ public record PackStats(Kpi discount,Kpi bookings){}
  public record Admin(String period,LocalDate from,LocalDate to,OffsetDateTime generatedAt,String timezone,String currency,
   UserStats users,BookingStats bookings,RevenueStats revenue,List<Destination> topDestinations,List<TopOffer> topOffers,
-  List<PromoWatch> promoCodes,List<Alert> alerts){}
+  List<PromoWatch> promoCodes,List<Alert> alerts,PackStats packs){}
  public record Supplier(String period,LocalDate from,LocalDate to,OffsetDateTime generatedAt,String timezone,String currency,
   String fullName,OfferCounts offers,Kpi bookings,Kpi bookingsThisMonth,Kpi revenue,List<Point> revenueSixMonths,
   AvailabilityStats availabilityChecks,List<RecentBooking> recentBookings,List<Activity> recentActivity,HotelStats hotel,FlightStats flight,CarStats car,TaxiStats taxi,ExcursionStats excursion){}

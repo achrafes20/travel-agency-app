@@ -121,9 +121,10 @@
 | :--- | :--- | :--- | :--- |
 | `GET /api/bundles` | `Public` | `BundleController.list()` | list |
 | `GET /api/bundles/{id}` | `Public` | `BundleController.get()` | get |
-| `POST /api/bundles` | `AGENT, ADMIN` | `BundleController.create()` | create |
-| `PUT /api/bundles/{id}` | `AGENT, ADMIN` | `BundleController.update()` | update |
-| `DELETE /api/bundles/{id}` | `AGENT, ADMIN` | `BundleController.delete()` | delete |
+| `POST /api/bundles` | `AGENT` | `BundleController.create()` | create |
+| `PUT /api/bundles/{id}` | `AGENT` | `BundleController.update()` | update |
+| `DELETE /api/bundles/{id}` | `AGENT, ADMIN` | `BundleController.delete()` | delete (agent créateur ; admin si le pack n'est ni réservé ni au panier) |
+| `POST /api/bundles/{id}/moderation` | `ADMIN` | `BundleController.moderate()` | retrait / remise en vente (`{active, reason}`, motif obligatoire pour un retrait) |
 
 ## 9. Panier d'Achats (7 endpoints)
 

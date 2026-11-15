@@ -223,6 +223,7 @@ public class BookingService {
     booking.getItems().add(hotelItem);
     subtotal=subtotal.add(hotelItem.getLineTotal());
    } else {
+    if(line.getBundle()!=null&&!line.getBundle().isActive())throw fail(ErrorCode.OFFER_INACTIVE,"Le pack « "+line.getBundle().getTitle()+" » n'est plus proposé");
     BigDecimal price=line.getOffer()!=null?BookingPricing.offer(line.getOffer()):BookingPricing.bundle(line.getBundle());
     // Vol : un siège et un prix par passager, quelle que soit la quantité enregistrée au panier.
     int units=qty;
