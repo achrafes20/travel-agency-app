@@ -18,6 +18,8 @@ public class StatsController {
  public StatsController(StatsService service,StatsCsvService csv,Clock clock){this.service=service;this.csv=csv;this.clock=clock;}
  @GetMapping("/admin") @Operation(summary="Dashboard administrateur",description="ADMIN uniquement. Cache serveur deux minutes.")
  public Admin admin(@AuthenticationPrincipal AppUserDetails u,@RequestParam(defaultValue="30d")String period){return service.admin(u.getId(),period);}
+ @GetMapping("/supplier/flights") @Operation(summary="Départs à venir d'une compagnie et sièges vendus / restants")
+ public FlightStats supplierFlights(@AuthenticationPrincipal AppUserDetails u){return service.supplierFlights(u.getId());}
  @GetMapping("/supplier") @Operation(summary="Dashboard de mon fournisseur")
  public Supplier supplier(@AuthenticationPrincipal AppUserDetails u,@RequestParam(defaultValue="30d")String period){return service.supplier(u.getId(),period);}
  @GetMapping("/agent") @Operation(summary="Dashboard opérationnel",description="AGENT ou ADMIN.")

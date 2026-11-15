@@ -14,5 +14,9 @@ public interface BookingRepository extends JpaRepository<Booking, Long>, org.spr
     org.springframework.data.domain.Page<Booking> findByStatusAndServiceEndAtBefore(com.agence.voyage.entity.BookingStatus status, java.time.LocalDateTime now, org.springframework.data.domain.Pageable pageable);
     boolean existsByNotes(String notes);
 
+    /** Réservations actives d'une offre dont l'horaire vient de changer (le client pourra accepter ou annuler sans frais). */
+    @org.springframework.data.jpa.repository.Query("select distinct b from Booking b join b.items bi where bi.offer.id=:offerId and b.status in (com.agence.voyage.entity.BookingStatus.PENDING, com.agence.voyage.entity.BookingStatus.CONFIRMED)")
+    java.util.List<Booking> findActiveByOffer(@org.springframework.data.repository.query.Param("offerId") Long offerId);
+
     boolean existsByPromoCodeId(Long promoCodeId);
 }

@@ -13,6 +13,9 @@ public class StatsService {
  private final StatsRepository repository;private final UserRepository users;private final StatsAdminCache adminCache;private final Clock clock;
  public StatsService(StatsRepository repository,UserRepository users,StatsAdminCache adminCache,Clock clock){this.repository=repository;this.users=users;this.adminCache=adminCache;this.clock=clock;}
  private HotelStatsCalculator hotelStats;
+ private FlightStatsCalculator flightStats;
+ @org.springframework.beans.factory.annotation.Autowired(required=false)
+ public void setFlightStats(FlightStatsCalculator flightStats){this.flightStats=flightStats;}
  @org.springframework.beans.factory.annotation.Autowired(required=false)
  public void setHotelStats(HotelStatsCalculator hotelStats){this.hotelStats=hotelStats;}
  private User require(Long id,Role...roles){
@@ -33,6 +36,12 @@ public class StatsService {
  public static List<Point> round(List<Point> points){return points.stream().map(p->new Point(p.key(),p.label(),p.bookings(),money(p.revenue()))).toList();}
  public Admin admin(Long actor,String period){require(actor,Role.ADMIN);var p=StatsPeriod.resolve(period,clock);return adminCache.get(p.code());}
  public void authorizeAdmin(Long actor){require(actor,Role.ADMIN);}
+ /** Tous les départs à venir (un an) d'une compagnie, avec sièges vendus et restants. */
+ public FlightStats supplierFlights(Long actor){
+  require(actor,Role.SUPPLIER);
+  LocalDate today=LocalDate.now(clock.withZone(StatsPeriod.ZONE));
+  return flightStats==null?new FlightStats(0,0,0,BigDecimal.ZERO,List.of()):flightStats.compute(actor,today,today.plusDays(366),500);
+ }
  public Supplier supplier(Long actor,String period){
   User u=require(actor,Role.SUPPLIER);var p=StatsPeriod.resolve(period,clock);var prev=p.previous();
   var current=repository.totals(p,actor,null);var before=repository.totals(prev,actor,null);
@@ -44,7 +53,8 @@ public class StatsService {
    kpi(current.count(),before.count()),kpi(repository.totals(month,actor,null).count(),repository.totals(lastMonth,actor,null).count()),
    kpi(current.revenue(),before.revenue()),round(repository.series(StatsPeriod.sixMonths(clock),actor,null)),
    repository.availability(actor,LocalDateTime.now(clock)),repository.recent(p,actor,null,false,LocalDateTime.now(clock)),repository.activities(actor,false),
-   u.getSupplierCategory()==OfferType.HOTEL&&hotelStats!=null?hotelStats.compute(actor,today,today.plusDays(30),today):null);
+   u.getSupplierCategory()==OfferType.HOTEL&&hotelStats!=null?hotelStats.compute(actor,today,today.plusDays(30),today):null,
+   u.getSupplierCategory()==OfferType.FLIGHT&&flightStats!=null?flightStats.compute(actor,today,today.plusDays(30)):null);
  }
  public Agent agent(Long actor,String period){
   require(actor,Role.AGENT,Role.ADMIN);var p=StatsPeriod.resolve(period,clock);

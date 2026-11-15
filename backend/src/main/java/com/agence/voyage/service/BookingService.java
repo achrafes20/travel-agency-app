@@ -149,7 +149,15 @@ public class BookingService {
     subtotal=subtotal.add(hotelItem.getLineTotal());
    } else {
     BigDecimal price=line.getOffer()!=null?BookingPricing.offer(line.getOffer()):BookingPricing.bundle(line.getBundle());
-    BookingItem parent=newItem(booking,line.getOffer(),line.getBundle(),null,qty,price,line.getTravelCriteria());
+    // Vol : un siège et un prix par passager, quelle que soit la quantité enregistrée au panier.
+    int units=qty;
+    FlightFares.Party party=null;Flight flightOffer=null;
+    if(line.getOffer()!=null&&org.hibernate.Hibernate.unproxy(line.getOffer()) instanceof Flight flight){
+     flightOffer=flight;party=FlightFares.validate(FlightFares.party(criteria.scope(flight,line.getTravelCriteria())));units=party.seats();
+    }
+    BookingItem parent=newItem(booking,line.getOffer(),line.getBundle(),null,units,price,line.getTravelCriteria());
+    // Vol : adultes et enfants occupent un siège ; le total applique le prix de chaque catégorie (bébé sans siège).
+    if(flightOffer!=null)parent.setLineTotal(FlightFares.total(flightOffer,party));
     subtotal=subtotal.add(parent.getLineTotal());
     if(line.getOffer()!=null) demands.addAll(demand(parent,line.getOffer(),request.paymentMethod()));
     else {
@@ -242,8 +250,36 @@ public class BookingService {
  private Booking locked(Long id){return bookings.lockById(id).orElseThrow(()->notFound());}
  private BusinessException notFound(){return new BusinessException(ErrorCode.BOOKING_NOT_FOUND,HttpStatus.NOT_FOUND,"Réservation introuvable");}
  private boolean owns(User u,Booking b){return b.getClient().getId().equals(u.getId());}
+ /**
+  * Délai d'annulation gratuite d'une réservation : le plus long des délais de ses offres (null = règle de la plateforme) ;
+  * -1 si une offre n'est pas annulable par le client.
+  */
+ private int cancellationHours(Booking b){
+  int hours=properties.cancellationDeadlineHours();boolean any=false;int max=0;
+  for(BookingItem i:b.getItems()){
+   if(i.getOffer()==null)continue;
+   Integer h=i.getOffer().getFreeCancellationHours();
+   if(h!=null&&h==-1)return -1;
+   max=Math.max(max,h==null?hours:h);any=true;
+  }
+  return any?max:hours;
+ }
  private boolean cancellable(Booking b,User u){
-  return (b.getStatus()==BookingStatus.PENDING||b.getStatus()==BookingStatus.CONFIRMED)&&(staff(u)||u.getRole()==Role.CLIENT&&owns(u,b)&&b.getServiceStartAt()!=null&&!now().isAfter(b.getServiceStartAt().minusHours(properties.cancellationDeadlineHours())));
+  if(b.getStatus()!=BookingStatus.PENDING&&b.getStatus()!=BookingStatus.CONFIRMED)return false;
+  if(staff(u))return true;
+  if(u.getRole()!=Role.CLIENT||!owns(u,b)||b.getServiceStartAt()==null)return false;
+  // Après un changement d'horaire imposé, le client peut toujours annuler sans frais avant le départ.
+  if(b.getScheduleChangedAt()!=null)return now().isBefore(b.getServiceStartAt());
+  int hours=cancellationHours(b);
+  return hours>=0&&!now().isAfter(b.getServiceStartAt().minusHours(hours));
+ }
+ /** Le client accepte le nouvel horaire de son vol. */
+ public BookingResponse acceptScheduleChange(Long actorId,Long id){
+  User u=actor(actorId);Booking b=locked(id);
+  if(u.getRole()!=Role.CLIENT||!owns(u,b))throw notFound();
+  if(b.getScheduleChangedAt()==null)throw fail(ErrorCode.INVALID_BOOKING_STATE,"Aucun changement d'horaire en attente pour cette réservation");
+  b.setScheduleChangedAt(null);
+  return response(b,u,b.getItems());
  }
  public BookingResponse cancel(Long actorId,Long id,CancelBookingRequest request){
   User u=actor(actorId);Booking b=locked(id);
@@ -251,7 +287,7 @@ public class BookingService {
   if(b.getStatus()!=BookingStatus.PENDING&&b.getStatus()!=BookingStatus.CONFIRMED)throw fail(ErrorCode.INVALID_BOOKING_STATE,"Cette réservation ne peut plus être annulée");
   String reason=request==null?null:request.reason();
   if(staff(u)&&(reason==null||reason.isBlank()))throw new BusinessException(ErrorCode.VALIDATION_ERROR,"Un motif d'annulation est obligatoire pour les agents et administrateurs");
-  if(!cancellable(b,u))throw fail(ErrorCode.CANCELLATION_DEADLINE_PASSED,"L'annulation client est possible jusqu'à "+properties.cancellationDeadlineHours()+" heures avant le début du service");
+  if(!cancellable(b,u))throw fail(ErrorCode.CANCELLATION_DEADLINE_PASSED,cancellationHours(b)<0?"Cette réservation n'est pas annulable (conditions de l'offre)":"L'annulation client est possible jusqu'à "+cancellationHours(b)+" heures avant le début du service");
   restore(b);b.setStatus(BookingStatus.CANCELLED);b.setCancelledAt(now());b.setCancellationReason(reason);b.setCancelledBy(u.getId());b.setExpiresAt(null);
   // Un paiement capturé reste payé jusqu'au remboursement effectif réservé à l'admin.
   paymentLedger.cancelActive(b,u,"CANCELLED");
@@ -299,13 +335,17 @@ public class BookingService {
  }
  /** from/to : date de création ; arrivalFrom/arrivalTo : début de prestation (arrivée) ; roomTypeId : type de chambre réservé. */
  public record Filters(BookingStatus status,PaymentStatus paymentStatus,LocalDate from,LocalDate to,String reference,String client,Long supplierId,String search,
-  LocalDate arrivalFrom,LocalDate arrivalTo,Long roomTypeId,LocalDate departureFrom,LocalDate departureTo){
+  LocalDate arrivalFrom,LocalDate arrivalTo,Long roomTypeId,LocalDate departureFrom,LocalDate departureTo,Long offerId){
+  public Filters(BookingStatus status,PaymentStatus paymentStatus,LocalDate from,LocalDate to,String reference,String client,Long supplierId,String search,
+   LocalDate arrivalFrom,LocalDate arrivalTo,Long roomTypeId,LocalDate departureFrom,LocalDate departureTo){
+   this(status,paymentStatus,from,to,reference,client,supplierId,search,arrivalFrom,arrivalTo,roomTypeId,departureFrom,departureTo,null);
+  }
   public Filters(BookingStatus status,PaymentStatus paymentStatus,LocalDate from,LocalDate to,String reference,String client,Long supplierId,String search){
-   this(status,paymentStatus,from,to,reference,client,supplierId,search,null,null,null,null,null);
+   this(status,paymentStatus,from,to,reference,client,supplierId,search,null,null,null,null,null,null);
   }
   public Filters(BookingStatus status,PaymentStatus paymentStatus,LocalDate from,LocalDate to,String reference,String client,Long supplierId,String search,
    LocalDate arrivalFrom,LocalDate arrivalTo,Long roomTypeId){
-   this(status,paymentStatus,from,to,reference,client,supplierId,search,arrivalFrom,arrivalTo,roomTypeId,null,null);
+   this(status,paymentStatus,from,to,reference,client,supplierId,search,arrivalFrom,arrivalTo,roomTypeId,null,null,null);
   }
  }
  @Transactional(readOnly=true)
@@ -330,6 +370,10 @@ public class BookingService {
    if(f.arrivalTo()!=null)where.add(cb.lessThan(root.get("serviceStartAt"),f.arrivalTo().plusDays(1).atStartOfDay()));
    if(f.departureFrom()!=null)where.add(cb.greaterThanOrEqualTo(root.get("serviceEndAt"),f.departureFrom().atStartOfDay()));
    if(f.departureTo()!=null)where.add(cb.lessThan(root.get("serviceEndAt"),f.departureTo().plusDays(1).atStartOfDay()));
+   if(f.offerId()!=null){
+    Subquery<Long> byOffer=query.subquery(Long.class);Root<BookingItem> oi=byOffer.from(BookingItem.class);
+    byOffer.select(oi.get("booking").get("id")).where(cb.equal(oi.get("offer").get("id"),f.offerId()));where.add(root.get("id").in(byOffer));
+   }
    if(f.roomTypeId()!=null){
     Subquery<Long> rooms=query.subquery(Long.class);Root<BookingItem> ri=rooms.from(BookingItem.class);
     rooms.select(ri.get("booking").get("id")).where(cb.equal(ri.get("hotelRoomType").get("id"),f.roomTypeId()));where.add(root.get("id").in(rooms));
@@ -347,7 +391,7 @@ public class BookingService {
   List<BookingSummaryResponse> views=result.getContent().stream().map(b->{
    BookingResponse r=response(b,u,grouped.getOrDefault(b.getId(),List.of()));
    return new BookingSummaryResponse(r.id(),r.reference(),r.clientName(),r.clientEmail(),r.status(),r.paymentStatus(),r.paymentMethod(),r.total(),r.currency(),r.createdAt(),r.serviceStartAt(),r.serviceEndAt(),r.canCancel(),r.voucherAvailable(),u.getRole()==Role.CLIENT&&b.getStatus()==BookingStatus.PENDING&&b.getPaymentMethod()==PaymentMethod.ONLINE&&b.getExpiresAt()!=null&&!b.getExpiresAt().isBefore(now()),
-    r.offerTypes(),stayOf(r.items()),r.checkedInAt(),r.noShowAt());
+    r.offerTypes(),stayOf(r.items()),r.checkedInAt(),r.noShowAt(),tripOf(r.items()));
   }).toList();
   return new PageResponse<>(views,result.getNumber(),result.getSize(),result.getTotalElements(),normalized);
  }
@@ -384,7 +428,7 @@ public class BookingService {
   boolean voucher=!scoped&&(b.getStatus()==BookingStatus.CONFIRMED||b.getStatus()==BookingStatus.COMPLETED);
   return new BookingResponse(b.getId(),b.getReference(),b.getStatus(),b.getPaymentStatus(),b.getPaymentMethod(),b.getClient().getFullName(),scoped?null:b.getClient().getEmail(),BookingPricing.money(sub),BookingPricing.money(discount),BookingPricing.money(sub.subtract(discount)),b.getCurrency(),scoped?null:b.getPromoCodeSnapshot(),scoped?null:b.getPromoTypeSnapshot(),scoped?null:b.getPromoValueSnapshot(),b.getCreatedAt(),b.getConfirmedAt(),b.getCancelledAt(),scoped?null:b.getCancellationReason(),scoped?null:b.getCancelledBy(),b.getExpiresAt(),start,end,cancellable(b,u),voucher,scoped,views,!scoped&&all.stream().anyMatch(i->i.getOffer()!=null)&&all.stream().filter(i->i.getOffer()!=null).allMatch(i->Boolean.TRUE.equals(i.getOffer().getAllowsPayOnArrival())),
    b.getContactPhone(),b.getNotes(),views.stream().map(BookingItemResponse::offerType).filter(Objects::nonNull).distinct().toList(),
-   b.getCheckedInAt(),b.getNoShowAt(),canCheckIn(b,u,all),canMarkNoShow(b,u,all),canCollect(b,u,all));
+   b.getCheckedInAt(),b.getNoShowAt(),canCheckIn(b,u,all),canMarkNoShow(b,u,all),canCollect(b,u,all),b.getScheduleChangedAt(),cancellationHours(b));
  }
 
  /* ---------------------------------------------------------------- arrivée des clients (établissement) */
@@ -443,6 +487,14 @@ public class BookingService {
  private static BookingItemResponse withoutParent(BookingItemResponse v){
   return new BookingItemResponse(v.id(),null,v.offerId(),v.bundleId(),v.supplierId(),v.title(),v.quantity(),v.unitPrice(),v.lineTotal(),v.travelCriteria(),
    v.serviceStartAt(),v.serviceEndAt(),v.offerType(),v.roomTypeName(),v.checkInDate(),v.checkOutDate(),v.nights(),v.rooms(),v.adults(),v.children());
+ }
+ private BookingSummaryResponse.Trip tripOf(List<BookingItemResponse> items){
+  return items.stream().filter(v->"FLIGHT".equals(v.offerType())).findFirst().map(v->{
+   List<String> names=new ArrayList<>();
+   try{com.fasterxml.jackson.databind.JsonNode n=new com.fasterxml.jackson.databind.ObjectMapper().readTree(v.travelCriteria()==null?"{}":v.travelCriteria()).path("passengerNames");
+    if(n.isArray())n.forEach(x->{if(x.isTextual()&&!x.asText().isBlank())names.add(x.asText());});}catch(Exception ignored){}
+   return new BookingSummaryResponse.Trip(v.offerId(),v.title(),v.serviceStartAt(),v.serviceEndAt(),v.quantity(),names);
+  }).orElse(null);
  }
  private static BookingSummaryResponse.Stay stayOf(List<BookingItemResponse> items){
   return items.stream().filter(v->v.checkInDate()!=null).findFirst()

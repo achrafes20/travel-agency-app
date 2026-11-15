@@ -338,12 +338,69 @@ public class OfferService {
         Offer current = findById(id);
         assertOwner(current, actingUserId);
         boolean adminDisabled = !Boolean.TRUE.equals(current.getActive()) && current.getModeratedBy() != null;
+        String scheduleBefore = flightSchedule(current);
+        boolean activeBefore = Boolean.TRUE.equals(current.getActive());
         Offer updated = update(id, request);
         if (adminDisabled) {
             updated.setActive(false);
             updated = offerRepository.save(updated);
         }
+        warnFlightPassengers(updated, scheduleBefore, activeBefore);
         return updated;
+    }
+
+    private com.agence.voyage.service.NotificationService passengerNotifications;
+    private com.agence.voyage.repository.BookingItemRepository bookingItems;
+    @Autowired(required = false)
+    public void setPassengerNotifications(com.agence.voyage.service.NotificationService n) { this.passengerNotifications = n; }
+    @Autowired(required = false)
+    public void setBookingItems(com.agence.voyage.repository.BookingItemRepository r) { this.bookingItems = r; }
+    private com.agence.voyage.repository.BookingRepository bookingsRepository;
+    @Autowired(required = false)
+    public void setBookingsRepository(com.agence.voyage.repository.BookingRepository r) { this.bookingsRepository = r; }
+
+    private static final java.time.format.DateTimeFormatter FLIGHT_TIME = java.time.format.DateTimeFormatter.ofPattern("EEEE d MMMM yyyy 'à' HH:mm", java.util.Locale.FRANCE);
+
+    /** Horaires d'un vol sous forme comparable (null pour une autre prestation). */
+    private static String flightSchedule(Offer offer) {
+        if (!(org.hibernate.Hibernate.unproxy(offer) instanceof Flight f)) return null;
+        return f.getDepartureDateTime() + "|" + f.getArrivalDateTime() + "|" + f.getRoundTrip() + "|" + f.getReturnDepartureDateTime() + "|" + f.getReturnArrivalDateTime();
+    }
+
+    /** Prévient les passagers ayant une réservation active si le vol change d'horaire ou n'est plus proposé. */
+    private void warnFlightPassengers(Offer offer, String scheduleBefore, boolean activeBefore) {
+        if (scheduleBefore == null || passengerNotifications == null || bookingItems == null) return;
+        if (!(org.hibernate.Hibernate.unproxy(offer) instanceof Flight f)) return;
+        boolean rescheduled = !scheduleBefore.equals(flightSchedule(f));
+        boolean withdrawn = activeBefore && !Boolean.TRUE.equals(f.getActive());
+        if (!rescheduled && !withdrawn) return;
+        List<Long> clients = bookingItems.activeClientIdsForOffer(f.getId());
+        if (clients.isEmpty()) return;
+        if (rescheduled && bookingsRepository != null) {
+            LocalDateTime at = LocalDateTime.now();
+            LocalDateTime start = f.getDepartureDateTime();
+            LocalDateTime end = Boolean.TRUE.equals(f.getRoundTrip()) && f.getReturnArrivalDateTime() != null ? f.getReturnArrivalDateTime()
+                    : f.getArrivalDateTime() != null ? f.getArrivalDateTime() : start;
+            bookingsRepository.findActiveByOffer(f.getId()).forEach(b -> {
+                b.setScheduleChangedAt(at);
+                // Les lignes de ce vol prennent les nouveaux horaires ; la réservation recalcule ses bornes.
+                b.getItems().stream().filter(i -> i.getOffer() != null && f.getId().equals(i.getOffer().getId())).forEach(i -> {
+                    if (start != null) i.setServiceStartAt(start);
+                    if (end != null) i.setServiceEndAt(end);
+                });
+                b.getItems().stream().map(com.agence.voyage.entity.BookingItem::getServiceStartAt).filter(java.util.Objects::nonNull).min(java.util.Comparator.naturalOrder()).ifPresent(b::setServiceStartAt);
+                b.getItems().stream().map(com.agence.voyage.entity.BookingItem::getServiceEndAt).filter(java.util.Objects::nonNull).max(java.util.Comparator.naturalOrder()).ifPresent(b::setServiceEndAt);
+            });
+        }
+        String flight = f.getTitle() + (f.getFlightNumber() == null ? "" : " (" + f.getFlightNumber() + ")");
+        String title = withdrawn ? "Vol retiré de la vente : " + flight : "Changement d'horaire : " + flight;
+        String message = withdrawn
+                ? "La compagnie a retiré ce vol de la vente. Votre réservation reste enregistrée : contactez le support Atlas Voyage pour la suite (report ou remboursement)."
+                : "Nouvel horaire de départ : " + (f.getDepartureDateTime() == null ? "à confirmer" : FLIGHT_TIME.format(f.getDepartureDateTime()))
+                  + (Boolean.TRUE.equals(f.getRoundTrip()) && f.getReturnDepartureDateTime() != null ? ". Retour : " + FLIGHT_TIME.format(f.getReturnDepartureDateTime()) : "")
+                  + ". Ouvrez votre réservation pour accepter ce nouvel horaire ou annuler sans frais.";
+        passengerNotifications.notifyMany(clients, com.agence.voyage.entity.NotificationType.SYSTEM, title, message,
+                "client/index.html?page=reservations", "OFFER", f.getId(), "flight-change:" + f.getId() + ":" + flightSchedule(f) + ":" + f.getActive());
     }
 
     @Transactional
@@ -416,7 +473,7 @@ public class OfferService {
         offer.setDescription(blankToNull(r.getDescription()));
         offer.setBasePrice(r.getBasePrice());
         // Hôtels : les périodes appartiennent aux types de chambre (voir applyHotel), jamais remplacées en bloc.
-        List<OfferAvailability> periods = offer instanceof Hotel ? List.of() : cleanAvailabilities(r.getAvailabilities());
+        List<OfferAvailability> periods = offer instanceof Hotel ? List.of() : syncAvailabilities(offer, cleanAvailabilities(r.getAvailabilities()), r.getAvailabilities());
         if (!(offer instanceof Hotel)) {
             offer.setAvailabilities(periods);
             offer.setStock(periods.isEmpty() ? (r.getStock() == null ? 0 : r.getStock())
@@ -426,6 +483,11 @@ public class OfferService {
             throw new BusinessException(com.agence.voyage.exception.ErrorCode.PAY_ON_ARRIVAL_NOT_ALLOWED, "Le paiement à l'arrivée est actuellement désactivé sur la plateforme");
         }
         offer.setAllowsPayOnArrival(Boolean.TRUE.equals(r.getAllowsPayOnArrival()));
+        Integer cancellation = r.getFreeCancellationHours();
+        if (cancellation != null && cancellation != -1 && (cancellation < 0 || cancellation > 720)) {
+            throw new BusinessException("Le délai d'annulation gratuite doit être compris entre 0 et 720 heures (ou « non annulable »)");
+        }
+        offer.setFreeCancellationHours(cancellation);
         offer.setActive(r.getActive() == null || r.getActive());
         offer.setImages(cleanImages(r.getImages()));
         offer.setCity(city);
@@ -445,6 +507,15 @@ public class OfferService {
             boolean roundTrip = Boolean.TRUE.equals(r.getRoundTrip());
             f.setRoundTrip(roundTrip);
             f.setCabinClass(r.getCabinClass() == null || r.getCabinClass().isBlank() ? "ECONOMY" : r.getCabinClass().trim().toUpperCase());
+            f.setBaggageAllowance(blankToNull(r.getBaggageAllowance()));
+            if ((r.getChildPrice() != null && r.getChildPrice() < 0) || (r.getInfantPrice() != null && r.getInfantPrice() < 0)) {
+                throw new BusinessException("Les prix enfant et bébé ne peuvent pas être négatifs");
+            }
+            f.setChildPrice(r.getChildPrice());
+            f.setInfantPrice(r.getInfantPrice());
+            int stops = r.getStops() == null ? 0 : r.getStops();
+            if (stops < 0 || stops > 3) throw new BusinessException("Le nombre d’escales doit être compris entre 0 et 3");
+            f.setStops(stops);
             if (!List.of("ECONOMY", "PREMIUM_ECONOMY", "BUSINESS", "FIRST").contains(f.getCabinClass())) {
                 throw new BusinessException("Classe de voyage invalide");
             }
@@ -709,6 +780,36 @@ public class OfferService {
         }
         HotelInventoryRules.applyTotalRooms(standard, rooms, hotelOccupancy);
         HotelInventoryRules.syncPeriods(h, standard, legacy, hotelOccupancy);
+    }
+
+    /**
+     * Modification d’une offre (hors hôtel) : une période existante désignée par son identifiant est mise à jour
+     * sur place (ses réservations restent rattachées) ; une période réservée ne peut pas disparaître.
+     */
+    private static List<OfferAvailability> syncAvailabilities(Offer offer, List<OfferAvailability> cleaned, List<OfferRequest.AvailabilityInput> inputs) {
+        if (offer.getId() == null || offer.getAvailabilities() == null || offer.getAvailabilities().isEmpty() || inputs == null) return cleaned;
+        java.util.Map<Long, OfferAvailability> existing = new java.util.HashMap<>();
+        offer.getAvailabilities().forEach(a -> { if (a.getId() != null) existing.put(a.getId(), a); });
+        java.util.Map<String, Long> idByKey = new java.util.HashMap<>();
+        for (OfferRequest.AvailabilityInput in : inputs) {
+            if (in.getId() != null && in.getStartAt() != null) idByKey.put(in.getStartAt() + "|" + in.getEndAt() + "|" + in.getCapacity(), in.getId());
+        }
+        List<OfferAvailability> result = new ArrayList<>();
+        java.util.Set<Long> kept = new java.util.HashSet<>();
+        for (OfferAvailability c : cleaned) {
+            Long id = idByKey.get(c.getStartAt() + "|" + c.getEndAt() + "|" + c.getCapacity());
+            OfferAvailability current = id == null ? null : existing.get(id);
+            if (current != null && kept.add(id)) {
+                current.setStartAt(c.getStartAt()); current.setEndAt(c.getEndAt()); current.setCapacity(c.getCapacity());
+                result.add(current);
+            } else result.add(c);
+        }
+        for (OfferAvailability old : existing.values()) {
+            if (!kept.contains(old.getId()) && old.hasAllocations()) {
+                throw new BusinessException("La période du " + old.getStartAt().toLocalDate() + " comporte des réservations : elle ne peut pas être supprimée");
+            }
+        }
+        return result;
     }
 
     private static List<OfferAvailability> cleanAvailabilities(List<OfferRequest.AvailabilityInput> inputs) {

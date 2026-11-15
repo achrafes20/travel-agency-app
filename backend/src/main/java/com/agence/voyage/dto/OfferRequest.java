@@ -110,6 +110,15 @@ public class OfferRequest {
     }
 
     private Boolean allowsPayOnArrival;
+    private Integer freeCancellationHours;
+    private Double childPrice;
+    private Double infantPrice;
+    public Integer getFreeCancellationHours() { return freeCancellationHours; }
+    public void setFreeCancellationHours(Integer freeCancellationHours) { this.freeCancellationHours = freeCancellationHours; }
+    public Double getChildPrice() { return childPrice; }
+    public void setChildPrice(Double childPrice) { this.childPrice = childPrice; }
+    public Double getInfantPrice() { return infantPrice; }
+    public void setInfantPrice(Double infantPrice) { this.infantPrice = infantPrice; }
 
     private Boolean active;
 
@@ -149,6 +158,8 @@ public class OfferRequest {
     private LocalDateTime returnDepartureDateTime;
     private LocalDateTime returnArrivalDateTime;
     private String cabinClass;
+    private String baggageAllowance;
+    private Integer stops;
 
     private Integer stars;
 
@@ -371,6 +382,10 @@ public class OfferRequest {
     public void setReturnDepartureDateTime(LocalDateTime value) { this.returnDepartureDateTime = value; }
     public LocalDateTime getReturnArrivalDateTime() { return returnArrivalDateTime; }
     public void setReturnArrivalDateTime(LocalDateTime value) { this.returnArrivalDateTime = value; }
+    public String getBaggageAllowance() { return baggageAllowance; }
+    public void setBaggageAllowance(String baggageAllowance) { this.baggageAllowance = baggageAllowance; }
+    public Integer getStops() { return stops; }
+    public void setStops(Integer stops) { this.stops = stops; }
     public String getCabinClass() { return cabinClass; }
     public void setCabinClass(String cabinClass) { this.cabinClass = cabinClass; }
 

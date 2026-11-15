@@ -87,6 +87,10 @@ public class CartService {
         }
 
         int quantity = request.getQuantity() == null ? 1 : request.getQuantity();
+        // Vol : une place et un prix par passager ; la quantité suit le nombre de passagers des critères.
+        boolean flight = request.getOfferId() != null && offerRepository.findById(request.getOfferId())
+                .map(o -> org.hibernate.Hibernate.unproxy(o) instanceof Flight).orElse(false);
+        if (flight) quantity = FlightFares.validate(FlightFares.party(request.getTravelCriteria())).seats();
         Cart cart = findOrCreate(clientId);
 
         CartItem item = cart.getItems().stream()
@@ -108,7 +112,7 @@ public class CartService {
             item.setQuantity(0);
             cart.getItems().add(item);
         }
-        int wanted = item.getQuantity() + quantity;
+        int wanted = flight ? quantity : item.getQuantity() + quantity;
         if (request.getTravelCriteria() != null) item.setTravelCriteria(request.getTravelCriteria());
         assertAvailable(item, wanted);
         item.setQuantity(wanted);
@@ -310,8 +314,26 @@ public class CartService {
             return save(cart);
         }
         assertAvailable(item, request.getQuantity());
+        if (item.getOffer() != null && org.hibernate.Hibernate.unproxy(item.getOffer()) instanceof Flight) {
+            FlightFares.Party party = FlightFares.party(item.getTravelCriteria());
+            FlightFares.validate(new FlightFares.Party(Math.max(1, request.getQuantity() - party.children()), party.children(), party.infants()));
+            item.setTravelCriteria(withPassengers(item.getTravelCriteria(), request.getQuantity()));
+        }
         item.setQuantity(request.getQuantity());
         return save(cart);
+    }
+
+    /** Met à jour le nombre de passagers d'un vol dans ses critères quand la quantité change au panier. */
+    private String withPassengers(String criteria, int passengers) {
+        try {
+            com.fasterxml.jackson.databind.node.ObjectNode n = objectMapper.readTree(criteria == null ? "{}" : criteria) instanceof com.fasterxml.jackson.databind.node.ObjectNode o
+                    ? o : objectMapper.createObjectNode();
+            int children = n.path("children").asInt(0);
+            n.put("adults", Math.max(1, passengers - children));
+            n.put("passengers", passengers);
+            n.put("travelers", passengers);
+            return objectMapper.writeValueAsString(n);
+        } catch (Exception e) { return criteria; }
     }
 
     @Transactional

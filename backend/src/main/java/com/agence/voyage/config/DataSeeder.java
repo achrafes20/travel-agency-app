@@ -172,6 +172,7 @@ public class DataSeeder implements CommandLineRunner {
         City chefchaouen = city("Chefchaouen");
         City essaouira = city("Essaouira");
         City tanger = city("Tanger");
+        City casablancaCity = city("Casablanca");
         LocalDate today = LocalDate.now();
 
         Hotel riad = base(new Hotel(), "Riad Atlas Prestige", "Riad traditionnel avec patio, petit-déjeuner et terrasse panoramique.", 950d, marrakech, hotelSupplier,
@@ -195,11 +196,13 @@ public class DataSeeder implements CommandLineRunner {
         flight1.setAirline("Royal Air Maroc"); flight1.setFlightNumber("AT-401"); flight1.setDepartureAirport("Casablanca (CMN)"); flight1.setArrivalAirport("Marrakech (RAK)");
         flight1.setDepartureDateTime(today.plusDays(10).atTime(9, 30)); flight1.setArrivalDateTime(today.plusDays(10).atTime(10, 20));
         flight1.setRoundTrip(false); flight1.setCabinClass("ECONOMY");
-        Flight flight2 = base(new Flight(), "Vol Tanger vers Casablanca", "Liaison rapide entre Tanger et Casablanca.", 760d, tanger, flightSupplier,
+        flight1.setStops(0); flight1.setBaggageAllowance("1 bagage cabine 10 kg + 1 bagage en soute 23 kg");
+        Flight flight2 = base(new Flight(), "Vol Tanger vers Casablanca", "Liaison rapide entre Tanger et Casablanca.", 760d, casablancaCity, flightSupplier,
                 List.of("http://localhost:5500/frontend/images/offers/vol-paris-casablanca.jpg"), flightRoundTripPeriods(today.plusDays(18), today.plusDays(22), 18));
         flight2.setAirline("Royal Air Maroc"); flight2.setFlightNumber("AT-471"); flight2.setDepartureAirport("Tanger (TNG)"); flight2.setArrivalAirport("Casablanca (CMN)");
         flight2.setDepartureDateTime(today.plusDays(18).atTime(16, 0)); flight2.setArrivalDateTime(today.plusDays(18).atTime(17, 5));
         flight2.setRoundTrip(true); flight2.setReturnDepartureDateTime(today.plusDays(22).atTime(18, 0)); flight2.setReturnArrivalDateTime(today.plusDays(22).atTime(19, 5)); flight2.setCabinClass("BUSINESS");
+        flight2.setStops(0); flight2.setBaggageAllowance("1 bagage cabine 12 kg + 2 bagages en soute 32 kg");
 
         Car duster = base(new Car(), "Dacia Duster automatique", "SUV confortable adapté aux routes et excursions marocaines.", 520d, marrakech, carSupplier,
                 List.of("http://localhost:5500/frontend/images/offers/dacia-logan.jpg"), periods(today, 3, 2));

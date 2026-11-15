@@ -95,6 +95,9 @@ public class CartResponse {
                 l.unavailableReason = reason(allActive, l.stock, l.quantity);
             }
             l.lineTotal = money(l.unitPrice * l.quantity);
+            if (item.getOffer() != null && org.hibernate.Hibernate.unproxy(item.getOffer()) instanceof com.agence.voyage.entity.Flight flight) {
+                l.lineTotal = money(com.agence.voyage.service.FlightFares.total(flight, com.agence.voyage.service.FlightFares.party(item.getTravelCriteria())).doubleValue());
+            }
             return l;
         }
 

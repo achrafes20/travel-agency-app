@@ -24,6 +24,24 @@ public class Flight extends Offer {
     private LocalDateTime returnDepartureDateTime;
     private LocalDateTime returnArrivalDateTime;
     private String cabinClass;
+    /** Bagages inclus, ex. « 1 bagage cabine 10 kg + 1 bagage en soute 23 kg ». */
+    @jakarta.persistence.Column(length = 160)
+    private String baggageAllowance;
+    /** Prix d'un billet enfant (2 à 11 ans) ; null = prix adulte. */
+    private Double childPrice;
+    /** Prix d'un bébé (moins de 2 ans, sans siège) ; null = gratuit. */
+    private Double infantPrice;
+    public Double getChildPrice() { return childPrice; }
+    public void setChildPrice(Double childPrice) { this.childPrice = childPrice; }
+    public Double getInfantPrice() { return infantPrice; }
+    public void setInfantPrice(Double infantPrice) { this.infantPrice = infantPrice; }
+    /** Nombre d’escales (0 = vol direct). */
+    private Integer stops = 0;
+
+    public String getBaggageAllowance() { return baggageAllowance; }
+    public void setBaggageAllowance(String baggageAllowance) { this.baggageAllowance = baggageAllowance; }
+    public Integer getStops() { return stops; }
+    public void setStops(Integer stops) { this.stops = stops; }
 
     public String getAirline() {
         return airline;

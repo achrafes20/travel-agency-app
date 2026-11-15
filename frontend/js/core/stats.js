@@ -106,6 +106,15 @@ const StatsUI = (() => {
    const arr=metric(blocks[0],"Arrivées · 7 prochains jours",h.arrivalsNext7Days);arr.append(link("SUPPLIER","reception","Ouvrir la réception"));
    const adr=metric(blocks[0],"Prix moyen par nuit vendue",h.averageDailyRate,money);adr.append(el("small","st-muted","Revenu des nuits vendues ÷ nuits vendues (30 prochains jours)"));
    const revpar=metric(blocks[0],"Revenu par chambre disponible",h.revPar,money);revpar.append(el("small","st-muted","RevPAR : revenu ÷ chambres ouvertes à la vente"));
+  }else if(data.flight){
+   blocks[0].classList.add("st-kpis--six");
+   const fl=data.flight;
+   const load=metric(blocks[0],"Taux de remplissage · 30 prochains jours",fl.loadFactor,v=>new Intl.NumberFormat("fr-FR",{maximumFractionDigits:1}).format(Number(v||0))+" %");
+   load.append(el("small","st-muted",number(fl.seatsSold)+" sièges vendus sur "+number(fl.seatsOffered)));
+   const lm=el("div","st-meter");const lf=el("span");lf.style.width=Math.min(100,Number(fl.loadFactor||0))+"%";lm.append(lf);load.append(lm);
+   metric(blocks[0],"Départs · 30 prochains jours",fl.departures).append(el("small","st-muted","Tronçons aller et retour"));
+   metric(blocks[0],"Sièges encore à vendre",Math.max(0,fl.seatsOffered-fl.seatsSold)).append(el("small","st-muted","Sur les départs à venir"));
+   metric(blocks[0],"Offres actives",data.offers.active+" sur "+(data.offers.active+data.offers.inactive),String);
   }else{
    metric(blocks[0],"Panier moyen",data.bookings.value>0?data.revenue.value/data.bookings.value:null,v=>v===null?"—":money(v));
    metric(blocks[0],"Offres actives",data.offers.active+" sur "+(data.offers.active+data.offers.inactive),String);
@@ -113,6 +122,12 @@ const StatsUI = (() => {
   const revenue=panel("Vos revenus sur six mois","Somme des prix de vos lignes confirmées ou terminées, avant la promotion globale du panier");
   chart(revenue,"bar",data.revenueSixMonths.map(p=>p.label),data.revenueSixMonths.map(p=>p.revenue),"Revenus fournisseur en MAD");blocks[1].append(revenue);
   const recent=panel("Dernières réservations reçues");bookingTable(recent,data.recentBookings,"SUPPLIER",Boolean(data.hotel));blocks[1].append(recent);blocks[1].classList.add("st-split");
+  if(data.flight){
+   const dep=panel("Prochains départs","Sièges vendus et restants par vol, sur les 30 prochains jours");dep.classList.add("st-wide");
+   const when=v=>new Date(v).toLocaleString("fr-FR",{weekday:"short",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
+   table(dep,["Vol","Tronçon","Départ","Trajet","Vendus","Restants","Remplissage"],data.flight.upcoming,f=>{const tot=f.sold+f.remaining;return [(f.flightNumber?f.flightNumber+" · ":"")+f.title,f.leg,when(f.departureAt),f.route,number(f.sold),number(f.remaining),tot?Math.round(f.sold*100/tot)+" %":"—"];},"Aucun départ prévu dans les 30 prochains jours.");
+   dep.append(link("SUPPLIER","offers","Voir mes vols et leurs passagers"));(blocks[2]||blocks[1]).append(dep);
+  }
   if(data.hotel){
    const occ=panel("Occupation des 30 prochains jours","Part des chambres ouvertes déjà vendues, nuit par nuit");occ.classList.add("st-wide");
    chart(occ,"bar",(h.nights||[]).map(n=>new Date(n.date+"T00:00:00").toLocaleDateString("fr-FR",{day:"numeric",month:"short"})),(h.nights||[]).map(n=>n.available?Math.round(n.sold*1000/n.available)/10:0),"Taux d’occupation (%)");

@@ -38,10 +38,10 @@ public class BookingController {
   @RequestParam(required=false) String client,@RequestParam(required=false) String clientEmail,
   @RequestParam(required=false) Long supplierId,@RequestParam(required=false) String search,
   @RequestParam(required=false) LocalDate arrivalFrom,@RequestParam(required=false) LocalDate arrivalTo,@RequestParam(required=false) Long roomTypeId,
-  @RequestParam(required=false) LocalDate departureFrom,@RequestParam(required=false) LocalDate departureTo,
+  @RequestParam(required=false) LocalDate departureFrom,@RequestParam(required=false) LocalDate departureTo,@RequestParam(required=false) Long offerId,
   @RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="20") int size,@RequestParam(required=false) String sort){
   String scope=request.getRequestURI().endsWith("/admin")?"admin":request.getRequestURI().endsWith("/supplier")?"supplier":"client";
-  return service.list(u.getId(),scope,new BookingService.Filters(status,paymentStatus,from,to,reference,client==null?clientEmail:client,supplierId,search,arrivalFrom,arrivalTo,roomTypeId,departureFrom,departureTo),page,size,sort);
+  return service.list(u.getId(),scope,new BookingService.Filters(status,paymentStatus,from,to,reference,client==null?clientEmail:client,supplierId,search,arrivalFrom,arrivalTo,roomTypeId,departureFrom,departureTo,offerId),page,size,sort);
  }
  @GetMapping("/{id}") @Operation(summary="Consulter une réservation",description="Propriétaire, fournisseur concerné (vue filtrée), AGENT ou ADMIN.")
  public BookingResponse get(@AuthenticationPrincipal AppUserDetails u,@PathVariable Long id){return service.get(u.getId(),id);}
@@ -49,6 +49,8 @@ public class BookingController {
  public BookingResponse cancel(@AuthenticationPrincipal AppUserDetails u,@PathVariable Long id,@Valid @RequestBody(required=false) CancelBookingRequest r){return service.cancel(u.getId(),id,r);}
  @PostMapping("/{id}/confirm") @Operation(summary="Confirmer manuellement",description="AGENT/ADMIN. Ne simule aucun encaissement.")
  public BookingResponse confirm(@AuthenticationPrincipal AppUserDetails u,@PathVariable Long id){return service.confirm(u.getId(),id);}
+ @PostMapping("/{id}/accept-schedule-change") @Operation(summary="Accepter le nouvel horaire d’un vol",description="CLIENT propriétaire, après un changement d’horaire de la compagnie.")
+ public BookingResponse acceptScheduleChange(@AuthenticationPrincipal AppUserDetails u,@PathVariable Long id){return service.acceptScheduleChange(u.getId(),id);}
  @PostMapping("/{id}/check-in") @Operation(summary="Enregistrer l’arrivée du client",description="Établissement fournissant toute la réservation, AGENT ou ADMIN ; réservation confirmée, à partir du jour d’arrivée.")
  public BookingResponse checkIn(@AuthenticationPrincipal AppUserDetails u,@PathVariable Long id){return service.checkIn(u.getId(),id);}
  @PostMapping("/{id}/no-show") @Operation(summary="Déclarer le client non présenté",description="Établissement, AGENT ou ADMIN ; annule la réservation et remet les nuits en vente.")

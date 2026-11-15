@@ -61,7 +61,7 @@
     layers: "layer-group", percent: "percent", sparkles: "wand-magic-sparkles",
     "trending-up": "arrow-trend-up", "trending-down": "arrow-trend-down", "bar-chart-3": "chart-column",
     "pie-chart": "chart-pie", "line-chart": "chart-line", activity: "wave-square", route: "route",
-    bus: "bus", train: "train", ship: "ship", mountain: "mountain", tent: "campground",
+    bus: "bus", suitcase: "suitcase-rolling", train: "train", ship: "ship", mountain: "mountain", tent: "campground",
     utensils: "utensils", wifi: "wifi", coffee: "mug-hot", bath: "bath", dumbbell: "dumbbell",
     parking: "square-parking", accessibility: "wheelchair", snowflake: "snowflake", waves: "water",
     "door-open": "door-open", "log-out-2": "right-from-bracket", "refresh-cw": "rotate", "rotate-cw": "rotate-right",

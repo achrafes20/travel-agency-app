@@ -10,5 +10,6 @@ public record BookingResponse(Long id, String reference, BookingStatus status, P
  Long cancelledBy, LocalDateTime expiresAt, LocalDateTime serviceStartAt, LocalDateTime serviceEndAt,
  boolean canCancel, boolean voucherAvailable, boolean supplierView, List<BookingItemResponse> items,boolean payOnArrivalAllowed,
  String contactPhone, String notes, List<String> offerTypes,
- LocalDateTime checkedInAt, LocalDateTime noShowAt, boolean canCheckIn, boolean canMarkNoShow, boolean canCollect) {}
+ LocalDateTime checkedInAt, LocalDateTime noShowAt, boolean canCheckIn, boolean canMarkNoShow, boolean canCollect,
+ LocalDateTime scheduleChangedAt, int cancellationHours) {}
 

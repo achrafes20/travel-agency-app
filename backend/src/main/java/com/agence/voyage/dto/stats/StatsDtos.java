@@ -29,7 +29,10 @@ public final class StatsDtos {
   List<PromoWatch> promoCodes,List<Alert> alerts){}
  public record Supplier(String period,LocalDate from,LocalDate to,OffsetDateTime generatedAt,String timezone,String currency,
   String fullName,OfferCounts offers,Kpi bookings,Kpi bookingsThisMonth,Kpi revenue,List<Point> revenueSixMonths,
-  AvailabilityStats availabilityChecks,List<RecentBooking> recentBookings,List<Activity> recentActivity,HotelStats hotel){}
+  AvailabilityStats availabilityChecks,List<RecentBooking> recentBookings,List<Activity> recentActivity,HotelStats hotel,FlightStats flight){}
+ /** Indicateurs d’une compagnie : départs, sièges vendus / offerts et taux de remplissage des 30 prochains jours. */
+ public record FlightStats(int departures,long seatsSold,long seatsOffered,BigDecimal loadFactor,List<FlightDeparture> upcoming){}
+ public record FlightDeparture(Long offerId,String title,String flightNumber,String leg,LocalDateTime departureAt,String route,long sold,long remaining){}
  /** Indicateurs d'un fournisseur hôtelier : occupation sur la période, nuitées vendues, arrivées imminentes. */
  public record HotelStats(BigDecimal occupancyRate,long roomNightsSold,long roomNightsAvailable,long arrivalsNext7Days,List<Arrival> upcomingArrivals,
   BigDecimal averageDailyRate,BigDecimal revPar,List<NightOccupancy> nights){}

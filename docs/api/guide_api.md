@@ -184,7 +184,10 @@ Espace hôtelier (fournisseur propriétaire ou administrateur, JWT requis) :
 - `POST /api/bookings/{id}/check-in` et `POST /api/bookings/{id}/no-show` : arrivée constatée ou client non présenté (à partir du jour d'arrivée). Le détail d'une réservation expose `canCheckIn`, `canMarkNoShow`, `canCollect`, `checkedInAt`, `noShowAt`.
 - `POST /api/payments/for-booking/{bookingId}/collect-cash` (en-tête `Idempotency-Key`, corps `{ "amount": 950.00, "note": "…" }`) : encaissement du paiement à l'arrivée par l'établissement.
 - `GET /api/bookings/supplier?departureFrom=…&departureTo=…` : départs d'une période (Réception).
-- `GET /api/stats/supplier` : pour un hôtelier, bloc `hotel` (taux d'occupation des 30 prochains jours, nuitées vendues / ouvertes, arrivées des 7 prochains jours).
+- Vols : `stops` (0 = direct) et `baggageAllowance` dans `OfferRequest` / `OfferResponse` ; au panier, la quantité d'une ligne de vol est le nombre de passagers (`passengers` des critères), et `passengerNames` y est conservé.
+- Vols : `childPrice`, `infantPrice` ; toutes offres : `freeCancellationHours` (null = règle de la plateforme, -1 = non annulable). Critères d'une ligne de vol : `adults`, `children`, `infants`, `passengerDetails` (nom, catégorie, date de naissance, pièce). Réservation : `scheduleChangedAt`, `cancellationHours` ; `POST /api/bookings/{id}/accept-schedule-change` (client).
+- `GET /api/stats/supplier/flights` : tous les départs à venir d’une compagnie (sièges vendus / restants) ; `GET /api/bookings/supplier?offerId=…` : réservations d’un vol (résumé `flight` : passagers et noms).
+- `GET /api/stats/supplier` : pour une compagnie, bloc `flight` (départs, sièges vendus / offerts, taux de remplissage, prochains départs) ; pour un hôtelier, bloc `hotel` (taux d'occupation des 30 prochains jours, nuitées vendues / ouvertes, arrivées des 7 prochains jours).
 
 ### 6.4 Obtenir les Taux de Change Indicatifs
 ```bash
