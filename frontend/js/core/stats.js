@@ -115,6 +115,15 @@ const StatsUI = (() => {
    metric(blocks[0],"Départs · 30 prochains jours",fl.departures).append(el("small","st-muted","Tronçons aller et retour"));
    metric(blocks[0],"Sièges encore à vendre",Math.max(0,fl.seatsOffered-fl.seatsSold)).append(el("small","st-muted","Sur les départs à venir"));
    metric(blocks[0],"Offres actives",data.offers.active+" sur "+(data.offers.active+data.offers.inactive),String);
+  }else if(data.excursion){
+   blocks[0].classList.add("st-kpis--six");
+   const x=data.excursion;
+   const fill=metric(blocks[0],"Remplissage · 30 prochains jours",x.fillRate,v=>new Intl.NumberFormat("fr-FR",{maximumFractionDigits:1}).format(Number(v||0))+" %");
+   fill.append(el("small","st-muted",number(x.seatsSold)+" places vendues sur "+number(x.seatsOffered)));
+   const fm=el("div","st-meter");const ff=el("span");ff.style.width=Math.min(100,Number(x.fillRate||0))+"%";fm.append(ff);fill.append(fm);
+   metric(blocks[0],"Départs · 30 prochains jours",x.departures).append(link("SUPPLIER","inventory","Gérer les départs"));
+   metric(blocks[0],"Départs aujourd’hui",x.departuresToday).append(el("small","st-muted","Participants à accueillir"));
+   metric(blocks[0],"Participants · 7 jours",x.participantsNext7Days).append(el("small","st-muted","Places vendues sur les départs de la semaine"));
   }else if(data.taxi){
    blocks[0].classList.add("st-kpis--six");
    const t=data.taxi;
@@ -145,6 +154,13 @@ const StatsUI = (() => {
    const when=v=>new Date(v).toLocaleString("fr-FR",{weekday:"short",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
    table(dep,["Vol","Tronçon","Départ","Trajet","Vendus","Restants","Remplissage"],data.flight.upcoming,f=>{const tot=f.sold+f.remaining;return [(f.flightNumber?f.flightNumber+" · ":"")+f.title,f.leg,when(f.departureAt),f.route,number(f.sold),number(f.remaining),tot?Math.round(f.sold*100/tot)+" %":"—"];},"Aucun départ prévu dans les 30 prochains jours.");
    dep.append(link("SUPPLIER","offers","Voir mes vols et leurs passagers"));(blocks[2]||blocks[1]).append(dep);
+  }
+  if(data.excursion){
+   const x=data.excursion;
+   const dep=panel("Prochains départs","Places vendues et restantes, sur les 30 prochains jours");dep.classList.add("st-wide");
+   const at=v=>new Date(v).toLocaleString("fr-FR",{weekday:"short",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
+   table(dep,["Départ","Excursion","Vendues","Restantes","Remplissage"],x.upcoming,d=>{const tot=d.sold+d.remaining;return [at(d.startAt)+(d.belowMinimum?" · sous le minimum":""),d.title,number(d.sold),number(d.remaining),tot?Math.round(d.sold*100/tot)+" %":"—"];},"Aucun départ prévu dans les 30 prochains jours.");
+   dep.append(link("SUPPLIER","inventory","Ouvrir Départs & places"));(blocks[2]||blocks[1]).append(dep);
   }
   if(data.taxi){
    const t=data.taxi;

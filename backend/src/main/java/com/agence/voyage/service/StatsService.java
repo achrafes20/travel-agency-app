@@ -16,6 +16,15 @@ public class StatsService {
  private FlightStatsCalculator flightStats;
  private CarStatsCalculator carStats;
  private TaxiStatsCalculator taxiStats;
+ private ExcursionStatsCalculator excursionStats;
+ @org.springframework.beans.factory.annotation.Autowired(required=false)
+ public void setExcursionStats(ExcursionStatsCalculator excursionStats){this.excursionStats=excursionStats;}
+ /** Tous les départs à venir (un an) d'un prestataire d'excursions. */
+ public ExcursionStats supplierExcursions(Long actor){
+  require(actor,Role.SUPPLIER);
+  LocalDate today=LocalDate.now(clock.withZone(StatsPeriod.ZONE));
+  return excursionStats==null?new ExcursionStats(0,0,0,0,BigDecimal.ZERO,0,List.of()):excursionStats.compute(actor,today,today.plusDays(366),500);
+ }
  @org.springframework.beans.factory.annotation.Autowired(required=false)
  public void setTaxiStats(TaxiStatsCalculator taxiStats){this.taxiStats=taxiStats;}
  @org.springframework.beans.factory.annotation.Autowired(required=false)
@@ -62,7 +71,8 @@ public class StatsService {
    u.getSupplierCategory()==OfferType.HOTEL&&hotelStats!=null?hotelStats.compute(actor,today,today.plusDays(30),today):null,
    u.getSupplierCategory()==OfferType.FLIGHT&&flightStats!=null?flightStats.compute(actor,today,today.plusDays(30)):null,
    u.getSupplierCategory()==OfferType.CAR&&carStats!=null?carStats.compute(actor,today,today.plusDays(30),today):null,
-   u.getSupplierCategory()==OfferType.TAXI_TRANSFER&&taxiStats!=null?taxiStats.compute(actor,today,today.plusDays(30),today):null);
+   u.getSupplierCategory()==OfferType.TAXI_TRANSFER&&taxiStats!=null?taxiStats.compute(actor,today,today.plusDays(30),today):null,
+   u.getSupplierCategory()==OfferType.EXCURSION&&excursionStats!=null?excursionStats.compute(actor,today,today.plusDays(30),12):null);
  }
  public Agent agent(Long actor,String period){
   require(actor,Role.AGENT,Role.ADMIN);var p=StatsPeriod.resolve(period,clock);

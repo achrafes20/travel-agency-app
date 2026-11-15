@@ -175,6 +175,25 @@ public class OfferRequest {
 
     private Integer seats;
 
+    private String meetingPoint;
+    private String includedItems;
+    private String excludedItems;
+    private String guideLanguages;
+    private String difficulty;
+    private Integer minParticipants;
+    public String getMeetingPoint() { return meetingPoint; }
+    public void setMeetingPoint(String v) { this.meetingPoint = v; }
+    public String getIncludedItems() { return includedItems; }
+    public void setIncludedItems(String v) { this.includedItems = v; }
+    public String getExcludedItems() { return excludedItems; }
+    public void setExcludedItems(String v) { this.excludedItems = v; }
+    public String getGuideLanguages() { return guideLanguages; }
+    public void setGuideLanguages(String v) { this.guideLanguages = v; }
+    public String getDifficulty() { return difficulty; }
+    public void setDifficulty(String v) { this.difficulty = v; }
+    public Integer getMinParticipants() { return minParticipants; }
+    public void setMinParticipants(Integer v) { this.minParticipants = v; }
+
     private Integer maxPassengers;
     private Integer maxLuggage;
     private Double roundTripPrice;

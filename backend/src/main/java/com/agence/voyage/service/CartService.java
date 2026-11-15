@@ -176,6 +176,9 @@ public class CartService {
         if (flight) quantity = FlightFares.validate(FlightFares.party(request.getTravelCriteria())).seats();
         TaxiTransfer taxiOffer = request.getOfferId() == null ? null : offerRepository.findById(request.getOfferId()).map(CartService::taxiOf).orElse(null);
         if (taxiOffer != null) quantity = TaxiFleet.vehiclesFor(taxiOffer, Math.max(1, passengersOf(request.getTravelCriteria())));
+        boolean excursion = request.getOfferId() != null && offerRepository.findById(request.getOfferId())
+                .map(o -> org.hibernate.Hibernate.unproxy(o) instanceof Excursion).orElse(false);
+        if (excursion) quantity = ExcursionFares.validate(ExcursionFares.party(request.getTravelCriteria())).seats();
         Cart cart = findOrCreate(clientId);
 
         CartItem item = cart.getItems().stream()
@@ -197,7 +200,7 @@ public class CartService {
             item.setQuantity(0);
             cart.getItems().add(item);
         }
-        int wanted = flight || taxiOffer != null ? quantity : item.getQuantity() + quantity;
+        int wanted = flight || taxiOffer != null || excursion ? quantity : item.getQuantity() + quantity;
         if (request.getTravelCriteria() != null) item.setTravelCriteria(request.getTravelCriteria());
         assertAvailable(item, wanted);
         item.setQuantity(wanted);
@@ -401,6 +404,15 @@ public class CartService {
         if (taxiOf(item.getOffer()) != null) {
             throw new BusinessException("Le nombre de véhicules d'un transfert dépend du nombre de passagers : modifiez-le depuis la fiche du transfert");
         }
+        if (item.getOffer() != null && org.hibernate.Hibernate.unproxy(item.getOffer()) instanceof Excursion) {
+            // Excursion : la quantité est le nombre de participants ; les enfants restent, les adultes s'ajustent.
+            ExcursionFares.Party party = ExcursionFares.party(item.getTravelCriteria());
+            ExcursionFares.validate(new ExcursionFares.Party(request.getQuantity() - party.children(), party.children()));
+            assertAvailable(item, request.getQuantity());
+            item.setTravelCriteria(withPassengers(item.getTravelCriteria(), request.getQuantity()));
+            item.setQuantity(request.getQuantity());
+            return save(cart);
+        }
         assertAvailable(item, request.getQuantity());
         if (item.getOffer() != null && org.hibernate.Hibernate.unproxy(item.getOffer()) instanceof Flight) {
             FlightFares.Party party = FlightFares.party(item.getTravelCriteria());
@@ -432,6 +444,7 @@ public class CartService {
             n.put("adults", Math.max(1, passengers - children));
             n.put("passengers", passengers);
             n.put("travelers", passengers);
+            n.put("participants", passengers);
             return objectMapper.writeValueAsString(n);
         } catch (Exception e) { return criteria; }
     }

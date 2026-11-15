@@ -154,6 +154,11 @@ public class BookingVoucherService {
       for(String n:names)details.add("•  "+n);
       if(i.serviceStartAt()!=null)dates.add("Départ  "+STAMP.format(i.serviceStartAt()));
       if(i.serviceEndAt()!=null)dates.add("Arrivée "+STAMP.format(i.serviceEndAt()));
+     }else if("EXCURSION".equals(i.offerType())){
+      ExcursionFares.Party p=ExcursionFares.party(i.travelCriteria());
+      details.add(plural(p.adults(),"adulte")+(p.children()>0?" · "+plural(p.children(),"enfant"):""));
+      if(i.serviceStartAt()!=null)dates.add("Départ  "+STAMP.format(i.serviceStartAt()));
+      if(i.serviceEndAt()!=null)dates.add("Retour  "+STAMP.format(i.serviceEndAt()));
      }else if("TAXI_TRANSFER".equals(i.offerType())){
       // Transfert : trajet, passagers, véhicules, vol, horaires aller et retour
       Map<String,String> c=transferFields(i.travelCriteria());

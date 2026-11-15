@@ -29,7 +29,11 @@ public final class StatsDtos {
   List<PromoWatch> promoCodes,List<Alert> alerts){}
  public record Supplier(String period,LocalDate from,LocalDate to,OffsetDateTime generatedAt,String timezone,String currency,
   String fullName,OfferCounts offers,Kpi bookings,Kpi bookingsThisMonth,Kpi revenue,List<Point> revenueSixMonths,
-  AvailabilityStats availabilityChecks,List<RecentBooking> recentBookings,List<Activity> recentActivity,HotelStats hotel,FlightStats flight,CarStats car,TaxiStats taxi){}
+  AvailabilityStats availabilityChecks,List<RecentBooking> recentBookings,List<Activity> recentActivity,HotelStats hotel,FlightStats flight,CarStats car,TaxiStats taxi,ExcursionStats excursion){}
+ /** Indicateurs d'un prestataire d'excursions : départs, places vendues / offertes, remplissage, participants à 7 jours. */
+ public record ExcursionStats(int departures,int departuresToday,long seatsSold,long seatsOffered,BigDecimal fillRate,long participantsNext7Days,List<ExcursionDeparture> upcoming){}
+ /** belowMinimum : moins de participants que le minimum annoncé pour maintenir le départ. */
+ public record ExcursionDeparture(Long offerId,Long departureId,String title,LocalDateTime startAt,long sold,long remaining,boolean active,boolean belowMinimum){}
  /** Indicateurs d'un transporteur : courses du jour et du lendemain, prochaines courses, utilisation de la flotte (30 jours). */
  public record TaxiStats(int ridesToday,int ridesTomorrow,int ridesNext7Days,long passengersNext7Days,int fleetSize,int routes,
   BigDecimal utilizationRate,List<Ride> upcoming,List<DayUtilization> days){}

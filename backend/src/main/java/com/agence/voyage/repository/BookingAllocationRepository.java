@@ -7,5 +7,8 @@ public interface BookingAllocationRepository extends JpaRepository<BookingItemAl
  long consumed(Long id);
  @Query("select a from BookingItemAllocation a join fetch a.availability where a.bookingItem.booking.id=:id and a.restored=false order by a.availability.id")
  List<BookingItemAllocation> outstanding(Long id);
+ /** Réservations ayant encore des places sur une période (un départ). */
+ @Query("select distinct a.bookingItem.booking.id from BookingItemAllocation a where a.availability.id=:id and a.restored=false")
+ List<Long> bookingIdsOn(Long id);
 }
 

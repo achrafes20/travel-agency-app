@@ -229,9 +229,11 @@ public class DataSeeder implements CommandLineRunner {
         Excursion desert = base(new Excursion(), "Journée désert et kasbah", "Découverte des paysages du Sud, kasbahs et déjeuner traditionnel.", 850d, marrakech, excursionSupplier,
                 List.of("http://localhost:5500/frontend/images/offers/kasbah-ouarzazate.jpg"), excursionPeriods(today.plusDays(5), 5, 12));
         desert.setDurationHours(10); desert.setIncludesGuide(true); desert.setIncludesTransport(true); desert.setItinerary("Marrakech — Aït-Ben-Haddou — Ouarzazate — Marrakech");
+        excursionDetails(desert, 450d, "Place Jemaa el-Fna, devant le café de France (07:00)", "Transport en minibus climatisé\nGuide francophone\nDéjeuner traditionnel", "Boissons\nPourboires\nEntrées des monuments", "Français, Anglais, Arabe", "FACILE", 4);
         Excursion akchour = base(new Excursion(), "Randonnée aux cascades d'Akchour", "Randonnée guidée dans le parc naturel de Talassemtane.", 390d, chefchaouen, excursionSupplier,
                 List.of("http://localhost:5500/frontend/images/chefchaouen.jpg"), excursionPeriods(today.plusDays(4), 4, 10));
         akchour.setDurationHours(7); akchour.setIncludesGuide(true); akchour.setIncludesTransport(false); akchour.setItinerary("Chefchaouen — Akchour — Pont de Dieu");
+        excursionDetails(akchour, 250d, "Place Outa el Hammam, Chefchaouen (07:30)", "Guide de montagne\nPique-nique", "Transport\nChaussures de randonnée", "Français, Espagnol, Arabe", "MODERE", 2);
 
         List<Offer> seeded = List.of(riad, dar, flight1, flight2, duster, clio, taxi1, taxi2, desert, akchour);
         saveOrUpdateOffers(seeded);
@@ -265,8 +267,14 @@ public class DataSeeder implements CommandLineRunner {
         Excursion kasbahOuarzazate = base(new Excursion(), "Kasbahs et Studios de Cinéma Ouarzazate", "Visite des célèbres studios Atlas et de la Kasbah de Taourirt.", 480d, ouarzazate, excursionSupplier,
                 List.of("http://localhost:5500/frontend/images/offers/ouarzazate-cinema.jpg"), excursionPeriods(today.plusDays(3), 6, 8));
         kasbahOuarzazate.setDurationHours(5); kasbahOuarzazate.setIncludesGuide(true); kasbahOuarzazate.setIncludesTransport(true); kasbahOuarzazate.setItinerary("Ouarzazate — Kasbah Taourirt — Atlas Film Studios");
+        excursionDetails(kasbahOuarzazate, 300d, "Hall de votre hôtel à Ouarzazate", "Transport\nGuide\nEntrée des studios Atlas", "Déjeuner\nBoissons", "Français, Anglais", "FACILE", 2);
 
         saveOrUpdateOffers(List.of(hotelCasa, suvAgadir, kasbahOuarzazate));
+    }
+
+    private static void excursionDetails(Excursion e, Double childPrice, String meeting, String included, String excluded, String languages, String difficulty, int min) {
+        e.setChildPrice(childPrice); e.setMeetingPoint(meeting); e.setIncludedItems(included); e.setExcludedItems(excluded);
+        e.setGuideLanguages(languages); e.setDifficulty(difficulty); e.setMinParticipants(min);
     }
 
     private static void taxiDetails(TaxiTransfer t, int fleet, int passengers, int luggage, int minutes, int waiting, Double roundTrip) {
@@ -290,6 +298,14 @@ public class DataSeeder implements CommandLineRunner {
                 boolean changed = false;
                 if (!existing.getSupplier().getId().equals(desired.getSupplier().getId())) {
                     existing.setSupplier(desired.getSupplier());
+                    changed = true;
+                }
+                if (existing instanceof Excursion current && desired instanceof Excursion template && current.getMeetingPoint() == null) {
+                    // Informations pratiques ajoutées après coup : complétées si le prestataire ne les a pas encore saisies.
+                    current.setChildPrice(template.getChildPrice()); current.setMeetingPoint(template.getMeetingPoint());
+                    current.setIncludedItems(template.getIncludedItems()); current.setExcludedItems(template.getExcludedItems());
+                    current.setGuideLanguages(template.getGuideLanguages()); current.setDifficulty(template.getDifficulty());
+                    current.setMinParticipants(template.getMinParticipants());
                     changed = true;
                 }
                 if (existing instanceof TaxiTransfer current && desired instanceof TaxiTransfer template && current.getMaxLuggage() == null) {

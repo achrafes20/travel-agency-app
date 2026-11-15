@@ -5,7 +5,9 @@ import java.time.LocalDateTime;
 public record BookingSummaryResponse(Long id,String reference,String clientName,String clientEmail,
  BookingStatus status,PaymentStatus paymentStatus,PaymentMethod paymentMethod,BigDecimal total,String currency,
  LocalDateTime createdAt,LocalDateTime serviceStartAt,LocalDateTime serviceEndAt,boolean canCancel,boolean voucherAvailable,boolean canPay,
- java.util.List<String> offerTypes, Stay stay, LocalDateTime checkedInAt, LocalDateTime noShowAt, Trip flight, Rental rental, Transfer transfer) {
+ java.util.List<String> offerTypes, Stay stay, LocalDateTime checkedInAt, LocalDateTime noShowAt, Trip flight, Rental rental, Transfer transfer, Outing excursion) {
+    /** Excursion résumée : départ choisi, adultes et enfants. */
+    public record Outing(Long offerId, String title, LocalDateTime departureAt, int adults, int children) {}
     /** Transfert résumé : trajet, prise en charge, retour éventuel, passagers, véhicules et numéro de vol. */
     public record Transfer(Long offerId, String title, String from, String to, LocalDateTime pickupAt, LocalDateTime returnAt,
                            int passengers, int vehicles, String flightNumber, boolean roundTrip, LocalDateTime returnedAt) {}

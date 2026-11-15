@@ -109,6 +109,9 @@ public class CartResponse {
                 }
             }
             l.lineTotal = money(l.unitPrice * l.quantity);
+            if (item.getOffer() != null && org.hibernate.Hibernate.unproxy(item.getOffer()) instanceof com.agence.voyage.entity.Excursion excursion) {
+                l.lineTotal = money(com.agence.voyage.service.ExcursionFares.total(excursion, com.agence.voyage.service.ExcursionFares.party(item.getTravelCriteria())).doubleValue());
+            }
             if (item.getOffer() != null && org.hibernate.Hibernate.unproxy(item.getOffer()) instanceof com.agence.voyage.entity.Flight flight) {
                 l.lineTotal = money(com.agence.voyage.service.FlightFares.total(flight, com.agence.voyage.service.FlightFares.party(item.getTravelCriteria())).doubleValue());
             }

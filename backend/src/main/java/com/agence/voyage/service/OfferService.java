@@ -177,6 +177,7 @@ public class OfferService {
                         ? hotelMatches(h, startAt, endAt, adults, children, rooms)
                         : o instanceof Car c ? carMatches(c, startAt, endAt) && (carFilter == null || carFilter.accepts(c))
                         : o instanceof TaxiTransfer t ? taxiMatches(t, startAt, endAt, passengers)
+                        : o instanceof Excursion ? isAvailable(o, startAt, endAt, passengers == null || passengers < 1 ? 1 : passengers)
                         : isAvailable(o, startAt, endAt, 1))
                 .toList();
         double catalogueMax = available.stream().mapToDouble(Offer::getBasePrice).max().orElse(0);
@@ -291,6 +292,12 @@ public class OfferService {
         if (startAt == null && endAt == null) {
             LocalDateTime now = LocalDateTime.now();
             return offer.getAvailabilities().stream().anyMatch(a -> a.getCapacity() != null && a.getCapacity() >= quantity && a.getEndAt().isAfter(now));
+        }
+        if (offer instanceof Excursion) {
+            // Un départ le jour demandé, encore à venir, avec assez de places.
+            LocalDateTime now = LocalDateTime.now(BookingPricing.CASABLANCA_ZONE);
+            return offer.getAvailabilities().stream().anyMatch(a -> a.getCapacity() != null && a.getCapacity() >= quantity
+                    && a.getStartAt().toLocalDate().equals(startAt.toLocalDate()) && a.getStartAt().isAfter(now));
         }
         if (offer instanceof Flight) {
             boolean outbound = offer.getAvailabilities().stream().anyMatch(a -> a.getCapacity() >= quantity
@@ -622,6 +629,18 @@ public class OfferService {
             e.setIncludesGuide(Boolean.TRUE.equals(r.getIncludesGuide()));
             e.setIncludesTransport(Boolean.TRUE.equals(r.getIncludesTransport()));
             e.setItinerary(blankToNull(r.getItinerary()));
+            if (r.getDurationHours() > 24) throw new BusinessException("La durée d'une excursion est limitée à 24 heures");
+            if (r.getChildPrice() != null && r.getChildPrice() < 0) throw new BusinessException("Le prix enfant ne peut pas être négatif");
+            e.setChildPrice(r.getChildPrice());
+            e.setMeetingPoint(limit(r.getMeetingPoint(), 300, "Le point de rendez-vous est limité à 300 caractères"));
+            e.setIncludedItems(limit(r.getIncludedItems(), 1000, "La liste « inclus » est limitée à 1000 caractères"));
+            e.setExcludedItems(limit(r.getExcludedItems(), 1000, "La liste « non inclus » est limitée à 1000 caractères"));
+            e.setGuideLanguages(limit(r.getGuideLanguages(), 200, "Les langues du guide sont limitées à 200 caractères"));
+            String level = blankToNull(r.getDifficulty());
+            if (level != null && !List.of("FACILE", "MODERE", "DIFFICILE").contains(level.toUpperCase())) throw new BusinessException("Niveau de difficulté invalide");
+            e.setDifficulty(level == null ? null : level.toUpperCase());
+            if (r.getMinParticipants() != null && (r.getMinParticipants() < 1 || r.getMinParticipants() > 200)) throw new BusinessException("Le minimum de participants doit être compris entre 1 et 200");
+            e.setMinParticipants(r.getMinParticipants());
         }
     }
 
@@ -1009,6 +1028,96 @@ public class OfferService {
         t.setWaitingMinutes(r.getWaitingMinutes());
         if (r.getRoundTripPrice() != null && r.getRoundTripPrice() <= 0) throw new BusinessException("Le prix aller-retour doit être supérieur à 0");
         t.setRoundTripPrice(r.getRoundTripPrice());
+    }
+
+    private com.agence.voyage.repository.BookingAllocationRepository allocationsRepository;
+    @Autowired(required = false)
+    public void setAllocationsRepository(com.agence.voyage.repository.BookingAllocationRepository r) { this.allocationsRepository = r; }
+
+    /** Un départ d'excursion : horaire, places restantes (capacité courante) et places vendues. */
+    public record DepartureView(Long id, LocalDateTime startAt, LocalDateTime endAt, int remaining, long sold) {}
+    public record DeparturesRequest(List<java.time.LocalDate> dates, String time, Integer places) {}
+    public record DeparturePlacesRequest(Integer totalPlaces) {}
+
+    private Excursion excursion(Long id, Long actorId) {
+        Offer o = (Offer) org.hibernate.Hibernate.unproxy(findById(id));
+        if (!(o instanceof Excursion e)) throw new ResourceNotFoundException("Excursion introuvable : id=" + id);
+        assertOwner(e, actorId);
+        return e;
+    }
+    private long sold(OfferAvailability a) {
+        return a.getId() == null || allocationsRepository == null ? 0 : allocationsRepository.consumed(a.getId());
+    }
+    private DepartureView view(OfferAvailability a) {
+        return new DepartureView(a.getId(), a.getStartAt(), a.getEndAt(), a.getCapacity() == null ? 0 : a.getCapacity(), sold(a));
+    }
+
+    /** Départs à venir (et du jour) d'une excursion, par ordre chronologique. */
+    @Transactional(readOnly = true)
+    public List<DepartureView> departures(Long id, Long actorId) {
+        Excursion e = excursion(id, actorId);
+        java.time.LocalDate today = java.time.LocalDate.now(BookingPricing.CASABLANCA_ZONE);
+        return e.getAvailabilities().stream().filter(a -> !a.getStartAt().toLocalDate().isBefore(today))
+                .sorted(Comparator.comparing(OfferAvailability::getStartAt)).map(this::view).toList();
+    }
+
+    /** Ajoute des départs (une date ou une série) à l'heure donnée, avec le même nombre de places. */
+    @Transactional
+    public List<DepartureView> addDepartures(Long id, DeparturesRequest r, Long actorId) {
+        Excursion e = excursion(id, actorId);
+        if (r == null || r.dates() == null || r.dates().isEmpty()) throw new BusinessException("Choisissez au moins une date de départ");
+        if (r.dates().size() > 120) throw new BusinessException("120 départs au maximum en une fois");
+        if (r.places() == null || r.places() < 1 || r.places() > 500) throw new BusinessException("Le nombre de places doit être compris entre 1 et 500");
+        java.time.LocalTime time;
+        try { time = java.time.LocalTime.parse(r.time() == null || r.time().isBlank() ? "08:00" : r.time()); }
+        catch (Exception ex) { throw new BusinessException("Heure de départ invalide (HH:mm)"); }
+        LocalDateTime now = LocalDateTime.now(BookingPricing.CASABLANCA_ZONE);
+        int hours = e.getDurationHours() == null ? 1 : e.getDurationHours();
+        int added = 0;
+        for (java.time.LocalDate d : new java.util.TreeSet<>(r.dates())) {
+            LocalDateTime start = d.atTime(time);
+            if (!start.isAfter(now)) throw new BusinessException("Le départ du " + d + " à " + time + " est déjà passé");
+            boolean exists = e.getAvailabilities().stream().anyMatch(a -> a.getStartAt().equals(start));
+            if (exists) continue;
+            e.getAvailabilities().add(new OfferAvailability(start, start.plusHours(hours), r.places()));
+            added++;
+        }
+        if (added == 0) throw new BusinessException("Ces départs existent déjà");
+        e.setStock(e.getAvailabilities().stream().mapToInt(OfferAvailability::getCapacity).max().orElse(0));
+        offerRepository.saveAndFlush(e);
+        return departures(id, actorId);
+    }
+
+    /** Modifie le nombre total de places d'un départ : places restantes = total − places vendues. */
+    @Transactional
+    public DepartureView updateDeparture(Long id, Long periodId, DeparturePlacesRequest r, Long actorId) {
+        Excursion e = excursion(id, actorId);
+        OfferAvailability a = e.getAvailabilities().stream().filter(x -> periodId.equals(x.getId())).findFirst()
+                .orElseThrow(() -> new ResourceNotFoundException("Départ introuvable : id=" + periodId));
+        long sold = sold(a);
+        if (r == null || r.totalPlaces() == null || r.totalPlaces() < 0 || r.totalPlaces() > 500) throw new BusinessException("Le nombre de places doit être compris entre 0 et 500");
+        if (r.totalPlaces() < sold) throw new BusinessException(sold + " place(s) sont déjà vendues sur ce départ : le total ne peut pas être inférieur");
+        a.setCapacity((int) (r.totalPlaces() - sold));
+        offerRepository.saveAndFlush(e);
+        return view(a);
+    }
+
+    /** Supprime un départ sans participant. */
+    @Transactional
+    public void deleteDeparture(Long id, Long periodId, Long actorId) {
+        Excursion e = excursion(id, actorId);
+        OfferAvailability a = e.getAvailabilities().stream().filter(x -> periodId.equals(x.getId())).findFirst()
+                .orElseThrow(() -> new ResourceNotFoundException("Départ introuvable : id=" + periodId));
+        if (sold(a) > 0) throw new BusinessException("Ce départ a des participants : il ne peut pas être supprimé (réduisez plutôt ses places à 0)");
+        if (a.hasAllocations()) throw new BusinessException("Ce départ est lié à d'anciennes réservations : réduisez ses places à 0 pour le fermer");
+        e.getAvailabilities().remove(a);
+        offerRepository.saveAndFlush(e);
+    }
+
+    private static String limit(String value, int max, String message) {
+        String v = blankToNull(value);
+        if (v != null && v.length() > max) throw new BusinessException(message);
+        return v;
     }
 
     static final List<String> CAR_CATEGORIES = List.of("CITADINE", "COMPACTE", "BERLINE", "SUV", "4X4", "MONOSPACE", "UTILITAIRE", "LUXE");

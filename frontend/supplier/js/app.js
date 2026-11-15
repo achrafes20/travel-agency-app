@@ -24,9 +24,10 @@ const SPECIFIC_FIELDS = [
   "fleetSize", "maxPassengers", "maxLuggage", "roundTripPrice", "tripMinutes", "waitingMinutes", "category", "fuelType", "airConditioning", "doors", "luggage", "mileageLimitKm", "depositAmount", "insurance", "minimumRentalDays", "oneWayFee",
   "pickupLocation", "dropoffLocation", "dropoffLocations", "vehicleType",
   "durationHours", "includesGuide", "includesTransport", "itinerary",
+  "meetingPoint", "includedItems", "excludedItems", "guideLanguages", "difficulty", "minParticipants",
 ];
 const REQUEST_FIELDS = ["type", "title", "description", "basePrice", "availabilities", "allowsPayOnArrival", "active", "freeCancellationHours", "childPrice", "infantPrice", "images", "cityId", "cityName", "cityLatitude", "cityLongitude", "cityCountry", "cityCountryCode", "cityHasAirport", "supplierId", ...SPECIFIC_FIELDS];
-const NUMERIC_FIELDS = ["basePrice", "childPrice", "infantPrice", "freeCancellationHours", "stars", "stops", "seats", "minimumDriverAge", "maximumDriverAge", "fleetSize", "maxPassengers", "maxLuggage", "roundTripPrice", "tripMinutes", "waitingMinutes", "doors", "luggage", "mileageLimitKm", "depositAmount", "minimumRentalDays", "oneWayFee", "durationHours", "cityId", "cityLatitude", "cityLongitude"];
+const NUMERIC_FIELDS = ["basePrice", "childPrice", "infantPrice", "freeCancellationHours", "stars", "stops", "seats", "minimumDriverAge", "maximumDriverAge", "fleetSize", "maxPassengers", "maxLuggage", "roundTripPrice", "tripMinutes", "waitingMinutes", "minParticipants", "doors", "luggage", "mileageLimitKm", "depositAmount", "minimumRentalDays", "oneWayFee", "durationHours", "cityId", "cityLatitude", "cityLongitude"];
 const MAX_IMAGES = 5;
 let offerUploader=null;
 
@@ -139,7 +140,7 @@ function renderOfferResults() {
   } else {
     const view = AtlasTablePagination.slice(filtered, state.offerPage, state.offerSize);
     state.offerPage = view.page;
-    root.innerHTML = `<div class="table-card"><div class="table-wrap"><table class="data-table"><thead><tr><th>Offre</th>${singleSpecialty() ? "" : "<th>Type</th>"}<th>Prix de base</th><th>${isHotelOnly() ? "Inventaire" : isFlightOnly() ? "Prochain départ" : isCarOnly() || isTaxiOnly() ? "Flotte" : "Disponibilités"}</th><th>Actif</th><th class="th-center">Actions</th></tr></thead><tbody>${view.items.map(offerRow).join("")}</tbody></table></div>${AtlasTablePagination.render(view)}</div>`;
+    root.innerHTML = `<div class="table-card"><div class="table-wrap"><table class="data-table"><thead><tr><th>Offre</th>${singleSpecialty() ? "" : "<th>Type</th>"}<th>Prix de base</th><th>${isHotelOnly() ? "Inventaire" : isFlightOnly() ? "Prochain départ" : isCarOnly() || isTaxiOnly() ? "Flotte" : isExcursionOnly() ? "Départs" : "Disponibilités"}</th><th>Actif</th><th class="th-center">Actions</th></tr></thead><tbody>${view.items.map(offerRow).join("")}</tbody></table></div>${AtlasTablePagination.render(view)}</div>`;
     AtlasTablePagination.bind(root, {
       onPage: page => { state.offerPage = page; renderOfferResults(); },
       onSize: size => { state.offerSize = size; state.offerPage = 0; renderOfferResults(); },
@@ -202,6 +203,12 @@ function inventorySummary(o) {
     return `${active.length} type${active.length > 1 ? "s" : ""} de chambre · ${rooms} chambre${rooms > 1 ? "s" : ""}`;
   }
   if (o.type === "FLIGHT") return flightSummary(o);
+  if (o.type === "EXCURSION") {
+    const next = (o.availabilities || []).filter(a => new Date(a.startAt) > new Date()).sort((x, y) => x.startAt.localeCompare(y.startAt));
+    return next.length
+      ? `<strong class="block">Prochain départ : ${new Date(next[0].startAt).toLocaleString("fr-FR", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</strong><small class="block text-[11px] text-atlas-muted">${next[0].capacity} place${next[0].capacity > 1 ? "s" : ""} restante${next[0].capacity > 1 ? "s" : ""} · ${next.length} départ${next.length > 1 ? "s" : ""} à venir</small><button type="button" class="mt-1 text-[11px] font-semibold text-brand-700 hover:underline" data-page="inventory">Gérer les départs</button>`
+      : `<small class="block text-[11px] text-red-600">Aucun départ à venir</small><button type="button" class="mt-1 text-[11px] font-semibold text-brand-700 hover:underline" data-page="inventory">Ajouter des départs</button>`;
+  }
   if (o.type === "CAR" || o.type === "TAXI_TRANSFER") {
     const today = localIso(new Date());
     const future = (o.availabilities || []).filter(a => String(a.endAt).slice(0, 10) > today);
@@ -265,6 +272,25 @@ function lastRentalDay(a) {
   const end = String(a.endAt || "");
   return end.slice(11, 16) === "00:00" || end.length === 10 ? addDays(end.slice(0, 10), -1) : end.slice(0, 10);
 }
+/** Dates des départs saisis à la création : une date, ou une série jusqu'à excUntil les jours cochés. */
+function excursionDates(d) {
+  if (!d.excDate) return [];
+  if (!d.excUntil) return [d.excDate];
+  const out = [], wanted = new Set((d.excDays || []).map(String));
+  for (let day = d.excDate; day <= d.excUntil && out.length <= 120; day = addDays(day, 1)) {
+    if (wanted.has(String(new Date(day + "T00:00:00").getDay()))) out.push(day);
+  }
+  return out;
+}
+// Jours de la série de départs (étape 4 d'une excursion)
+document.addEventListener("change", e => {
+  const box = e.target.closest?.("[data-exc-day]");
+  if (!box || !state.offerDraft) return;
+  const set = new Set((state.offerDraft.excDays || []).map(String));
+  if (box.checked) set.add(box.dataset.excDay); else set.delete(box.dataset.excDay);
+  state.offerDraft.excDays = [...set];
+});
+function isExcursionOnly() { return singleSpecialty() && allowedOfferTypes()[0][0] === "EXCURSION"; }
 function isTaxiOnly() { return singleSpecialty() && allowedOfferTypes()[0][0] === "TAXI_TRANSFER"; }
 /** Type d'offre géré par la page « Flotte & planning ». */
 const fleetType = () => (isTaxiOnly() ? "TAXI_TRANSFER" : "CAR");
@@ -465,7 +491,7 @@ function newDraft(type = "HOTEL") {
     basePrice: "", availabilities: [{ startAt: "", endAt: "", capacity: 1 }], allowsPayOnArrival: false, active: true, images: Array(MAX_IMAGES).fill(""),
     stars: 3, roomType: "", address: "", checkInTime: "14:00", checkOutTime: "12:00", cancellationPolicy: "Annulation gratuite jusqu'à 48h avant l'arrivée.", childPolicy: "Enfants bienvenus.", hotelAmenities: [], roomTypes: type === "HOTEL" ? [defaultRoomType()] : [],
     roundTrip: false, cabinClass: "ECONOMY", departureSelected: false, pickupSelected: false, dropoffSelected: false, dropoffLocations: [""], dropoffSelections: [false], allowsDifferentDropoff: false, minimumDriverAge: 21, maximumDriverAge: 75, includesGuide: false, includesTransport: false,
-    fleetSize: 1, carFrom: "", carTo: "", maxPassengers: 4, maxLuggage: "", roundTripPrice: "", tripMinutes: 60, waitingMinutes: "", category: "", fuelType: "", airConditioning: true, doors: "", luggage: "", mileageLimitKm: "", depositAmount: "", insurance: "", minimumRentalDays: 1, oneWayFee: ""
+    fleetSize: 1, carFrom: "", carTo: "", meetingPoint: "", includedItems: "", excludedItems: "", guideLanguages: "", difficulty: "", minParticipants: "", excDate: "", excTime: "08:00", excPlaces: 12, excUntil: "", excDays: [], maxPassengers: 4, maxLuggage: "", roundTripPrice: "", tripMinutes: 60, waitingMinutes: "", category: "", fuelType: "", airConditioning: true, doors: "", luggage: "", mileageLimitKm: "", depositAmount: "", insurance: "", minimumRentalDays: 1, oneWayFee: ""
   };
 }
 function draftFromOffer(o) {
@@ -563,6 +589,14 @@ function buildPayload() {
   payload.images = d.images.map(s => s.trim()).filter(Boolean);
   payload.availabilities = d.availabilities.map(a => ({ id: a.id ?? null, startAt: a.startAt, endAt: a.endAt, capacity: Number(a.capacity) }));
   if (d.type === "FLIGHT") payload.availabilities = flightPeriods(d);
+  if (d.type === "EXCURSION") {
+    const hours = Number(d.durationHours) || 1;
+    if (!state.editingId) payload.availabilities = excursionDates(d).map(day => {
+      const start = `${day}T${d.excTime}`, end = new Date(new Date(start).getTime() + hours * 3600000);
+      return { id: null, startAt: start, endAt: `${localIso(end)}T${String(end.getHours()).padStart(2, "0")}:${String(end.getMinutes()).padStart(2, "0")}`, capacity: Number(d.excPlaces) };
+    });
+  }
+  ["excDate", "excTime", "excPlaces", "excUntil", "excDays"].forEach(k => delete payload[k]);
   if (d.type === "CAR" || d.type === "TAXI_TRANSFER") {
     const fleet = Number(d.fleetSize) || 1, today = localIso(new Date());
     payload.availabilities = state.editingId
@@ -665,7 +699,8 @@ function validateStep(step) {
       if (!d.returnDepartureDateTime || !d.returnArrivalDateTime) return "Renseignez les dates et heures du vol retour.";
       if (d.returnDepartureDateTime <= d.arrivalDateTime || d.returnArrivalDateTime <= d.returnDepartureDateTime) return "Le retour doit commencer après l’arrivée de l’aller.";
     }
-    if (d.type === "EXCURSION" && Number(d.durationHours) < 1) return "La durée doit être d’au moins 1 heure.";
+    if (d.type === "EXCURSION" && (Number(d.durationHours) < 1 || Number(d.durationHours) > 24)) return "La durée doit être comprise entre 1 et 24 heures.";
+    if (d.type === "EXCURSION" && !blank("minParticipants") && (!Number.isInteger(Number(d.minParticipants)) || Number(d.minParticipants) < 1 || Number(d.minParticipants) > 200)) return "Le minimum de participants doit être compris entre 1 et 200.";
     if (d.type === "CAR" && !blank("seats") && Number(d.seats) < 1) return "Le nombre de places doit être supérieur à 0.";
     if ((d.type === "CAR" || d.type === "TAXI_TRANSFER") && !d.pickupSelected) return "Sélectionnez le lieu de prise en charge dans les suggestions de l’API.";
     if (d.type === "TAXI_TRANSFER" && !d.dropoffSelected) return "Sélectionnez le lieu de dépose dans les suggestions de l’API.";
@@ -696,6 +731,21 @@ function validateStep(step) {
     if (error) return error;
     const prices = d.roomTypes.filter(r => r.active !== false).map(r => Number(r.pricePerNight) || 0).filter(p => p > 0);
     if (prices.length) d.basePrice = Math.min(...prices);
+    return null;
+  }
+  if (step === 4 && d.type === "EXCURSION") {
+    if (blank("basePrice") || Number(d.basePrice) <= 0) return "Indiquez le prix adulte.";
+    if (!blank("childPrice") && Number(d.childPrice) < 0) return "Le prix enfant ne peut pas être négatif.";
+    if (!state.editingId) {
+      const dates = excursionDates(d);
+      if (!d.excDate) return "Indiquez la date du premier départ.";
+      if (!/^[0-9]{2}:[0-9]{2}$/.test(d.excTime || "")) return "Indiquez l’heure de départ.";
+      if (!Number.isInteger(Number(d.excPlaces)) || Number(d.excPlaces) < 1 || Number(d.excPlaces) > 500) return "Indiquez le nombre de places par départ (1 à 500).";
+      if (`${d.excDate}T${d.excTime}` <= new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16)) return "Le premier départ doit être dans le futur.";
+      if (d.excUntil && d.excUntil < d.excDate) return "La fin de la série doit suivre le premier départ.";
+      if (d.excUntil && !(d.excDays || []).length) return "Choisissez les jours de la série.";
+      if (dates.length > 120) return "120 départs au maximum : raccourcissez la série.";
+    }
     return null;
   }
   if (step === 4 && (d.type === "CAR" || d.type === "TAXI_TRANSFER")) {
@@ -992,6 +1042,23 @@ function offerStepContent() {
       ${switchRow("Offre active", "Le vol sera visible dans le catalogue.", d.active, "active")}
     </div>`;
   }
+  if (d.type === "EXCURSION") {
+    const today = localIso(new Date());
+    const upcoming = (d.availabilities || []).filter(a => String(a.startAt).slice(0, 10) >= today && a.startAt).sort((x, y) => String(x.startAt).localeCompare(String(y.startAt)));
+    const days = [["1", "Lun"], ["2", "Mar"], ["3", "Mer"], ["4", "Jeu"], ["5", "Ven"], ["6", "Sam"], ["0", "Dim"]];
+    return `
+    ${formHeader("04", "Tarifs et départs", "Prix par personne et départs proposés aux voyageurs.")}
+    <div class="mt-6 grid grid-cols-2 gap-4">${bound("Prix adulte · 12 ans et + (MAD)", "basePrice", { kind: "number", placeholder: "850" })}${bound("Prix enfant · 2 à 11 ans (MAD)", "childPrice", { kind: "number", placeholder: "Vide = prix adulte" })}${cancellationField()}</div>
+    ${state.editingId
+      ? `<div class="mt-5 rounded-xl border border-atlas-border p-4"><strong class="text-[13px]">Départs</strong><p class="mt-1 text-[12px] text-atlas-muted">${upcoming.length ? `${upcoming.length} départ${upcoming.length > 1 ? "s" : ""} à venir, le prochain le ${new Date(upcoming[0].startAt).toLocaleString("fr-FR", { dateStyle: "full", timeStyle: "short" })}.` : "Aucun départ à venir."} Ajoutez des départs, changez le nombre de places ou consultez les participants dans « Départs & places ».</p><button type="button" class="btn btn-secondary mt-3" data-page="inventory">${icon("calendar-days")} Ouvrir Départs & places</button></div>`
+      : `<div class="mt-5 rounded-xl border border-atlas-border p-4"><strong class="text-[13px]">Premiers départs</strong><p class="mt-1 text-[12px] text-atlas-muted">Une date, ou une série jusqu’à une date de fin les jours choisis. Vous pourrez en ajouter ensuite dans « Départs & places ».</p>
+        <div class="mt-3 grid grid-cols-3 gap-4">${bound("Premier départ", "excDate", { kind: "date" })}${bound("Heure", "excTime", { kind: "time" })}${bound("Places par départ", "excPlaces", { kind: "number", placeholder: "12" })}</div>
+        <div class="mt-3 grid grid-cols-3 items-end gap-4">${bound("Répéter jusqu’au (facultatif)", "excUntil", { kind: "date" })}<div class="col-span-2"><span class="mb-1 block text-[12px] font-semibold">Jours de la série</span><div class="series-days">${days.map(([v, l]) => `<label><input type="checkbox" data-exc-day="${v}" ${(d.excDays || []).includes(v) ? "checked" : ""}> ${l}</label>`).join("")}</div></div></div></div>`}
+    <div class="mt-5 divide-y divide-atlas-border border-y border-atlas-border">
+      ${switchRow("Autoriser le paiement à l’arrivée", "Les participants pourront régler sur place.", d.allowsPayOnArrival, "allowsPayOnArrival")}
+      ${switchRow("Offre active", "L’excursion sera visible dans le catalogue.", d.active, "active")}
+    </div>`;
+  }
   if (d.type === "TAXI_TRANSFER") {
     const fleet = Number(d.fleetSize) || 1;
     const today = localIso(new Date());
@@ -1185,9 +1252,14 @@ function specificFields(type) {
     ].join("");
     default: return [
       bound("Durée (heures)", "durationHours", { kind: "number", placeholder: "6" }),
-      `<div class="field"></div>`,
+      bound("Difficulté", "difficulty", { kind: "select", options: [["", "Non précisée"], ["FACILE", "Facile"], ["MODERE", "Modérée"], ["DIFFICILE", "Difficile"]] }),
       `<div class="col-span-2 divide-y divide-atlas-border border-y border-atlas-border">${switchRow("Guide inclus", "Un guide accompagne les voyageurs.", d.includesGuide, "includesGuide")}${switchRow("Transport inclus", "Le transport est compris dans le prix.", d.includesTransport, "includesTransport")}</div>`,
-      bound("Itinéraire", "itinerary", { kind: "textarea", placeholder: "Étapes et points de passage de l’excursion…", classes: "col-span-2" }),
+      bound("Langues du guide", "guideLanguages", { placeholder: "Français, Anglais, Arabe" }),
+      bound("Participants minimum (facultatif)", "minParticipants", { kind: "number", placeholder: "4" }),
+      bound("Point de rendez-vous", "meetingPoint", { placeholder: "Place Jemaa el-Fna, devant le café de France (07:00)", classes: "col-span-2" }),
+      bound("Itinéraire", "itinerary", { kind: "textarea", placeholder: "Marrakech — Aït-Ben-Haddou — Ouarzazate (étapes séparées par —)", classes: "col-span-2" }),
+      bound("Inclus (une ligne par élément)", "includedItems", { kind: "textarea", placeholder: "Transport climatisé\nGuide\nDéjeuner" }),
+      bound("Non inclus (une ligne par élément)", "excludedItems", { kind: "textarea", placeholder: "Boissons\nPourboires" }),
     ].join("");
   }
 }
@@ -1411,6 +1483,139 @@ function openNightsEditor(roomTypeId, night) {
       await loadOffers(); renderSalePeriods(); loadPlanning();
     } catch (err) { error.textContent = err.message; submit.disabled = false; }
   });
+}
+
+/* ---- Prestataire d'excursions : départs, places vendues / restantes, participants ---- */
+const excWhen = v => new Date(v).toLocaleString("fr-FR", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+async function renderExcursionInventory() {
+  pageContent.innerHTML = `${pageHeader("Gestion", "Départs & places", "Chaque départ à venir avec ses places vendues et restantes. Ajoutez des départs, ajustez les places et imprimez la liste des participants.")}
+    <div id="exc-inventory"><div class="card py-12 text-center text-[13px] text-atlas-muted">Chargement…</div></div>`;
+  try {
+    await loadOffers();
+    const excursions = state.offers.filter(o => o.type === "EXCURSION");
+    const stats = await api.get("/api/stats/supplier/excursions");
+    const root = $("#exc-inventory");
+    if (!excursions.length) {
+      root.innerHTML = `<div class="card py-14 text-center"><span class="mx-auto grid h-14 w-14 place-items-center rounded-full bg-brand-50 text-brand-700">${icon("compass")}</span><h2 class="mt-4 text-base font-bold">Aucune excursion</h2><p class="mt-1 text-[13px] text-atlas-muted">Créez une excursion pour proposer des départs.</p><button type="button" class="btn btn-primary mt-4" data-page="new-offer">${icon("plus")} Nouvelle offre</button></div>`;
+      lucide.createIcons(); return;
+    }
+    const tile = (ico, label, value, hint) => `<div class="card fleet-kpi"><span>${icon(ico)}</span><div><small>${label}</small><strong>${value}</strong>${hint ? `<em>${hint}</em>` : ""}</div></div>`;
+    const list = stats.upcoming || [];
+    const filterOptions = excursions.map(o => `<option value="${o.id}">${esc(o.title)}</option>`).join("");
+    root.innerHTML = `<div class="fleet-kpis">${tile("calendar-days", "Départs à venir", stats.departures, "sur un an")}${tile("users", "Places vendues", stats.seatsSold, "sur " + stats.seatsOffered + " proposées")}${tile("trending-up", "Remplissage", new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 }).format(Number(stats.fillRate || 0)) + " %", "places vendues / proposées")}${tile("calendar-check", "Participants · 7 jours", stats.participantsNext7Days, "à accueillir")}</div>
+      <section class="card sp-card"><div class="sp-head"><div><h2>${icon("calendar-range")} Départs à venir</h2><p>Places vendues et restantes par départ. Un départ sans participant peut être supprimé ; sinon, réduisez ses places à 0 pour le fermer.</p></div>
+        <div class="flex flex-wrap items-center gap-2"><select id="exc-filter" class="control"><option value="">Toutes les excursions</option>${filterOptions}</select><button type="button" class="btn btn-primary" id="exc-add">${icon("plus")} Ajouter des départs</button></div></div>
+        <div id="exc-list"></div></section>`;
+    const draw = () => {
+      const only = $("#exc-filter").value;
+      const rows = list.filter(r => !only || String(r.offerId) === only);
+      $("#exc-list").innerHTML = rows.length ? `<div class="table-wrap"><table class="data-table"><thead><tr><th>Départ</th><th>Excursion</th><th>Vendues</th><th>Restantes</th><th>Remplissage</th><th class="th-center">Actions</th></tr></thead><tbody>${rows.map(r => { const total = r.sold + r.remaining, pct = total ? Math.round(r.sold * 100 / total) : 0; return `<tr>
+        <td class="whitespace-nowrap"><strong>${excWhen(r.startAt)}</strong>${r.belowMinimum ? `<small class="block text-[11px] text-amber-700">Sous le minimum de participants</small>` : ""}</td>
+        <td>${esc(r.title)}${r.active ? "" : ` ${badge("Inactive", "neutral")}`}</td><td><strong>${r.sold}</strong></td><td>${r.remaining === 0 ? badge(total ? "Complet" : "Fermé", total ? "danger" : "neutral") : r.remaining}</td>
+        <td><div class="fs-meter"><span style="width:${pct}%"></span></div><small class="text-[11px] text-atlas-muted">${pct} %</small></td>
+        <td class="table-actions-cell exc-actions"><button type="button" class="btn btn-ghost" data-exc-people="${r.offerId}" data-when="${r.startAt}">${icon("users")} Participants</button><button type="button" class="btn btn-ghost" data-exc-places="${r.departureId}" data-offer="${r.offerId}" data-sold="${r.sold}" data-total="${total}">${icon("edit")} Places</button>${r.sold === 0 ? `<button type="button" class="icon-button" title="Supprimer ce départ" data-exc-delete="${r.departureId}" data-offer="${r.offerId}">${icon("trash-2")}</button>` : `<button type="button" class="btn btn-ghost text-red-600" data-exc-cancel="${r.departureId}" data-sold="${r.sold}" data-when="${r.startAt}" data-title="${esc(r.title)}">${icon("circle-x")} Annuler</button>`}</td></tr>`; }).join("")}</tbody></table></div>`
+        : '<p class="py-8 text-center text-[13px] text-atlas-muted">Aucun départ à venir. Ajoutez des départs pour ouvrir les réservations.</p>';
+      $("#exc-list").querySelectorAll("[data-exc-people]").forEach(b => b.addEventListener("click", () => openParticipants(Number(b.dataset.excPeople), b.dataset.when)));
+      $("#exc-list").querySelectorAll("[data-exc-places]").forEach(b => b.addEventListener("click", () => openPlacesEditor(Number(b.dataset.offer), Number(b.dataset.excPlaces), Number(b.dataset.sold), Number(b.dataset.total))));
+      $("#exc-list").querySelectorAll("[data-exc-cancel]").forEach(b => b.addEventListener("click", () => openDepartureCancel(Number(b.dataset.excCancel), Number(b.dataset.sold), b.dataset.when, b.dataset.title)));
+      $("#exc-list").querySelectorAll("[data-exc-delete]").forEach(b => b.addEventListener("click", async () => {
+        if (!(await confirmModal("Supprimer ce départ ?", "Ce départ n’a aucun participant. Il ne sera plus proposé aux voyageurs.", "Supprimer"))) return;
+        try { await api.delete(`/api/offers/${b.dataset.offer}/departures/${b.dataset.excDelete}`); toast("Départ supprimé", ""); renderExcursionInventory(); }
+        catch (err) { toast("Suppression impossible", err.message, "error"); }
+      }));
+      lucide.createIcons();
+    };
+    $("#exc-filter").addEventListener("change", draw);
+    $("#exc-add").addEventListener("click", () => openDeparturesEditor(excursions, $("#exc-filter").value));
+    draw(); lucide.createIcons();
+  } catch (err) { $("#exc-inventory").innerHTML = `<div class="card py-10 text-center text-[13px] text-red-600">${esc(err.message)}</div>`; }
+}
+function openDeparturesEditor(excursions, selected) {
+  const days = [["1", "Lun"], ["2", "Mar"], ["3", "Mer"], ["4", "Jeu"], ["5", "Ven"], ["6", "Sam"], ["0", "Dim"]];
+  showModal("Ajouter des départs", `<form id="dep-form" class="space-y-4">
+    <label class="field"><span>Excursion</span><select name="offer" class="control">${excursions.map(o => `<option value="${o.id}" ${String(o.id) === String(selected) ? "selected" : ""}>${esc(o.title)}</option>`).join("")}</select></label>
+    <div class="grid grid-cols-3 gap-3"><label class="field"><span>Premier départ</span><input type="date" name="from" class="control" min="${localIso(new Date())}" required></label><label class="field"><span>Heure</span><input type="time" name="time" class="control" value="08:00" required></label><label class="field"><span>Places</span><input type="number" name="places" class="control" min="1" max="500" value="12" required></label></div>
+    <div class="grid grid-cols-3 items-end gap-3"><label class="field"><span>Répéter jusqu’au</span><input type="date" name="until" class="control"></label><div class="col-span-2"><span class="mb-1 block text-[12px] font-semibold">Jours</span><div class="series-days">${days.map(([v, l]) => `<label><input type="checkbox" name="day" value="${v}"> ${l}</label>`).join("")}</div></div></div>
+    <p class="text-[12px] text-atlas-muted">Sans date de fin, un seul départ est créé. Les départs déjà existants à la même heure sont ignorés. 120 départs au maximum.</p>
+    <p class="form-error text-[12px] text-red-600" role="alert"></p>
+    <div class="flex justify-end gap-2"><button type="button" class="btn btn-ghost" data-close-modal>Annuler</button><button type="submit" class="btn btn-primary">${icon("check")} Ajouter</button></div></form>`);
+  $("#dep-form").addEventListener("submit", async e => {
+    e.preventDefault();
+    const f = e.target, err = f.querySelector(".form-error");
+    const wanted = new Set([...f.querySelectorAll('[name="day"]:checked')].map(x => x.value));
+    const dates = [];
+    if (!f.elements.until.value) dates.push(f.elements.from.value);
+    else {
+      if (f.elements.until.value < f.elements.from.value) { err.textContent = "La fin de la série doit suivre le premier départ."; return; }
+      if (!wanted.size) { err.textContent = "Choisissez les jours de la série."; return; }
+      for (let d = f.elements.from.value; d <= f.elements.until.value && dates.length <= 120; d = addDays(d, 1)) if (wanted.has(String(new Date(d + "T00:00:00").getDay()))) dates.push(d);
+    }
+    if (!dates.length) { err.textContent = "Aucune date ne correspond aux jours choisis."; return; }
+    if (dates.length > 120) { err.textContent = "120 départs au maximum : raccourcissez la série."; return; }
+    const btn = f.querySelector('[type="submit"]'); btn.disabled = true;
+    try {
+      await api.post(`/api/offers/${f.elements.offer.value}/departures`, { dates, time: f.elements.time.value, places: Number(f.elements.places.value) });
+      closeModal(); toast("Départs ajoutés", `${dates.length} départ${dates.length > 1 ? "s" : ""} proposé${dates.length > 1 ? "s" : ""}.`);
+      renderExcursionInventory();
+    } catch (ex) { err.textContent = ex.message; btn.disabled = false; }
+  });
+}
+function openPlacesEditor(offerId, departureId, sold, total) {
+  showModal("Places du départ", `<form id="places-form" class="space-y-4">
+    <label class="field"><span>Nombre total de places</span><input type="number" name="total" class="control" min="${sold}" max="500" value="${total}" required></label>
+    <p class="text-[12px] text-atlas-muted">${sold} place${sold > 1 ? "s" : ""} déjà vendue${sold > 1 ? "s" : ""} : le total ne peut pas descendre en dessous. Mettez 0 (sans participant) pour fermer le départ.</p>
+    <p class="form-error text-[12px] text-red-600" role="alert"></p>
+    <div class="flex justify-end gap-2"><button type="button" class="btn btn-ghost" data-close-modal>Annuler</button><button type="submit" class="btn btn-primary">${icon("check")} Enregistrer</button></div></form>`);
+  $("#places-form").addEventListener("submit", async e => {
+    e.preventDefault();
+    const err = e.target.querySelector(".form-error"), btn = e.target.querySelector('[type="submit"]'); btn.disabled = true;
+    try { await api.put(`/api/offers/${offerId}/departures/${departureId}`, { totalPlaces: Number(e.target.elements.total.value) }); closeModal(); toast("Places mises à jour", ""); renderExcursionInventory(); }
+    catch (ex) { err.textContent = ex.message; btn.disabled = false; }
+  });
+}
+/** Annulation d'un départ qui a des participants : motif obligatoire, clients prévenus. */
+function openDepartureCancel(periodId, sold, when, title) {
+  showModal("Annuler ce départ", `<form id="dep-cancel" class="space-y-4">
+    <p class="text-[13px] leading-6 text-atlas-muted"><strong class="text-atlas-ink">${esc(title)}</strong> · ${excWhen(when)}<br>${sold} place${sold > 1 ? "s" : ""} vendue${sold > 1 ? "s" : ""}. Les réservations de ce départ seront annulées et chaque client recevra une notification avec votre motif. Les paiements en ligne déjà encaissés seront remboursés par Atlas Voyage. Le départ sera fermé.</p>
+    <label class="field"><span>Motif communiqué aux clients</span><select name="preset" class="control"><option value="Conditions météorologiques défavorables">Conditions météorologiques défavorables</option><option value="Nombre minimum de participants non atteint">Nombre minimum de participants non atteint</option><option value="Guide indisponible">Guide indisponible</option><option value="">Autre motif…</option></select></label>
+    <label class="field" data-other hidden><span>Précisez le motif</span><textarea name="other" class="control" maxlength="300" rows="3"></textarea></label>
+    <p class="form-error text-[12px] text-red-600" role="alert"></p>
+    <div class="flex justify-end gap-2"><button type="button" class="btn btn-ghost" data-close-modal>Garder le départ</button><button type="submit" class="btn btn-primary bg-red-600 hover:bg-red-700">${icon("circle-x")} Annuler le départ</button></div></form>`);
+  const form = $("#dep-cancel"), other = form.querySelector("[data-other]");
+  form.elements.preset.addEventListener("change", () => { other.hidden = form.elements.preset.value !== ""; });
+  form.addEventListener("submit", async e => {
+    e.preventDefault();
+    const reason = form.elements.preset.value || form.elements.other.value.trim(), err = form.querySelector(".form-error");
+    if (!reason) { err.textContent = "Indiquez le motif communiqué aux clients."; return; }
+    const btn = form.querySelector('[type="submit"]'); btn.disabled = true;
+    try {
+      const r = await api.post(`/api/bookings/departures/${periodId}/cancel`, { reason });
+      closeModal();
+      toast("Départ annulé", `${r.bookings} réservation${r.bookings > 1 ? "s" : ""} annulée${r.bookings > 1 ? "s" : ""}, ${r.participants} participant${r.participants > 1 ? "s" : ""} prévenu${r.participants > 1 ? "s" : ""}.`);
+      renderExcursionInventory();
+    } catch (ex) { err.textContent = ex.message; btn.disabled = false; }
+  });
+}
+/** Liste imprimable des participants d'un départ. */
+async function openParticipants(offerId, when) {
+  showModal("Participants du départ", '<div id="exc-people" class="py-6 text-center text-[13px] text-atlas-muted">Chargement…</div>');
+  try {
+    const day = String(when).slice(0, 10), time = String(when).slice(11, 16);
+    const page = await api.get(`/api/bookings/supplier?offerId=${offerId}&arrivalFrom=${day}&arrivalTo=${day}&size=100&sort=createdAt,asc`);
+    const rows = (page.content || []).filter(b => ["PENDING", "CONFIRMED", "COMPLETED"].includes(b.status) && b.excursion && String(b.excursion.departureAt).slice(11, 16) === time);
+    const total = rows.reduce((n, b) => n + b.excursion.adults + b.excursion.children, 0);
+    const title = rows[0]?.excursion.title || state.offers.find(o => o.id === offerId)?.title || "";
+    const html = `<div class="manifest-head"><div><strong>${esc(title)}</strong><small>${new Date(when).toLocaleString("fr-FR", { dateStyle: "full", timeStyle: "short" })}</small></div><span class="manifest-count">${total} participant${total > 1 ? "s" : ""}</span></div>
+      ${rows.length ? `<div class="table-wrap"><table class="data-table"><thead><tr><th>Réservation</th><th>Client</th><th>Adultes</th><th>Enfants</th><th>Statut</th></tr></thead><tbody>${rows.map(b => `<tr><td><strong>${esc(b.reference)}</strong></td><td>${esc(b.clientName)}</td><td>${b.excursion.adults}</td><td>${b.excursion.children}</td><td>${b.checkedInAt ? badge("Présents", "success") : badge(b.status === "CONFIRMED" ? "Confirmée" : b.status === "PENDING" ? "En attente" : "Terminée", b.status === "PENDING" ? "warning" : "info")}</td></tr>`).join("")}</tbody></table></div>` : '<p class="rounded-lg bg-slate-50 p-6 text-center text-[13px] text-atlas-muted">Aucun participant pour ce départ pour le moment.</p>'}
+      <div class="mt-4 flex justify-end"><button type="button" class="btn btn-ghost" id="print-people">${icon("printer")} Imprimer</button></div>`;
+    $("#exc-people").outerHTML = `<div id="exc-people-body">${html}</div>`;
+    $("#print-people").addEventListener("click", () => {
+      const w = window.open("", "_blank", "width=900,height=700"); if (!w) return;
+      w.document.write(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Participants</title><style>body{font:13px Arial,sans-serif;color:#0f1b3d;margin:24px}table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border-bottom:1px solid #e3e8f0;padding:8px;text-align:left}th{background:#0b2e6b;color:#fff;font-size:11px;text-transform:uppercase}small{color:#667085;display:block}.manifest-head{display:flex;justify-content:space-between}button{display:none}</style></head><body><h2>Liste des participants</h2>${$("#exc-people-body").innerHTML}</body></html>`);
+      w.document.close(); w.focus(); w.print();
+    });
+    lucide.createIcons();
+  } catch (err) { const m = $("#exc-people"); if (m) m.innerHTML = `<span class="text-red-600">${esc(err.message)}</span>`; }
 }
 
 /* ---- Loueur de voitures : planning de la flotte, jour par jour ---- */
@@ -1654,7 +1859,7 @@ async function loadReviews() {
         ${r.title ? `<h3>${esc(r.title)}</h3>` : ""}<p>${esc(r.comment || "")}</p>
         ${r.supplierReply ? `<div class="rv-reply"><strong>Votre réponse</strong><p>${esc(r.supplierReply)}</p><button type="button" class="btn btn-ghost btn-sm" data-rv-edit="${r.id}">${icon("pencil")} Modifier</button></div>` : ""}
         <form class="rv-form" data-rv-form="${r.id}" ${r.supplierReply ? "hidden" : ""}><textarea name="reply" maxlength="1000" required placeholder="Remerciez le client, répondez à ses remarques…">${esc(r.supplierReply || "")}</textarea><div class="flex items-center justify-between gap-3"><small class="form-error text-red-600"></small><button type="submit" class="btn btn-primary btn-sm">${icon("send")} Publier la réponse</button></div></form></article>`).join("")
-      : `<div class="card py-12 text-center text-[13px] text-atlas-muted">${state.supplier?.supplierCategory === "TAXI_TRANSFER" ? "Aucun avis publié pour vos transferts." : state.supplier?.supplierCategory === "CAR" ? "Aucun avis publié pour vos véhicules." : state.supplier?.supplierCategory === "FLIGHT" ? "Aucun avis publié pour vos vols." : "Aucun avis publié pour cet établissement."}</div>`}`;
+      : `<div class="card py-12 text-center text-[13px] text-atlas-muted">${state.supplier?.supplierCategory === "EXCURSION" ? "Aucun avis publié pour vos excursions." : state.supplier?.supplierCategory === "TAXI_TRANSFER" ? "Aucun avis publié pour vos transferts." : state.supplier?.supplierCategory === "CAR" ? "Aucun avis publié pour vos véhicules." : state.supplier?.supplierCategory === "FLIGHT" ? "Aucun avis publié pour vos vols." : "Aucun avis publié pour cet établissement."}</div>`}`;
     root.querySelectorAll("[data-rv-edit]").forEach(b => b.addEventListener("click", () => { root.querySelector(`[data-rv-form="${b.dataset.rvEdit}"]`).hidden = false; b.closest(".rv-reply").hidden = true; }));
     root.querySelectorAll("[data-rv-form]").forEach(form => form.addEventListener("submit", async e => {
       e.preventDefault(); const btn = form.querySelector("button"); btn.disabled = true;
@@ -1701,6 +1906,7 @@ function renderInventory() {
   if (isHotelOnly()) { state.refreshInventory = null; renderHotelInventory(); return; }
   if (isFlightOnly()) { state.refreshInventory = null; renderFlightInventory(); return; }
   if (isCarOnly() || isTaxiOnly()) { state.refreshInventory = null; renderCarInventory(); return; }
+  if (isExcursionOnly()) { state.refreshInventory = null; renderExcursionInventory(); return; }
   const cities = [...new Set(state.offers.map(o => o.cityName).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"fr"));
   pageContent.innerHTML = `
     ${pageHeader("Gestion", "Périodes de disponibilité", "Suivez les périodes réservables de toutes vos offres.")}
@@ -2194,6 +2400,7 @@ if (window.I18n) {
     window.AtlasSupplierCategory = state.supplier.supplierCategory; // lu par BookingsUI (vue hôtelière)
     document.querySelectorAll("[data-hotel-only]").forEach(el => { el.hidden = state.supplier.supplierCategory !== "HOTEL"; });
     if (state.supplier.supplierCategory === "FLIGHT") { const inv = document.querySelector('#sidebar-nav [data-page="inventory"] span'); if (inv) inv.textContent = "Vols & sièges"; }
+    if (state.supplier.supplierCategory === "EXCURSION") { const inv = document.querySelector('#sidebar-nav [data-page="inventory"] span'); if (inv) inv.textContent = "Départs & places"; }
     if (["CAR", "TAXI_TRANSFER"].includes(state.supplier.supplierCategory)) { const inv = document.querySelector('#sidebar-nav [data-page="inventory"] span'); if (inv) inv.textContent = "Flotte & planning"; }
     showSupplierIdentity();
     if (state.supplier.supplierCategory && state.offerDraft) state.offerDraft.type = state.supplier.supplierCategory;

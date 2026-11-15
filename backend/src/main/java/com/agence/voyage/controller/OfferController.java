@@ -80,6 +80,31 @@ public class OfferController {
         return offerService.search(cityId, types, maxPrice, payOnArrival, startAt, endAt, adults, children, rooms, cars, passengers, sort, page, size);
     }
 
+    @GetMapping("/{id}/departures")
+    @io.swagger.v3.oas.annotations.Operation(summary = "Départs d'une excursion", description = "Prestataire propriétaire : départs à venir, places restantes et vendues.")
+    public List<OfferService.DepartureView> departures(@AuthenticationPrincipal AppUserDetails user, @PathVariable Long id) {
+        return offerService.departures(id, user.getId());
+    }
+
+    @PostMapping("/{id}/departures")
+    @io.swagger.v3.oas.annotations.Operation(summary = "Ajouter des départs", description = "Une date ou une série, à la même heure et avec le même nombre de places.")
+    public List<OfferService.DepartureView> addDepartures(@AuthenticationPrincipal AppUserDetails user, @PathVariable Long id, @RequestBody OfferService.DeparturesRequest request) {
+        return offerService.addDepartures(id, request, user.getId());
+    }
+
+    @PutMapping("/{id}/departures/{periodId}")
+    @io.swagger.v3.oas.annotations.Operation(summary = "Places d'un départ", description = "Nombre total de places ; les places vendues sont conservées.")
+    public OfferService.DepartureView updateDeparture(@AuthenticationPrincipal AppUserDetails user, @PathVariable Long id, @PathVariable Long periodId, @RequestBody OfferService.DeparturePlacesRequest request) {
+        return offerService.updateDeparture(id, periodId, request, user.getId());
+    }
+
+    @DeleteMapping("/{id}/departures/{periodId}")
+    @io.swagger.v3.oas.annotations.Operation(summary = "Supprimer un départ sans participant")
+    public org.springframework.http.ResponseEntity<Void> deleteDeparture(@AuthenticationPrincipal AppUserDetails user, @PathVariable Long id, @PathVariable Long periodId) {
+        offerService.deleteDeparture(id, periodId, user.getId());
+        return org.springframework.http.ResponseEntity.noContent().build();
+    }
+
     @GetMapping("/{id}/taxi-quote")
     @io.swagger.v3.oas.annotations.Operation(summary = "Devis d'un transfert", description = "Public : véhicules nécessaires pour les passagers, prix d'un trajet ou de l'aller-retour, véhicules libres à l'horaire.")
     public OfferService.TaxiQuoteView taxiQuote(@PathVariable Long id,
