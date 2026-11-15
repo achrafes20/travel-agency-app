@@ -18,14 +18,14 @@ const OFFER_TYPES = {
 };
 
 const SPECIFIC_FIELDS = [
-  "airline", "flightNumber", "departureAirport", "arrivalAirport", "departureDateTime", "arrivalDateTime", "roundTrip", "returnDepartureDateTime", "returnArrivalDateTime", "cabinClass",
+  "airline", "flightNumber", "departureAirport", "arrivalAirport", "departureDateTime", "arrivalDateTime", "roundTrip", "returnDepartureDateTime", "returnArrivalDateTime", "cabinClass", "baggageAllowance", "stops",
   "stars", "roomType", "address", "checkInTime", "checkOutTime", "cancellationPolicy", "childPolicy", "hotelAmenities", "roomTypes",
   "brand", "model", "transmission", "seats", "allowsDifferentDropoff", "minimumDriverAge", "maximumDriverAge",
   "pickupLocation", "dropoffLocation", "dropoffLocations", "vehicleType",
   "durationHours", "includesGuide", "includesTransport", "itinerary",
 ];
-const REQUEST_FIELDS = ["type", "title", "description", "basePrice", "availabilities", "allowsPayOnArrival", "active", "images", "cityId", "cityName", "cityLatitude", "cityLongitude", "cityCountry", "cityCountryCode", "cityHasAirport", "supplierId", ...SPECIFIC_FIELDS];
-const NUMERIC_FIELDS = ["basePrice", "stars", "seats", "minimumDriverAge", "maximumDriverAge", "durationHours", "cityId", "cityLatitude", "cityLongitude"];
+const REQUEST_FIELDS = ["type", "title", "description", "basePrice", "availabilities", "allowsPayOnArrival", "active", "freeCancellationHours", "childPrice", "infantPrice", "images", "cityId", "cityName", "cityLatitude", "cityLongitude", "cityCountry", "cityCountryCode", "cityHasAirport", "supplierId", ...SPECIFIC_FIELDS];
+const NUMERIC_FIELDS = ["basePrice", "childPrice", "infantPrice", "freeCancellationHours", "stars", "stops", "seats", "minimumDriverAge", "maximumDriverAge", "durationHours", "cityId", "cityLatitude", "cityLongitude"];
 const MAX_IMAGES = 5;
 let offerUploader=null;
 
@@ -138,7 +138,7 @@ function renderOfferResults() {
   } else {
     const view = AtlasTablePagination.slice(filtered, state.offerPage, state.offerSize);
     state.offerPage = view.page;
-    root.innerHTML = `<div class="table-card"><div class="table-wrap"><table class="data-table"><thead><tr><th>Offre</th>${singleSpecialty() ? "" : "<th>Type</th>"}<th>Prix de base</th><th>${allowedOfferTypes()[0]?.[0] === "HOTEL" && singleSpecialty() ? "Inventaire" : "Disponibilités"}</th><th>Actif</th><th class="th-center">Actions</th></tr></thead><tbody>${view.items.map(offerRow).join("")}</tbody></table></div>${AtlasTablePagination.render(view)}</div>`;
+    root.innerHTML = `<div class="table-card"><div class="table-wrap"><table class="data-table"><thead><tr><th>Offre</th>${singleSpecialty() ? "" : "<th>Type</th>"}<th>Prix de base</th><th>${isHotelOnly() ? "Inventaire" : isFlightOnly() ? "Prochain départ" : "Disponibilités"}</th><th>Actif</th><th class="th-center">Actions</th></tr></thead><tbody>${view.items.map(offerRow).join("")}</tbody></table></div>${AtlasTablePagination.render(view)}</div>`;
     AtlasTablePagination.bind(root, {
       onPage: page => { state.offerPage = page; renderOfferResults(); },
       onSize: size => { state.offerSize = size; state.offerPage = 0; renderOfferResults(); },
@@ -147,7 +147,7 @@ function renderOfferResults() {
   lucide.createIcons();
 }
 
-const offerActions = o => `<div class="row-actions-group"><button type="button" class="action-btn action-edit" data-edit-offer="${o.id}" title="Modifier" aria-label="Modifier">${icon("pencil")}</button><button type="button" class="action-btn action-view" data-page="inventory" title="Voir les disponibilités" aria-label="Voir les disponibilités">${icon("calendar-range")}</button><button type="button" class="action-btn action-delete" data-delete-offer="${o.id}" title="Supprimer" aria-label="Supprimer">${icon("trash-2")}</button></div>`;
+const offerActions = o => `<div class="row-actions-group">${o.type === "FLIGHT" ? `<button type="button" class="action-btn action-view" data-passengers-offer="${o.id}" title="Liste des passagers" aria-label="Liste des passagers">${icon("users")}</button><button type="button" class="action-btn action-view" data-duplicate-offer="${o.id}" title="Dupliquer pour une autre date" aria-label="Dupliquer pour une autre date">${icon("copy")}</button>` : ""}<button type="button" class="action-btn action-edit" data-edit-offer="${o.id}" title="Modifier" aria-label="Modifier">${icon("pencil")}</button><button type="button" class="action-btn action-view" data-page="inventory" title="Voir les disponibilités" aria-label="Voir les disponibilités">${icon("calendar-range")}</button><button type="button" class="action-btn action-delete" data-delete-offer="${o.id}" title="Supprimer" aria-label="Supprimer">${icon("trash-2")}</button></div>`;
 
 function offerRow(o) {
   const t = OFFER_TYPES[o.type];
@@ -192,7 +192,7 @@ function allowedOfferTypes() {
 function singleSpecialty() { return allowedOfferTypes().length === 1; }
 function isHotelOnly() { return singleSpecialty() && allowedOfferTypes()[0][0] === "HOTEL"; }
 /** Unité de prix selon la prestation. */
-const PRICE_UNITS = { HOTEL: "/ nuit", FLIGHT: "/ passager", CAR: "/ jour", TAXI_TRANSFER: "/ trajet", EXCURSION: "/ personne" };
+const PRICE_UNITS = { HOTEL: "/ nuit", FLIGHT: "/ adulte", CAR: "/ jour", TAXI_TRANSFER: "/ trajet", EXCURSION: "/ personne" };
 /** Résumé d'inventaire : chambres pour un hôtel, périodes pour les autres prestations. */
 function inventorySummary(o) {
   if (o.type === "HOTEL" && o.roomTypes?.length) {
@@ -200,6 +200,7 @@ function inventorySummary(o) {
     const rooms = active.reduce((sum, r) => sum + (Number(r.totalRooms) || 0), 0);
     return `${active.length} type${active.length > 1 ? "s" : ""} de chambre · ${rooms} chambre${rooms > 1 ? "s" : ""}`;
   }
+  if (o.type === "FLIGHT") return flightSummary(o);
   const n = o.availabilities?.length || 0;
   return `${n} période${n === 1 ? "" : "s"}`;
 }
@@ -250,6 +251,196 @@ function roomPeriodFromApi(a) {
     customPricePerNight: a.customPricePerNight ?? "", minStayNights: a.minStayNights ?? 1, past: Boolean(endDate) && endDate <= isoDate(0) };
 }
 
+/* ---- Compagnie aérienne : « Vols & sièges », confirmation avant de modifier un vol vendu ---- */
+function isFlightOnly() { return singleSpecialty() && allowedOfferTypes()[0][0] === "FLIGHT"; }
+const ACTIVE_BOOKING = ["PENDING", "CONFIRMED"];
+/** Réservations actives d'un vol (résumé : passagers et noms). */
+async function flightBookings(offerId) {
+  const page = await api.get(`/api/bookings/supplier?offerId=${offerId}&size=100&sort=createdAt,desc`);
+  return (page.content || []).filter(b => b.flight);
+}
+async function activePassengers(offerId) {
+  return (await flightBookings(offerId)).filter(b => ACTIVE_BOOKING.includes(b.status)).reduce((n, b) => n + (b.flight.passengers || 0), 0);
+}
+function flightScheduleOf(d) { return [d.departureDateTime, d.arrivalDateTime, String(d.roundTrip), d.returnDepartureDateTime, d.returnArrivalDateTime].map(v => String(v || "").slice(0, 16)).join("|"); }
+/** Fenêtre de confirmation ; résout true si l'utilisateur confirme. */
+function confirmModal(title, html, confirmLabel) {
+  return new Promise(resolve => {
+    showModal(title, `<div class="space-y-4"><div class="text-[13px] leading-6 text-atlas-muted">${html}</div><div class="flex justify-end gap-2"><button type="button" class="btn btn-ghost" id="confirm-no">Annuler</button><button type="button" class="btn btn-primary" id="confirm-yes">${confirmLabel}</button></div></div>`);
+    const done = v => { closeModal(); resolve(v); };
+    $("#confirm-yes").addEventListener("click", () => done(true));
+    $("#confirm-no").addEventListener("click", () => done(false));
+    document.querySelectorAll("#modal-root [data-close-modal]").forEach(el => el.addEventListener("click", () => resolve(false), { once: true }));
+  });
+}
+/** Résumé du prochain départ d'un vol pour « Mes offres ». */
+function flightSummary(o) {
+  const covering = (o.availabilities || []).find(p => o.departureDateTime && p.startAt <= o.departureDateTime && p.endAt >= (o.arrivalDateTime || o.departureDateTime));
+  const when = o.departureDateTime ? new Date(o.departureDateTime).toLocaleString("fr-FR", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "date à définir";
+  const seats = covering ? `${covering.capacity} place${covering.capacity > 1 ? "s" : ""} restante${covering.capacity > 1 ? "s" : ""}` : "aucun siège en vente";
+  return `${o.flightNumber ? esc(o.flightNumber) + " · " : ""}${when}<small class="block text-[11px] text-atlas-muted">${seats}${o.roundTrip ? " · aller-retour" : ""}</small>`;
+}
+async function renderFlightInventory() {
+  pageContent.innerHTML = `${pageHeader("Gestion", "Vols & sièges", "Chaque départ à venir avec ses sièges vendus et restants. Ajustez les sièges mis en vente sans repasser par le formulaire.")}
+    <div id="flight-seats"><div class="card py-12 text-center text-[13px] text-atlas-muted">Chargement…</div></div>`;
+  try {
+    const [data] = await Promise.all([api.get("/api/stats/supplier/flights"), loadOffers()]);
+    const legs = data.upcoming || [];
+    const when = v => new Date(v).toLocaleString("fr-FR", { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+    $("#flight-seats").innerHTML = `<div class="rc-kpis">
+        <div><span>Départs à venir</span><strong>${data.departures}</strong><small>tronçons aller et retour</small></div>
+        <div><span>Sièges vendus</span><strong>${data.seatsSold}</strong><small>sur ${data.seatsOffered} mis en vente</small></div>
+        <div><span>Sièges restants</span><strong>${Math.max(0, data.seatsOffered - data.seatsSold)}</strong><small>à vendre</small></div>
+        <div><span>Taux de remplissage</span><strong>${new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 }).format(Number(data.loadFactor || 0))} %</strong><small>tous départs confondus</small></div></div>
+      <section class="card p-5">${legs.length ? `<div class="table-wrap"><table class="data-table fs-table"><thead><tr><th>Vol</th><th>Tronçon</th><th>Départ</th><th>Trajet</th><th>Vendus</th><th>Restants</th><th>Remplissage</th><th>Actions</th></tr></thead><tbody>${legs.map(l => {
+        const total = l.sold + l.remaining, pct = total ? Math.round(l.sold * 100 / total) : 0;
+        return `<tr><td><strong>${esc(l.flightNumber || "—")}</strong><small class="block text-[11px] text-atlas-muted">${esc(l.title)}</small></td><td>${badge(l.leg, l.leg === "Aller" ? "info" : "neutral")}</td><td>${when(l.departureAt)}</td><td>${esc(l.route)}</td><td><strong>${l.sold}</strong></td><td>${l.remaining <= 5 ? `<strong class="text-red-700">${l.remaining}</strong>` : l.remaining}</td>
+          <td><div class="fs-meter"><span style="width:${pct}%"></span></div><small class="text-[11px] text-atlas-muted">${pct} %</small></td>
+          <td><div class="rc-actions"><button type="button" class="btn btn-ghost btn-sm" data-seats="${l.offerId}" data-leg="${l.leg}" data-remaining="${l.remaining}">${icon("pencil")} Sièges</button><button type="button" class="btn btn-ghost btn-sm" data-passengers-offer="${l.offerId}">${icon("users")} Passagers</button></div></td></tr>`;
+      }).join("")}</tbody></table></div>` : `<p class="rc-empty">Aucun départ à venir. Créez un vol ou dupliquez un vol existant pour une nouvelle date.</p>`}</section>`;
+    document.querySelectorAll("[data-seats]").forEach(b => b.addEventListener("click", () => openSeatsEditor(Number(b.dataset.seats), b.dataset.leg, Number(b.dataset.remaining))));
+    lucide.createIcons();
+  } catch (err) { $("#flight-seats").innerHTML = `<div class="card py-10 text-center text-[13px] text-red-600">${esc(err.message)}</div>`; }
+}
+/** Ajuster les sièges restants d'un tronçon ; enregistre l'offre complète (périodes conservées par identifiant). */
+function openSeatsEditor(offerId, leg, remaining) {
+  showModal(`Sièges à vendre · ${esc(leg)}`, `<form id="seats-form" class="space-y-4">
+    <label class="field"><span class="mb-1 block text-[12px] font-semibold">Sièges encore à vendre</span><input type="number" name="seats" class="control w-full" min="0" max="900" value="${remaining}" required></label>
+    <p class="text-[12px] text-atlas-muted">Les sièges déjà vendus ne sont pas comptés ici : ils restent attribués aux passagers.</p>
+    <p class="form-error text-[12px] text-red-600" role="alert"></p>
+    <div class="flex justify-end gap-2"><button type="button" class="btn btn-ghost" data-close-modal>Annuler</button><button type="submit" class="btn btn-primary">${icon("check")} Enregistrer</button></div></form>`);
+  $("#seats-form").addEventListener("submit", async e => {
+    e.preventDefault();
+    const seats = Number(e.target.elements.seats.value), err = e.target.querySelector(".form-error");
+    if (!Number.isInteger(seats) || seats < 0 || seats > 900) { err.textContent = "Indiquez un nombre de sièges entre 0 et 900."; return; }
+    const btn = e.target.querySelector('[type="submit"]'); btn.disabled = true;
+    const previous = { draft: state.offerDraft, editing: state.editingId };
+    try {
+      const offer = await api.get(`/api/offers/${offerId}`);
+      state.offerDraft = draftFromOffer(offer);
+      if (leg === "Retour") state.offerDraft.flightReturnSeats = seats; else state.offerDraft.flightSeats = seats;
+      if (!state.offerDraft.flightReturnSeats && state.offerDraft.roundTrip) state.offerDraft.flightReturnSeats = state.offerDraft.flightSeats;
+      await api.put(`/api/offers/${offerId}`, buildPayload());
+      closeModal(); toast("Sièges mis à jour", `${seats} siège${seats > 1 ? "s" : ""} à vendre sur ce tronçon.`);
+      renderFlightInventory();
+    } catch (ex) { err.textContent = ex.message; btn.disabled = false; }
+    finally { state.offerDraft = previous.draft; state.editingId = previous.editing; }
+  });
+}
+
+/* ---- Vols : périodes générées à partir des horaires, duplication, liste des passagers ---- */
+/** Périodes envoyées pour un vol : une par tronçon (aller, retour), bornée par les horaires ; les autres périodes existantes sont conservées. */
+function flightPeriods(d) {
+  const round = d.roundTrip === true || d.roundTrip === "true";
+  const ids = d.flightPeriodIds || {};
+  const legs = [{ id: ids.out ?? null, startAt: d.departureDateTime, endAt: d.arrivalDateTime, capacity: Number(d.flightSeats) }];
+  if (round) legs.push({ id: ids.back ?? null, startAt: d.returnDepartureDateTime, endAt: d.returnArrivalDateTime, capacity: Number(d.flightReturnSeats) });
+  const used = new Set(legs.map(l => l.id).filter(Boolean));
+  const overlaps = p => legs.some(l => p.startAt < l.endAt && p.endAt > l.startAt);
+  const others = (d.availabilities || []).filter(p => p.id && !used.has(p.id) && p.startAt && p.endAt && !overlaps(p))
+    .map(p => ({ id: p.id, startAt: p.startAt, endAt: p.endAt, capacity: Number(p.capacity) }));
+  return [...others, ...legs];
+}
+const CANCELLATION_OPTIONS = [["", "Règle Atlas Voyage (48 h avant)"], [24, "Gratuite jusqu’à 24 h avant"], [72, "Gratuite jusqu’à 3 jours avant"], [168, "Gratuite jusqu’à 7 jours avant"], [-1, "Non annulable"]];
+const cancellationField = () => bound("Annulation par le client", "freeCancellationHours", { kind: "select", options: CANCELLATION_OPTIONS, classes: "col-span-2" });
+function shiftDateTime(value, days) {
+  if (!value) return value;
+  const d = new Date(value.slice(0, 16));
+  d.setDate(d.getDate() + days);
+  const pad = n => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+/** Brouillon d'un vol décalé de N jours (copie, sans identifiants de périodes). */
+function shiftedFlightDraft(offer, days) {
+  const draft = draftFromOffer(offer);
+  ["departureDateTime", "arrivalDateTime", "returnDepartureDateTime", "returnArrivalDateTime"].forEach(k => { draft[k] = shiftDateTime((draft[k] || "").slice(0, 16), days); });
+  draft.availabilities = [];
+  draft.flightPeriodIds = { out: null, back: null };
+  draft.departureSelected = true;
+  draft.translations = { en: { title: "", description: "" }, ar: { title: "", description: "" } };
+  draft.activeTransTab = "fr";
+  return draft;
+}
+/** Dupliquer un vol : une nouvelle date (vérifiée dans le formulaire) ou une série de dates créées directement. */
+async function openDuplicateFlight(id) {
+  const offer = await api.get(`/api/offers/${id}`);
+  const current = (offer.departureDateTime || "").slice(0, 10);
+  const days = ["lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim."];
+  showModal("Dupliquer le vol", `<form id="duplicate-form" class="space-y-4">
+    <p class="text-[13px] text-atlas-muted">${esc(offer.title)}${offer.flightNumber ? " · " + esc(offer.flightNumber) : ""} — départ actuel : <strong>${current ? new Date(current + "T00:00:00").toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" }) : "—"}</strong></p>
+    <fieldset class="nights-choice"><label><input type="radio" name="mode" value="one" checked> Une nouvelle date</label><label><input type="radio" name="mode" value="series"> Une série (vol régulier)</label></fieldset>
+    <div data-mode="one"><label class="field"><span class="mb-1 block text-[12px] font-semibold">Nouvelle date de départ</span><input type="date" name="date" class="control w-full" min="${isoDate(0)}"></label>
+      <p class="mt-2 text-[12px] text-atlas-muted">Le nouveau vol s’ouvre dans le formulaire : vérifiez-le puis enregistrez-le.</p></div>
+    <div data-mode="series" hidden>
+      <div class="grid grid-cols-2 gap-3"><label class="field"><span class="mb-1 block text-[12px] font-semibold">Du</span><input type="date" name="from" class="control w-full" min="${isoDate(0)}"></label><label class="field"><span class="mb-1 block text-[12px] font-semibold">Au (inclus)</span><input type="date" name="to" class="control w-full" min="${isoDate(0)}"></label></div>
+      <div class="series-days mt-3">${days.map((d, i) => `<label><input type="checkbox" name="weekday" value="${(i + 1) % 7}"> ${d}</label>`).join("")}</div>
+      <p class="mt-2 text-[12px] text-atlas-muted">Un vol est créé pour chaque jour coché de la période (60 au maximum), avec les mêmes horaires, prix et sièges.</p></div>
+    <p class="form-error text-[12px] text-red-600" role="alert"></p>
+    <div class="flex justify-end gap-2"><button type="button" class="btn btn-ghost" data-close-modal>Annuler</button><button type="submit" class="btn btn-primary">${icon("copy")} <span>Préparer le nouveau vol</span></button></div></form>`);
+  const form = $("#duplicate-form"), err = form.querySelector(".form-error");
+  form.querySelectorAll('[name="mode"]').forEach(r => r.addEventListener("change", () => {
+    const series = form.elements.mode.value === "series";
+    form.querySelector('[data-mode="one"]').hidden = series; form.querySelector('[data-mode="series"]').hidden = !series;
+    form.querySelector('[type="submit"] span').textContent = series ? "Créer les vols" : "Préparer le nouveau vol";
+  }));
+  form.addEventListener("submit", async e => {
+    e.preventDefault(); err.textContent = "";
+    if (!current) { err.textContent = "Ce vol n’a pas de date de départ."; return; }
+    const shift = date => Math.round((new Date(date + "T00:00:00") - new Date(current + "T00:00:00")) / 86400000);
+    if (form.elements.mode.value === "one") {
+      const date = form.elements.date.value;
+      if (!date) { err.textContent = "Choisissez une date de départ."; return; }
+      state.editingId = null; state.offerDraft = shiftedFlightDraft(offer, shift(date)); state.offerStep = 4;
+      closeModal(); toast("Vol dupliqué", "Vérifiez le nouveau vol puis enregistrez-le."); navigate("new-offer");
+      return;
+    }
+    const from = form.elements.from.value, to = form.elements.to.value;
+    const weekdays = [...form.querySelectorAll('[name="weekday"]:checked')].map(c => Number(c.value));
+    if (!from || !to || to < from) { err.textContent = "Choisissez une période valide."; return; }
+    if (!weekdays.length) { err.textContent = "Cochez au moins un jour de la semaine."; return; }
+    const dates = [];
+    for (let d = new Date(from + "T00:00:00"); d <= new Date(to + "T00:00:00"); d.setDate(d.getDate() + 1)) if (weekdays.includes(d.getDay())) dates.push(localIso(d));
+    const fresh = dates.filter(d => d !== current);
+    if (!fresh.length) { err.textContent = "Aucune date ne correspond à ces jours sur cette période."; return; }
+    if (fresh.length > 60) { err.textContent = `${fresh.length} vols : réduisez la période (60 au maximum).`; return; }
+    const btn = form.querySelector('[type="submit"]'); btn.disabled = true;
+    const saved = { draft: state.offerDraft, editing: state.editingId };
+    let created = 0; const failures = [];
+    try {
+      for (const date of fresh) {
+        btn.querySelector("span").textContent = `Création ${created + failures.length + 1} / ${fresh.length}…`;
+        state.editingId = null; state.offerDraft = shiftedFlightDraft(offer, shift(date));
+        try { await api.post("/api/offers", buildPayload()); created++; } catch (ex) { failures.push(`${date} : ${ex.message}`); }
+      }
+    } finally { state.offerDraft = saved.draft; state.editingId = saved.editing; }
+    closeModal();
+    toast(failures.length ? "Série créée en partie" : "Série de vols créée", `${created} vol${created > 1 ? "s" : ""} créé${created > 1 ? "s" : ""}${failures.length ? ` ; ${failures.length} échec(s) : ${failures[0]}` : ""}.`, failures.length ? "error" : "success");
+    await refreshOffers();
+  });
+}
+/** Liste des passagers d'un vol (réservations actives), imprimable. */
+async function openPassengerList(id) {
+  showModal("Liste des passagers", '<div id="manifest" class="py-6 text-center text-[13px] text-atlas-muted">Chargement…</div>');
+  try {
+    const offer = await api.get(`/api/offers/${id}`);
+    const rows = (await flightBookings(id)).filter(b => ["PENDING", "CONFIRMED", "COMPLETED"].includes(b.status)).map(b => ({
+      ref: b.reference, status: b.status, client: b.clientName, phone: "", seats: b.flight.passengers || 1, checkedIn: Boolean(b.checkedInAt),
+      names: b.flight.passengerNames?.length ? b.flight.passengerNames : [`${b.clientName}${b.flight.passengers > 1 ? " (+" + (b.flight.passengers - 1) + ")" : ""}`] }));
+    const total = rows.reduce((n, r) => n + r.seats, 0);
+    const html = `<div class="manifest-head"><div><strong>${esc(offer.title)}</strong><small>${esc(offer.flightNumber || "")} · ${esc(offer.departureAirport || "")} → ${esc(offer.arrivalAirport || "")} · ${offer.departureDateTime ? new Date(offer.departureDateTime).toLocaleString("fr-FR", { dateStyle: "full", timeStyle: "short" }) : ""}</small></div><span class="manifest-count">${total} passager${total > 1 ? "s" : ""}</span></div>
+      ${rows.length ? `<div class="table-wrap"><table class="data-table"><thead><tr><th>Réservation</th><th>Passagers</th><th>Sièges</th><th>Contact</th><th>Statut</th></tr></thead><tbody>${rows.map(r => `<tr><td><strong>${esc(r.ref)}</strong></td><td>${r.names.map(n => esc(n)).join("<br>")}</td><td>${r.seats}</td><td>${esc(r.client)}${r.phone ? `<small class="block text-[11px] text-atlas-muted">${esc(r.phone)}</small>` : ""}</td><td>${r.checkedIn ? badge("Enregistrés", "success") : badge(r.status === "CONFIRMED" ? "Confirmée" : r.status === "PENDING" ? "En attente" : "Terminée", r.status === "PENDING" ? "warning" : "info")}</td></tr>`).join("")}</tbody></table></div>` : '<p class="rounded-lg bg-slate-50 p-6 text-center text-[13px] text-atlas-muted">Aucun passager pour ce vol pour le moment.</p>'}
+      <div class="mt-4 flex justify-end"><button type="button" class="btn btn-ghost" id="print-manifest">${icon("printer")} Imprimer</button></div>`;
+    $("#manifest").outerHTML = `<div id="manifest-body">${html}</div>`;
+    $("#print-manifest").addEventListener("click", () => {
+      const w = window.open("", "_blank", "width=900,height=700");
+      if (!w) return;
+      w.document.write(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Passagers ${esc(offer.flightNumber || offer.title)}</title><style>body{font:13px Arial,sans-serif;color:#0f1b3d;margin:24px}table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border-bottom:1px solid #e3e8f0;padding:8px;text-align:left;vertical-align:top}th{background:#0b2e6b;color:#fff;font-size:11px;text-transform:uppercase}small{color:#667085}.manifest-head{display:flex;justify-content:space-between}button{display:none}</style></head><body><h2>Liste des passagers</h2>${$("#manifest-body").innerHTML}</body></html>`);
+      w.document.close(); w.focus(); w.print();
+    });
+    lucide.createIcons();
+  } catch (err) { const m = $("#manifest"); if (m) m.innerHTML = `<span class="text-red-600">${esc(err.message)}</span>`; }
+}
+
 function newDraft(type = "HOTEL") {
   type = state.supplier?.supplierCategory || type;
   return {
@@ -270,7 +461,15 @@ function draftFromOffer(o) {
   draft.dropoffSelected = Boolean(o.dropoffLocation);
   draft.dropoffLocations = o.dropoffLocations?.length ? [...o.dropoffLocations] : (o.dropoffLocation ? [o.dropoffLocation] : [""]);
   draft.dropoffSelections = draft.dropoffLocations.map(Boolean);
-  draft.availabilities = (o.availabilities?.length ? o.availabilities : [{ startAt: "", endAt: "", capacity: 1 }]).map(a => ({ startAt: a.startAt?.slice(0,16) || "", endAt: a.endAt?.slice(0,16) || "", capacity: a.capacity ?? 1 }));
+  draft.availabilities = (o.availabilities?.length ? o.availabilities : [{ startAt: "", endAt: "", capacity: 1 }]).map(a => ({ id: a.id, startAt: a.startAt?.slice(0,16) || "", endAt: a.endAt?.slice(0,16) || "", capacity: a.capacity ?? 1 }));
+  if (o.type === "FLIGHT") {
+    const covering = at => at && draft.availabilities.find(p => p.startAt && p.startAt <= at.slice(0, 16) && p.endAt >= at.slice(0, 16));
+    const out = covering(o.departureDateTime), back = o.roundTrip ? covering(o.returnDepartureDateTime) : null;
+    draft.flightSeats = out ? out.capacity : "";
+    draft.flightReturnSeats = back ? back.capacity : "";
+    draft.flightPeriodIds = { out: out?.id ?? null, back: back?.id ?? null };
+    draft.stops = o.stops ?? 0;
+  }
   if (o.roomTypes?.length) {
     draft.roomTypes = o.roomTypes.map(rt => ({
       id: rt.id,
@@ -312,6 +511,8 @@ async function startEditOffer(id, step = 1) {
   state.editingId = id;
   state.offerStep = step;
   state.offerDraft = draftFromOffer(offer);
+  state.originalSchedule = offer.type === "FLIGHT" ? flightScheduleOf(offer) : null;
+  state.originalActive = offer.active !== false;
   state.offerDraft.activeTransTab = "fr";
   state.offerDraft.translations = {
     en: { title: "", description: "" },
@@ -342,7 +543,9 @@ function buildPayload() {
   });
   NUMERIC_FIELDS.forEach(k => { if (payload[k] != null) payload[k] = Number(payload[k]); });
   payload.images = d.images.map(s => s.trim()).filter(Boolean);
-  payload.availabilities = d.availabilities.map(a => ({ startAt: a.startAt, endAt: a.endAt, capacity: Number(a.capacity) }));
+  payload.availabilities = d.availabilities.map(a => ({ id: a.id ?? null, startAt: a.startAt, endAt: a.endAt, capacity: Number(a.capacity) }));
+  if (d.type === "FLIGHT") payload.availabilities = flightPeriods(d);
+  delete payload.flightSeats; delete payload.flightReturnSeats; delete payload.flightPeriodIds;
   payload.stock = 0;
   payload.roundTrip = d.roundTrip === true || d.roundTrip === "true";
   payload.supplierId = state.supplier.id;
@@ -453,6 +656,12 @@ function validateStep(step) {
   }
   if (step === 4) {
     if (blank("basePrice") || Number(d.basePrice) < 0) return "Indiquez un prix de base valide.";
+    if (d.type === "FLIGHT") {
+      const seats = v => Number.isInteger(Number(v)) && Number(v) >= 1 && Number(v) <= 900;
+      if (!seats(d.flightSeats)) return "Indiquez le nombre de sièges à vendre sur le vol aller (entre 1 et 900).";
+      if ((d.roundTrip === true || d.roundTrip === "true") && !seats(d.flightReturnSeats)) return "Indiquez le nombre de sièges à vendre sur le vol retour.";
+      return null;
+    }
     if (!d.availabilities.length) return "Ajoutez au moins une période de disponibilité.";
     for (const p of d.availabilities) {
       if (!p.startAt || !p.endAt || p.endAt <= p.startAt) return "Chaque période doit avoir une date de fin postérieure au début.";
@@ -475,6 +684,16 @@ async function submitOffer() {
     await ensureSupplier();
     const payload = buildPayload();
     const editing = Boolean(state.editingId);
+    if (editing && state.offerDraft.type === "FLIGHT") {
+      const rescheduled = state.originalSchedule && flightScheduleOf(state.offerDraft) !== state.originalSchedule;
+      const withdrawn = state.originalActive && state.offerDraft.active === false;
+      if (rescheduled || withdrawn) {
+        const passengers = await activePassengers(state.editingId);
+        if (passengers > 0 && !(await confirmModal(withdrawn ? "Retirer un vol déjà vendu ?" : "Changer l’horaire d’un vol vendu ?",
+          `<strong>${passengers} passager${passengers > 1 ? "s ont" : " a"} réservé ce vol.</strong> ${withdrawn ? "Ils seront prévenus que le vol n’est plus proposé." : "Ils recevront une notification avec le nouvel horaire."} Le support Atlas Voyage les accompagnera en cas de report ou de remboursement.`,
+          withdrawn ? "Retirer et prévenir les passagers" : "Enregistrer et prévenir les passagers"))) { submit.disabled = false; return; }
+      }
+    }
     let saved;
     if (editing) saved = await api.put(`/api/offers/${state.editingId}`, payload);
     else saved = await api.post("/api/offers", payload);
@@ -636,7 +855,7 @@ function updateOfferPreview() {
 function renderOfferForm() {
   offerUploader?.destroy();offerUploader=null;
   const editing = Boolean(state.editingId);
-  const steps = [singleSpecialty() ? "Informations générales" : "Type & informations", "Détails spécifiques", "Images", "Tarif & disponibilités"];
+  const steps = [singleSpecialty() ? "Informations générales" : "Type & informations", "Détails spécifiques", "Images", state.offerDraft?.type === "FLIGHT" ? "Tarif & sièges" : "Tarif & disponibilités"];
   pageContent.innerHTML = `
     ${pageHeader("Mes offres", editing ? "Modifier l’offre" : "Créer une nouvelle offre", "Complétez les informations ci-dessous : elles sont enregistrées en base de données.")}
     <div class="card offer-progress mb-4">${steps.map((s,i) => `<div class="step ${state.offerStep === i+1 ? "active" : ""} ${state.offerStep > i+1 ? "done" : ""}"><span class="step-number">${state.offerStep > i+1 ? icon("check") : i+1}</span><span class="step-text"><strong>${s}</strong><small>Étape ${i+1}</small></span>${i<3?'<i class="step-line"></i>':""}</div>`).join("")}</div>
@@ -699,9 +918,27 @@ function offerStepContent() {
       ${switchRow("Offre active", "L’offre sera visible dans le catalogue.", d.active, "active")}
     </div>`;
   }
+  if (d.type === "FLIGHT") {
+    const round = d.roundTrip === true || d.roundTrip === "true";
+    return `
+    ${formHeader("04", "Tarif et sièges", "Prix d’un billet et nombre de sièges mis en vente sur ce vol.")}
+    <div class="mt-6 grid grid-cols-2 gap-4">
+      ${bound("Prix adulte · 12 ans et + (MAD)", "basePrice", { kind: "number", placeholder: "890", classes: "col-span-2" })}
+      ${bound("Prix enfant · 2 à 11 ans (MAD)", "childPrice", { kind: "number", placeholder: "Vide = prix adulte" })}
+      ${bound("Prix bébé · moins de 2 ans (MAD)", "infantPrice", { kind: "number", placeholder: "Vide = gratuit" })}
+      ${bound(round ? "Sièges à vendre · aller" : "Sièges à vendre", "flightSeats", { kind: "number", placeholder: "120" })}
+      ${round ? bound("Sièges à vendre · retour", "flightReturnSeats", { kind: "number", placeholder: "120" }) : ""}
+      ${cancellationField()}
+    </div>
+    <p class="mt-3 rounded-lg bg-blue-50 p-3 text-[12px] text-blue-800">${icon("info")} Adultes et enfants occupent chacun un siège ; un bébé voyage sur les genoux d’un adulte, sans siège. Les places restantes diminuent automatiquement à chaque réservation.</p>
+    <div class="mt-5 divide-y divide-atlas-border border-y border-atlas-border">
+      ${switchRow("Autoriser le paiement à l’arrivée", "Le voyageur pourra régler à l’enregistrement.", d.allowsPayOnArrival, "allowsPayOnArrival")}
+      ${switchRow("Offre active", "Le vol sera visible dans le catalogue.", d.active, "active")}
+    </div>`;
+  }
   return `
     ${formHeader("04", "Tarif et disponibilités", "Définissez les périodes pendant lesquelles cette prestation peut être réservée.")}
-    <div class="mt-6 grid grid-cols-2 gap-4">${bound("Prix de base (MAD)", "basePrice", { kind: "number", placeholder: "890", classes: "col-span-2" })}</div>
+    <div class="mt-6 grid grid-cols-2 gap-4">${bound("Prix de base (MAD)", "basePrice", { kind: "number", placeholder: "890", classes: "col-span-2" })}${cancellationField()}</div>
     <div class="mt-5"><div class="mb-3 flex items-center justify-between"><div><strong class="text-[13px]">Calendrier de disponibilité</strong><p class="mt-1 text-[12px] text-atlas-muted">La capacité correspond aux chambres, places ou véhicules disponibles sur cette période.</p></div><button type="button" class="btn btn-secondary" id="add-availability">${icon("plus")} Ajouter une période</button></div><div id="availability-list" class="space-y-3">${availabilityFields()}</div></div>
     <div class="mt-5 divide-y divide-atlas-border border-y border-atlas-border">
       ${switchRow("Autoriser le paiement à l’arrivée", "Le voyageur pourra régler directement sur place.", d.allowsPayOnArrival, "allowsPayOnArrival")}
@@ -800,6 +1037,8 @@ function specificFields(type) {
     case "FLIGHT": return [
       bound("Type de trajet", "roundTrip", { kind: "select", options: [["false", "Aller simple"], ["true", "Aller-retour"]] }),
       bound("Classe de voyage", "cabinClass", { kind: "select", options: [["ECONOMY", "Économique"], ["PREMIUM_ECONOMY", "Économique premium"], ["BUSINESS", "Affaires"], ["FIRST", "Première classe"]] }),
+      bound("Escales", "stops", { kind: "select", options: [[0, "Vol direct"], [1, "1 escale"], [2, "2 escales"], [3, "3 escales"]] }),
+      bound("Bagages inclus", "baggageAllowance", { placeholder: "1 bagage cabine 10 kg + 1 bagage en soute 23 kg" }),
       bound("Compagnie aérienne", "airline", { placeholder: "Royal Air Maroc" }),
       bound("Numéro de vol", "flightNumber", { placeholder: "AT-204" }),
       flightPlaceField("Départ — ville ou aéroport", "departureAirport", "departure", "Casablanca"),
@@ -1187,6 +1426,7 @@ function bindPlanning() {
 
 function renderInventory() {
   if (isHotelOnly()) { state.refreshInventory = null; renderHotelInventory(); return; }
+  if (isFlightOnly()) { state.refreshInventory = null; renderFlightInventory(); return; }
   const cities = [...new Set(state.offers.map(o => o.cityName).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"fr"));
   pageContent.innerHTML = `
     ${pageHeader("Gestion", "Périodes de disponibilité", "Suivez les périodes réservables de toutes vos offres.")}
@@ -1285,6 +1525,10 @@ function navigate(page) {
 document.addEventListener("click", event => {
   if (event.target.closest("#retry-supplier-bootstrap")) { window.location.reload(); return; }
   if (event.target.closest("#supplier-relogin")) { Auth.logout(); return; }
+  const duplicateButton = event.target.closest("[data-duplicate-offer]");
+  if (duplicateButton) { openDuplicateFlight(Number(duplicateButton.dataset.duplicateOffer)); return; }
+  const passengersButton = event.target.closest("[data-passengers-offer]");
+  if (passengersButton) { openPassengerList(Number(passengersButton.dataset.passengersOffer)); return; }
   const pageButton = event.target.closest("[data-page]");
   if (pageButton) { if (pageButton.dataset.page === "new-offer") startNewOffer(); navigate(pageButton.dataset.page); return; }
   const viewButton = event.target.closest(".offer-view");
@@ -1561,6 +1805,10 @@ document.addEventListener("click", async event => {
   const toggle = target.closest("[data-toggle-offer]");
   if (toggle) {
     const offer = find(toggle.dataset.toggleOffer);
+    if (offer.type === "FLIGHT" && offer.active) {
+      const passengers = await activePassengers(offer.id).catch(() => 0);
+      if (passengers > 0 && !(await confirmModal("Retirer un vol déjà vendu ?", `<strong>${passengers} passager${passengers > 1 ? "s ont" : " a"} réservé « ${esc(offer.title)} ».</strong> Ils seront prévenus que le vol n’est plus proposé.`, "Retirer et prévenir les passagers"))) return;
+    }
     await guarded(async () => {
       await saveOffer(offer, { active: !offer.active });
       await refreshOffers();
@@ -1671,6 +1919,7 @@ if (window.I18n) {
     if (!state.supplier.supplierCategory) throw new Error("Aucune spécialité n’est affectée à ce fournisseur. Affectez-lui une catégorie depuis l’administration.");
     window.AtlasSupplierCategory = state.supplier.supplierCategory; // lu par BookingsUI (vue hôtelière)
     document.querySelectorAll("[data-hotel-only]").forEach(el => { el.hidden = state.supplier.supplierCategory !== "HOTEL"; });
+    if (state.supplier.supplierCategory === "FLIGHT") { const inv = document.querySelector('#sidebar-nav [data-page="inventory"] span'); if (inv) inv.textContent = "Vols & sièges"; }
     showSupplierIdentity();
     if (state.supplier.supplierCategory && state.offerDraft) state.offerDraft.type = state.supplier.supplierCategory;
     navigate(requestedPage in supplierPages ? requestedPage : "dashboard");

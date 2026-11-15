@@ -38,6 +38,10 @@ public abstract class Offer {
     private Integer stock;
 
     private Boolean allowsPayOnArrival = false;
+    /** Annulation gratuite par le client jusqu'à N heures avant le service ; null = règle de la plateforme, -1 = non annulable. */
+    private Integer freeCancellationHours;
+    public Integer getFreeCancellationHours() { return freeCancellationHours; }
+    public void setFreeCancellationHours(Integer freeCancellationHours) { this.freeCancellationHours = freeCancellationHours; }
 
     private Boolean active = true;
 

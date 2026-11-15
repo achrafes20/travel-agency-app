@@ -154,7 +154,8 @@ class BookingIntegrationTest {
   Flight f=tx(()->{Flight flight=new Flight();flight.setDepartureDateTime(LocalDateTime.parse("2026-11-10T09:00"));flight.setArrivalDateTime(LocalDateTime.parse("2026-11-10T10:00"));flight.setReturnDepartureDateTime(LocalDateTime.parse("2026-11-12T16:00"));flight.setReturnArrivalDateTime(LocalDateTime.parse("2026-11-12T17:00"));flight.setRoundTrip(true);flight.setCabinClass("BUSINESS");
    offer(flight,supplier,800d,4);flight.setAvailabilities(List.of(new OfferAvailability(LocalDateTime.parse("2026-11-10T07:00"),LocalDateTime.parse("2026-11-10T12:00"),4),new OfferAvailability(LocalDateTime.parse("2026-11-12T14:00"),LocalDateTime.parse("2026-11-12T20:00"),4)));return (Flight)offers.saveAndFlush(flight);});
   line(client,f,1,"{\"startDate\":\"2026-11-10\",\"endDate\":\"2026-11-12\",\"trip\":\"round\",\"cabinClass\":\"BUSINESS\",\"passengers\":2}");
-  var b=create(PaymentMethod.ONLINE);tx(()->{assertTrue(offers.findById(f.getId()).orElseThrow().getAvailabilities().stream().allMatch(a->a.getCapacity()==3));return null;});
+  var b=create(PaymentMethod.ONLINE);assertEquals(new BigDecimal("1600.00"),b.total(),"Deux passagers : deux fois le prix du billet");
+  tx(()->{assertTrue(offers.findById(f.getId()).orElseThrow().getAvailabilities().stream().allMatch(a->a.getCapacity()==2),"Un siège par passager sur l'aller et le retour");return null;});
   service.cancel(client.getId(),b.id(),null);tx(()->{assertTrue(offers.findById(f.getId()).orElseThrow().getAvailabilities().stream().allMatch(a->a.getCapacity()==4));return null;});
  }
  @Test void flightWrongClassRejected(){

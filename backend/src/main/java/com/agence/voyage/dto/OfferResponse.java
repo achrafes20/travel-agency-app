@@ -60,6 +60,12 @@ public class OfferResponse {
     }
 
     private Boolean allowsPayOnArrival;
+    private Integer freeCancellationHours;
+    private Double childPrice;
+    private Double infantPrice;
+    public Integer getFreeCancellationHours() { return freeCancellationHours; }
+    public Double getChildPrice() { return childPrice; }
+    public Double getInfantPrice() { return infantPrice; }
 
     private Boolean active;
 
@@ -115,6 +121,8 @@ public class OfferResponse {
     private LocalDateTime returnDepartureDateTime;
     private LocalDateTime returnArrivalDateTime;
     private String cabinClass;
+    private String baggageAllowance;
+    private Integer stops;
 
     private Integer stars;
 
@@ -236,6 +244,7 @@ public class OfferResponse {
         r.availableNow = Boolean.TRUE.equals(offer.getActive()) && current != null;
         if (next != null) { r.nextAvailabilityStart=next.getStartAt(); r.nextAvailabilityEnd=next.getEndAt(); r.availableCapacity=next.getCapacity(); }
         r.allowsPayOnArrival = offer.getAllowsPayOnArrival();
+        r.freeCancellationHours = offer.getFreeCancellationHours();
         r.active = offer.getActive();
         r.averageRating = offer.getAverageRating() != null ? offer.getAverageRating() : 0.0;
         r.reviewCount = offer.getReviewCount() != null ? offer.getReviewCount() : 0;
@@ -269,6 +278,10 @@ public class OfferResponse {
             r.returnDepartureDateTime = f.getReturnDepartureDateTime();
             r.returnArrivalDateTime = f.getReturnArrivalDateTime();
             r.cabinClass = f.getCabinClass();
+            r.baggageAllowance = f.getBaggageAllowance();
+            r.childPrice = f.getChildPrice();
+            r.infantPrice = f.getInfantPrice();
+            r.stops = f.getStops() == null ? 0 : f.getStops();
         } else if (offer instanceof Hotel h) {
             r.type = OfferType.HOTEL;
             r.stars = h.getStars();
@@ -507,6 +520,8 @@ public class OfferResponse {
     public Boolean getRoundTrip() { return roundTrip; }
     public LocalDateTime getReturnDepartureDateTime() { return returnDepartureDateTime; }
     public LocalDateTime getReturnArrivalDateTime() { return returnArrivalDateTime; }
+    public String getBaggageAllowance() { return baggageAllowance; }
+    public Integer getStops() { return stops; }
     public String getCabinClass() { return cabinClass; }
 
     public Integer getStars() {

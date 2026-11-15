@@ -76,6 +76,14 @@ public interface BookingItemRepository extends JpaRepository<BookingItem, Long> 
     """)
     List<BookingItem> findSupplierHotelStays(@Param("supplierId") Long supplierId, @Param("from") LocalDate from, @Param("to") LocalDate to);
 
+    /** Clients ayant une réservation en attente ou confirmée sur cette offre (avertissement d'un changement de vol). */
+    @Query("""
+        SELECT DISTINCT b.client.id FROM BookingItem bi JOIN bi.booking b
+        WHERE bi.offer.id = :offerId
+          AND b.status IN (com.agence.voyage.entity.BookingStatus.PENDING, com.agence.voyage.entity.BookingStatus.CONFIRMED)
+    """)
+    List<Long> activeClientIdsForOffer(@Param("offerId") Long offerId);
+
     /** Vrai si au moins une réservation (quel que soit son statut) référence ce type de chambre. */
     boolean existsByHotelRoomTypeId(Long roomTypeId);
 }

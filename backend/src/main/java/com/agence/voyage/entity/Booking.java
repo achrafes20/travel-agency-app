@@ -62,6 +62,10 @@ public class Booking {
     private LocalDateTime checkedInAt;
     /** Client non présenté : la réservation est annulée et les nuits sont remises en vente. */
     private LocalDateTime noShowAt;
+    /** Horaire du vol modifié après la réservation : le client peut accepter ou annuler sans frais. */
+    private LocalDateTime scheduleChangedAt;
+    public LocalDateTime getScheduleChangedAt() { return scheduleChangedAt; }
+    public void setScheduleChangedAt(LocalDateTime value) { this.scheduleChangedAt = value; }
     @Version
     private Long version;
     @OneToMany(mappedBy="booking", cascade=CascadeType.ALL, orphanRemoval=true) @OrderBy("id")

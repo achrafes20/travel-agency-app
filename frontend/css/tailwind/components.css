@@ -477,3 +477,53 @@ table.rc-table td:last-child { @apply text-right; }
 .result-side .price-unit { @apply block text-right text-[12px] text-atlas-muted; }
 .result-side .stay-estimate { @apply mt-1 block text-right text-[12px] text-atlas-muted; }
 .result-side .stay-estimate strong { @apply text-atlas-ink; }
+
+/* Fiche vol : itinéraire, informations, passagers et total */
+.itinerary { @apply my-4 grid gap-3; }
+.itinerary-leg { @apply rounded-2xl border border-atlas-border bg-white p-4; }
+.itinerary-label { @apply mb-2 inline-block rounded-full bg-brand-50 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-brand-700; }
+.itinerary-times { @apply grid items-center gap-3; grid-template-columns: auto 1fr auto; }
+.itinerary-times strong { @apply block text-[24px] font-bold text-atlas-ink; }
+.itinerary-times span { @apply text-[12px] font-semibold text-atlas-muted; }
+.itinerary-times > div:last-child { @apply text-right; }
+.itinerary-line { @apply grid justify-items-center gap-1 text-[11px] text-atlas-muted; }
+.itinerary-line i { @apply block h-px w-full bg-slate-300; }
+.itinerary-date { @apply mt-2 block text-[12px] capitalize text-atlas-muted; }
+.flight-info { @apply my-4 grid gap-3; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.flight-info > div { @apply rounded-xl bg-slate-50 p-3; }
+.flight-info span { @apply block text-[11px] font-semibold uppercase tracking-wide text-atlas-muted; }
+.flight-info strong { @apply mt-1 block text-[13px] text-atlas-ink; }
+.passenger-names { @apply grid gap-2; }
+.passenger-names label { @apply text-[12px]; }
+.flight-total { @apply my-3 rounded-xl bg-brand-50 px-3 py-2 text-[13px] text-brand-800; }
+.seats-left { @apply text-red-700; }
+.result-facts .fact--warn { @apply bg-red-50 text-red-700; }
+/* Galerie : 1 à 3 photos réelles de l'offre */
+.gallery.gallery--1 { grid-template-columns: 1fr; }
+.gallery.gallery--2 { grid-template-columns: 1fr 1fr; }
+.gallery.gallery--2 img:first-child { grid-row: span 2; }
+.gallery.gallery--2 img:last-child { grid-row: span 2; }
+/* Fournisseur : liste des passagers */
+.manifest-head { @apply mb-3 flex items-start justify-between gap-3; }
+.manifest-head small { @apply mt-1 block text-[12px] text-atlas-muted; }
+.manifest-count { @apply rounded-full bg-brand-50 px-3 py-1 text-[12px] font-bold text-brand-700; }
+.bk-passengers { @apply mt-1 text-[13px] text-atlas-ink; }
+.bk-passengers span { @apply mr-2 text-[11px] font-semibold uppercase tracking-wide text-atlas-muted; }
+/* Compagnie aérienne : remplissage par départ, noms des passagers dans le tableau */
+.fs-meter { @apply mb-1 h-1.5 w-24 overflow-hidden rounded-full bg-slate-100; }
+.fs-meter > span { @apply block h-full rounded-full bg-brand-600; }
+.bk-table-wrap td.bk-wrap-cell { white-space: normal; min-width: 11rem; }
+
+/* Vols : passagers par catégorie, changement d'horaire, série */
+.pax-counters { @apply my-2 grid grid-cols-3 gap-2; }
+.pax-counters label { @apply text-[12px] font-semibold; }
+.pax-counters small { @apply block text-[10.5px] font-normal text-atlas-muted; }
+.pax-card { @apply m-0 grid gap-2 rounded-xl border border-atlas-border p-3; }
+.pax-card legend { @apply px-1 text-[12px] font-bold text-atlas-ink; }
+.pax-row { @apply grid gap-2; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
+.pax-row label { @apply text-[11px] font-semibold text-atlas-muted; }
+.bk-schedule-change { @apply mb-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-[13px] text-amber-900; }
+.bk-schedule-change strong:first-child { @apply flex items-center gap-2 text-[14px]; }
+.bk-schedule-change .bk-actions { @apply my-2; }
+.series-days { @apply flex flex-wrap gap-3 text-[13px]; }
+.series-days label { @apply flex items-center gap-1; }

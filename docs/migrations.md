@@ -21,8 +21,10 @@ Flyway valide leurs checksums ; ne pas utiliser repair pour masquer une divergen
 
 ## Suivi de l'arrivée des clients (scripts manuels)
 
-`scripts/migrations/V10__booking_arrival_tracking.sql` ajoute `bookings.checked_in_at` et `bookings.no_show_at`.
+`scripts/migrations/V17__booking_arrival_tracking.sql` ajoute `bookings.checked_in_at` et `bookings.no_show_at`.
 En dev, Hibernate `update` crée ces colonnes ; en prod (`validate`), appliquer le script avant de déployer.
+`scripts/migrations/V19__flight_fares_cancellation_schedule_change.sql` ajoute les tarifs enfant / bébé, le délai d'annulation par offre et `bookings.schedule_changed_at`.
+`scripts/migrations/V18__flight_baggage_and_stops.sql` ajoute `offers.baggage_allowance` et `offers.stops` (vols), selon la même procédure.
 
 ## Base vide
 

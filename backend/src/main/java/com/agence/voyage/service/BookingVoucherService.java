@@ -147,9 +147,18 @@ public class BookingVoucherService {
      if(i.roomTypeName()!=null&&!i.title().contains(i.roomTypeName()))details.add(i.roomTypeName());
      dates.add("Arrivée  "+DAY.format(i.checkInDate()));dates.add("Départ   "+DAY.format(i.checkOutDate()));dates.add(plural(i.nights(),"nuit"));
     }else{
-     details.add("Quantité : "+i.quantity());
-     if(i.serviceStartAt()!=null)dates.add("Du "+STAMP.format(i.serviceStartAt()));
-     if(i.serviceEndAt()!=null)dates.add("au "+STAMP.format(i.serviceEndAt()));
+     if("FLIGHT".equals(i.offerType())){
+      // Vol : passagers nommés, horaires de départ et d’arrivée
+      details.add(plural(i.quantity(),"passager"));
+      List<String> names=passengerNames(i.travelCriteria());
+      for(String n:names)details.add("•  "+n);
+      if(i.serviceStartAt()!=null)dates.add("Départ  "+STAMP.format(i.serviceStartAt()));
+      if(i.serviceEndAt()!=null)dates.add("Arrivée "+STAMP.format(i.serviceEndAt()));
+     }else{
+      details.add(("EXCURSION".equals(i.offerType())?"Participants : ":"Quantité : ")+i.quantity());
+      if(i.serviceStartAt()!=null)dates.add("Du "+STAMP.format(i.serviceStartAt()));
+      if(i.serviceEndAt()!=null)dates.add("au "+STAMP.format(i.serviceEndAt()));
+     }
     }
     float rowH=Math.max(title.size()*13+details.size()*11.5f,dates.size()*12)+18;
     if(y-rowH<70){newPage(false);tableHeader(c1,c2,cRight,tw);zebra=false;}
@@ -217,7 +226,7 @@ public class BookingVoucherService {
    text(regular,9,MUTED,tx,top-28,"Code de vérification : "+code);
    float ty=top-48;
    for(String c:List.of(
-     "Annulation gratuite jusqu'à "+properties.cancellationDeadlineHours()+" h avant le début du service, depuis votre espace client.",
+     b.cancellationHours()<0?"Réservation non annulable (conditions de l'offre).":"Annulation gratuite jusqu'à "+b.cancellationHours()+" h avant le début du service, depuis votre espace client.",
      "Munissez-vous d'une pièce d'identité au nom du voyageur principal.",
      "Mode démonstration : les paiements en ligne sont simulés, sans débit réel.")){
     for(String l:wrap("•  "+c,regular,8.5f,tw)){text(regular,8.5f,INK,tx,ty,l);ty-=11;}
@@ -265,6 +274,21 @@ public class BookingVoucherService {
  }
  private static String stamp(LocalDateTime t){return t==null?"-":STAMP.format(t.atZone(ZoneOffset.UTC).withZoneSameInstant(ZoneId.of("Africa/Casablanca")));}
  private static String method(PaymentMethod m){return m==null?"-":m==PaymentMethod.PAY_ON_ARRIVAL||m==PaymentMethod.CASH_ON_ARRIVAL?"paiement à l'arrivée":m==PaymentMethod.CARD?"carte bancaire":"paiement en ligne";}
+ /** Noms des passagers enregistrés dans les critères d’une ligne de vol. */
+ private static List<String> passengerNames(String criteria){
+  List<String> out=new ArrayList<>();
+  try{com.fasterxml.jackson.databind.JsonNode root=new com.fasterxml.jackson.databind.ObjectMapper().readTree(criteria==null?"{}":criteria);
+   com.fasterxml.jackson.databind.JsonNode details=root.path("passengerDetails");
+   if(details.isArray()&&details.size()>0){
+    Map<String,String> cat=Map.of("ADULT","adulte","CHILD","enfant","INFANT","bébé");
+    details.forEach(p->{String name=p.path("name").asText("");if(name.isBlank())return;
+     String birth=p.path("birthDate").asText("");
+     out.add(name+" ("+cat.getOrDefault(p.path("category").asText("ADULT"),"adulte")+(birth.length()<10?"":", né(e) le "+birth.substring(8,10)+"/"+birth.substring(5,7)+"/"+birth.substring(0,4))+")");});
+   }else{com.fasterxml.jackson.databind.JsonNode n=root.path("passengerNames");
+    if(n.isArray())n.forEach(x->{if(x.isTextual()&&!x.asText().isBlank())out.add(x.asText());});}
+  }catch(Exception ignored){}
+  return out;
+ }
  private static String plural(Integer n,String word){int v=n==null?1:n;return v+" "+word+(v>1?"s":"");}
  private static String guests(Integer a,Integer c){
   List<String> p=new ArrayList<>();if(a!=null&&a>0)p.add(plural(a,"adulte"));if(c!=null&&c>0)p.add(plural(c,"enfant"));return p.isEmpty()?"-":String.join(", ",p);

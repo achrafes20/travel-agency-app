@@ -169,6 +169,12 @@ function normalizeOffer(offer) {
     rating: "9,0",
     price: Number(offer.basePrice) || 0,
     img: publicOfferImage(offer.images?.find(Boolean), offer),
+    images: (offer.images || []).filter(Boolean).map((path) => publicOfferImage(path, offer)),
+    baggageAllowance: offer.baggageAllowance || "",
+    childPrice: offer.childPrice ?? null,
+    infantPrice: offer.infantPrice ?? null,
+    freeCancellationHours: offer.freeCancellationHours ?? null,
+    stops: Number(offer.stops) || 0,
     desc: offer.description || "Découvrez cette expérience sélectionnée par Atlas Voyage.",
     availabilities: offer.availabilities || [],
     availableNow: Boolean(offer.availableNow),
@@ -270,7 +276,7 @@ function availableFor(offer, start, end) {
     });
   }
   if (!start) return offer.availabilities.some(p => new Date(p.endAt) > new Date());
-  if (offer.type === "Vol") {
+  if (offer.type === "Vols") {
     const coversDay = day => offer.availabilities.some(p => p.startAt.slice(0,10) <= day && p.endAt.slice(0,10) >= day && p.capacity > 0);
     return coversDay(start) && (!end || end === start || coversDay(end));
   }
@@ -609,8 +615,8 @@ const VERTICALS = {
     sorts: [["relevant", "Pertinence"], ["price", "Prix croissant"], ["duration", "Durée la plus courte"], ["rating_desc", "Mieux notées"]] },
 };
 const ALL_SORTS = [["relevant", "Pertinence"], ["price", "Prix croissant"], ["price_desc", "Prix décroissant"], ["rating_desc", "Mieux notés"]];
-/** Le prix catalogue est facturé une fois par réservation, sauf l'hôtel (par nuit et par chambre). */
-const PRICE_UNIT = { "Hôtels & Riads": "/ nuit", "Vols": "par réservation", "Location de voiture": "par location", "Taxi/Transferts": "par trajet", "Excursions": "par réservation" };
+/** Unité de facturation : hôtel par nuit et chambre, vol par passager, excursion par personne, voiture et transfert par réservation. */
+const PRICE_UNIT = { "Hôtels & Riads": "/ nuit", "Vols": "par passager", "Location de voiture": "par location", "Taxi/Transferts": "par trajet", "Excursions": "par personne" };
 const hhmm = (v) => (v && v.length >= 16 ? v.slice(11, 16) : "");
 const dayLabel = (v) => (v ? new Date(v.slice(0, 10) + "T00:00:00").toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" }) : "");
 function flightMinutes(d) {
@@ -624,7 +630,7 @@ function resultFacts(d) {
   if (d.type === "Vols") {
     const leg = (dep, arr, a, b) => `<div class="flight-leg"><strong>${hhmm(dep) || "--:--"}</strong><span>${esc(a || "")}</span><i aria-hidden="true">→</i><strong>${hhmm(arr) || "--:--"}</strong><span>${esc(b || "")}</span><small>${dayLabel(dep)}</small></div>`;
     return `<div class="result-facts result-facts--flight">${leg(d.departureDateTime, d.arrivalDateTime, d.departureAirport, d.arrivalAirport)}${d.roundTrip ? leg(d.returnDepartureDateTime, d.returnArrivalDateTime, d.arrivalAirport, d.departureAirport) : ""}
-      <div class="facts-line">${[d.airline && chip(d.airline + (d.flightNumber ? " · " + d.flightNumber : ""), "plane"), durationText(flightMinutes(d)) && chip(durationText(flightMinutes(d)), "clock"), chip(d.roundTrip ? "Aller-retour" : "Aller simple"), chip(({ ECONOMY: "Économique", BUSINESS: "Affaires", FIRST: "Première" })[d.cabinClass] || d.cabinClass)].filter(Boolean).join("")}</div></div>`;
+      <div class="facts-line">${[d.airline && chip(d.airline + (d.flightNumber ? " · " + d.flightNumber : ""), "plane"), durationText(flightMinutes(d)) && chip(durationText(flightMinutes(d)), "clock"), chip(d.stops ? d.stops + " escale" + (d.stops > 1 ? "s" : "") : "Direct"), chip(d.roundTrip ? "Aller-retour" : "Aller simple"), chip(({ ECONOMY: "Économique", PREMIUM_ECONOMY: "Économique premium", BUSINESS: "Affaires", FIRST: "Première" })[d.cabinClass] || d.cabinClass), /soute/i.test(d.baggageAllowance) && chip("Bagage en soute inclus", "suitcase"), d.availableCapacity > 0 && d.availableCapacity <= 9 && `<span class="fact fact--warn">Plus que ${d.availableCapacity} place${d.availableCapacity > 1 ? "s" : ""}</span>`].filter(Boolean).join("")}</div></div>`;
   }
   if (d.type === "Location de voiture") {
     return `<div class="result-facts"><div class="facts-line">${[d.transmission && chip(({ AUTOMATIC: "Automatique", MANUAL: "Manuelle" })[d.transmission] || d.transmission, "settings"), d.seats && chip(d.seats + " places", "users"), d.pickupLocation && chip("Prise en charge : " + d.pickupLocation, "pin"), d.allowsDifferentDropoff && chip("Restitution dans une autre ville")].filter(Boolean).join("")}</div></div>`;
@@ -678,9 +684,18 @@ function resultCard(d) {
   return `<article class="result-card" data-id="${encodeURIComponent(d.id)}"><div class="result-media">${favHeart(d.id)}<img src="${esc(d.img)}" alt="${esc(d.title)}" loading="lazy"></div><div class="result-main"><div class="result-badges">${catBadge}${payBadge}</div><h3>${esc(d.title)}</h3>${d.type === "Vols" ? "" : `<p>${icon("pin")} ${esc(d.city)}${d.district && ["Hôtels & Riads", "Location de voiture"].includes(d.type) && d.district !== d.pickupLocation ? ` · ${esc(d.district)}` : ""} ${d.stars ? `&nbsp;·&nbsp; ${"★".repeat(d.stars)}` : ""}</p>`}${ratingHtml}${resultFacts(d)}<p class="description">${esc(d.desc)}</p></div><div class="result-side"><div><small>${d.type === "Hôtels & Riads" ? "À partir de" : "Prix"}</small><div class="result-price">${money(d.price)}</div>${unit ? `<small class="price-unit">${unit}</small>` : ""}${hotelStayEstimate(d)}</div><a class="btn btn-blue" href="${root}offre.html?id=${encodeURIComponent(d.id)}&${criteria.toString()}">Voir détails</a></div></article>`;
 }
 
+/** Passagers et classe d'une recherche de vol (compatibilité avec l'ancien paramètre « passengers »). */
+function flightPassengersFrom(params) {
+  const legacy = params.get("passengers") || "";
+  const adults = Math.min(9, Math.max(1, Number(params.get("adults")) || (legacy === "business" ? 1 : Number(legacy)) || 1));
+  const children = Math.min(8, Math.max(0, Number(params.get("children")) || 0));
+  const cabin = params.get("cabin") || (legacy === "business" ? "BUSINESS" : "ECONOMY");
+  const infants = Math.min(adults, Math.max(0, Number(params.get("infants")) || 0));
+  return { adults, children, infants, cabin, total: adults + children };
+}
 function flightSearchPanel(params) {
   const today = new Date().toISOString().slice(0, 10);
-  return `<section class="flight-search-hero"><div class="flight-search-copy"><span class="eyebrow">VOLS ATLAS VOYAGE</span><h1>Où voulez-vous partir ?</h1><p>Comparez les vols disponibles et trouvez le trajet qui vous convient.</p><form id="flight-search-form" action="${root}catalogue.html" method="GET"><input type="hidden" name="type" value="Vols"><input type="hidden" name="flightSearch" value="1"><div class="flight-trip-type"><label><input type="radio" name="trip" value="round" ${params.get("trip") !== "oneway" ? "checked" : ""}> Aller-retour</label><label><input type="radio" name="trip" value="oneway" ${params.get("trip") === "oneway" ? "checked" : ""}> Aller simple</label></div><div class="flight-search-row"><label class="flight-place"><span>Départ</span><input id="flight-from" name="from" value="${esc(params.get("from") || "")}" placeholder="Ville ou aéroport (ex. CMN)" required autocomplete="off"></label><button type="button" id="swap-flight-places" class="flight-swap" aria-label="Inverser le départ et la destination">⇄</button><label class="flight-place"><span>Destination</span><input id="flight-to" name="to" value="${esc(params.get("to") || "")}" placeholder="Où allez-vous ?" required autocomplete="off"></label><label><span>Aller</span><input id="flight-depart" name="flightDepart" type="date" min="${today}" value="${esc(params.get("flightDepart") || "")}" required></label><label id="flight-return-wrap"><span>Retour</span><input id="flight-return" name="flightReturn" type="date" min="${today}" value="${esc(params.get("flightReturn") || "")}"></label><label><span>Voyageurs & classe</span><select name="passengers"><option value="1" ${params.get("passengers") === "1" ? "selected" : ""}>1 adulte, Économique</option><option value="2" ${!params.get("passengers") || params.get("passengers") === "2" ? "selected" : ""}>2 adultes, Économique</option><option value="3" ${params.get("passengers") === "3" ? "selected" : ""}>3 adultes, Économique</option><option value="business" ${params.get("passengers") === "business" ? "selected" : ""}>1 adulte, Affaires</option></select></label><button class="btn btn-yellow" type="submit">${icon("search")} Rechercher</button></div></form></div><div class="flight-visual" aria-hidden="true"><div class="flight-photo flight-photo-main"></div><div class="flight-photo flight-photo-top"></div><div class="flight-photo flight-photo-bottom"></div></div></section>`;
+  return `<section class="flight-search-hero"><div class="flight-search-copy"><span class="eyebrow">VOLS ATLAS VOYAGE</span><h1>Où voulez-vous partir ?</h1><p>Comparez les vols disponibles et trouvez le trajet qui vous convient.</p><form id="flight-search-form" action="${root}catalogue.html" method="GET"><input type="hidden" name="type" value="Vols"><input type="hidden" name="flightSearch" value="1"><div class="flight-trip-type"><label><input type="radio" name="trip" value="oneway" ${params.get("trip") !== "round" ? "checked" : ""}> Aller simple</label><label><input type="radio" name="trip" value="round" ${params.get("trip") === "round" ? "checked" : ""}> Aller-retour</label></div><div class="flight-search-row"><label class="flight-place"><span>Départ</span><input id="flight-from" name="from" value="${esc(params.get("from") || "")}" placeholder="Ville ou aéroport (ex. CMN)" required autocomplete="off"></label><button type="button" id="swap-flight-places" class="flight-swap" aria-label="Inverser le départ et la destination">⇄</button><label class="flight-place"><span>Destination</span><input id="flight-to" name="to" value="${esc(params.get("to") || "")}" placeholder="Où allez-vous ?" required autocomplete="off"></label><label><span>Aller</span><input id="flight-depart" name="flightDepart" type="date" min="${today}" value="${esc(params.get("flightDepart") || "")}" required></label><label id="flight-return-wrap"><span>Retour</span><input id="flight-return" name="flightReturn" type="date" min="${today}" value="${esc(params.get("flightReturn") || "")}"></label>${(() => { const q = flightPassengersFrom(params); const opts = (from, to, v, unit) => Array.from({ length: to - from + 1 }, (_, k) => from + k).map(n => `<option value="${n}" ${n === v ? "selected" : ""}>${n} ${unit}${n > 1 ? "s" : ""}</option>`).join(""); return `<label><span>Adultes</span><select name="adults">${opts(1, 9, q.adults, "adulte")}</select></label><label><span>Enfants</span><select name="children">${opts(0, 8, q.children, "enfant")}</select></label><label><span>Bébés</span><select name="infants">${opts(0, 9, q.infants, "bébé")}</select></label><label><span>Classe</span><select name="cabin">${[["ECONOMY", "Économique"], ["PREMIUM_ECONOMY", "Économique premium"], ["BUSINESS", "Affaires"], ["FIRST", "Première"]].map(([v, l]) => `<option value="${v}" ${v === q.cabin ? "selected" : ""}>${l}</option>`).join("")}</select></label>`; })()}<button class="btn btn-yellow" type="submit">${icon("search")} Rechercher</button></div></form></div><div class="flight-visual" aria-hidden="true"><div class="flight-photo flight-photo-main"></div><div class="flight-photo flight-photo-top"></div><div class="flight-photo flight-photo-bottom"></div></div></section>`;
 }
 
 function bindFlightSearch() {
@@ -1336,10 +1351,8 @@ function catalogue() {
       const to = (p.get("to") || "").toLowerCase();
       const departDate = p.get("flightDepart") || "";
       const returnDate = p.get("flightReturn") || "";
-      const wantsRoundTrip = p.get("trip") !== "oneway";
-      const passengerChoice = p.get("passengers") || "2";
-      const passengers = Number.parseInt(passengerChoice, 10) || 1;
-      const wantedClass = passengerChoice.includes("business") ? "BUSINESS" : "ECONOMY";
+      const wantsRoundTrip = p.get("trip") === "round";
+      const { total: passengers, cabin: wantedClass } = flightPassengersFrom(p);
       list = list.filter((d) => {
         const titleParts = d.title.split(/[-→]/);
         const routeStart = `${d.departureAirport} ${titleParts[0] || ""}`.toLowerCase();
@@ -1610,6 +1623,109 @@ async function addItem(d, dates, extraPayload = {}) {
   }
   throw new Error("Connectez-vous avec un compte client pour réserver.");
 }
+/* ---- Fiche d'un vol : itinéraire, passagers (noms), places restantes et total ---- */
+/** Politique d'annulation lisible : null = règle de la plateforme, -1 = non annulable. */
+function cancellationText(hours, moment = "service") {
+  if (hours === -1) return "Non annulable : aucun remboursement après réservation.";
+  if (hours == null) return `Annulation gratuite selon les conditions Atlas Voyage (jusqu’à 48 h avant le ${moment}).`;
+  if (hours === 0) return `Annulation gratuite jusqu’au ${moment}.`;
+  return hours % 24 === 0 ? `Annulation gratuite jusqu’à ${hours / 24} jour${hours / 24 > 1 ? "s" : ""} avant le ${moment}.` : `Annulation gratuite jusqu’à ${hours} h avant le ${moment}.`;
+}
+function flightDetailSetup(d) {
+  const cabin = { ECONOMY: "Économique", PREMIUM_ECONOMY: "Économique premium", BUSINESS: "Affaires", FIRST: "Première" }[d.cabinClass] || d.cabinClass;
+  const stopsLabel = !d.stops ? "Vol direct" : `${d.stops} escale${d.stops > 1 ? "s" : ""}`;
+  const legCard = (label, dep, arr, a, b) => !dep ? "" : `<div class="itinerary-leg"><span class="itinerary-label">${label}</span>
+    <div class="itinerary-times"><div><strong>${hhmm(dep)}</strong><span>${esc(a)}</span></div>
+      <div class="itinerary-line"><small>${durationText(Math.round((new Date(arr) - new Date(dep)) / 60000))}</small><i></i><small>${stopsLabel}</small></div>
+      <div><strong>${hhmm(arr)}</strong><span>${esc(b)}</span></div></div>
+    <small class="itinerary-date">${new Date(dep).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</small></div>`;
+  const intro = document.querySelector(".page-intro > p");
+  if (intro) intro.innerHTML = `${icon("plane")} ${esc(d.departureAirport)} → ${esc(d.arrivalAirport)} · ${d.roundTrip ? "Aller-retour" : "Aller simple"}`;
+  const crumb = document.querySelector(".page-intro .breadcrumb");
+  if (crumb) crumb.innerHTML = `<a href="${root}accueil.html">Accueil</a> / <a href="${root}catalogue.html?type=Vols">Vols</a> / ${esc(d.flightNumber || d.title)}`;
+  const copy = document.querySelector(".detail-copy");
+  if (copy) copy.innerHTML = `<h2>Votre vol</h2>
+    <div class="itinerary">${legCard("Aller", d.departureDateTime, d.arrivalDateTime, d.departureAirport, d.arrivalAirport)}${d.roundTrip ? legCard("Retour", d.returnDepartureDateTime, d.returnArrivalDateTime, d.arrivalAirport, d.departureAirport) : ""}</div>
+    <div class="flight-info">
+      <div><span>Compagnie</span><strong>${esc(d.airline || "—")}</strong></div>
+      <div><span>Numéro de vol</span><strong>${esc(d.flightNumber || "—")}</strong></div>
+      <div><span>Classe</span><strong>${esc(cabin)}</strong></div>
+      <div><span>Bagages inclus</span><strong>${esc(d.baggageAllowance || "Bagage cabine uniquement")}</strong></div>
+    </div>
+    <p>${esc(d.desc)}</p>
+    <div class="amenities"><span>✓ Un siège par adulte ou enfant (bébé sur les genoux)</span><span>✓ Assistance locale</span>${d.allowsPayOnArrival ? "<span>✓ Paiement à l’enregistrement</span>" : ""}<span>✓ Opéré par ${esc(d.supplierName)}</span></div>`;
+
+  // Encadré de réservation : dates fixées par le vol, passagers et leurs noms, total
+  const box = document.querySelector(".booking-box");
+  const start = document.getElementById("start-date"), end = document.getElementById("end-date");
+  start.value = (d.departureDateTime || "").slice(0, 10);
+  end.value = d.roundTrip ? (d.returnDepartureDateTime || "").slice(0, 10) : "";
+  [start, end].forEach(input => { input.type = "hidden"; document.querySelector(`label[for="${input.id}"]`)?.remove(); });
+  const seatsLeft = Math.max(0, d.availableCapacity || 0);
+  const maxSeats = Math.max(1, Math.min(9, seatsLeft || 9));
+  const travelers = document.getElementById("booking-travelers");
+  travelers.type = "hidden";
+  document.querySelector('label[for="booking-travelers"]')?.remove();
+  const priceLabel = box.querySelector("p");
+  if (priceLabel) priceLabel.textContent = "Prix par adulte";
+  const priceEl = document.getElementById("box-total-price");
+  priceEl.textContent = money(d.price);
+  const childFare = d.childPrice != null ? d.childPrice : d.price, infantFare = d.infantPrice != null ? d.infantPrice : 0;
+  const note = box.querySelector(".price-note");
+  if (note) note.innerHTML = `${seatsLeft ? (seatsLeft <= 9 ? `<strong class="seats-left">Plus que ${seatsLeft} place${seatsLeft > 1 ? "s" : ""}</strong>` : `${seatsLeft} places disponibles`) : '<strong class="seats-left">Complet</strong>'}<br>Enfant (2–11 ans) : ${money(childFare)} · Bébé (− 2 ans, sans siège) : ${infantFare ? money(infantFare) : "gratuit"}<br>${esc(cancellationText(d.freeCancellationHours, "départ"))}`;
+  const departureDay = (d.departureDateTime || "").slice(0, 10);
+  const q = new URLSearchParams(location.search);
+  const initial = { adults: Math.max(1, Number(q.get("adults")) || Number(travelers.value) || 1), children: Number(q.get("children")) || 0, infants: Number(q.get("infants")) || 0 };
+  const counters = document.createElement("div"); counters.className = "pax-counters";
+  const opts = (from, to, v) => Array.from({ length: to - from + 1 }, (_, k) => from + k).map(n => `<option value="${n}" ${n === v ? "selected" : ""}>${n}</option>`).join("");
+  counters.innerHTML = `<label>Adultes<small>12 ans et +</small><select id="pax-adults">${opts(1, 9, Math.min(9, initial.adults))}</select></label>
+    <label>Enfants<small>2 à 11 ans</small><select id="pax-children">${opts(0, 8, Math.min(8, initial.children))}</select></label>
+    <label>Bébés<small>− 2 ans</small><select id="pax-infants">${opts(0, 9, Math.min(9, initial.infants))}</select></label>`;
+  const list = document.createElement("div"); list.id = "passenger-names"; list.className = "passenger-names";
+  const total = document.createElement("p"); total.id = "flight-total"; total.className = "flight-total";
+  travelers.insertAdjacentElement("afterend", counters);
+  counters.insertAdjacentElement("afterend", list);
+  list.insertAdjacentElement("afterend", total);
+  const CATEGORY = { ADULT: "Adulte", CHILD: "Enfant", INFANT: "Bébé" };
+  const read = () => ({ adults: Number(document.getElementById("pax-adults").value), children: Number(document.getElementById("pax-children").value), infants: Number(document.getElementById("pax-infants").value) });
+  function render() {
+    const p = read(), seats = p.adults + p.children;
+    const previous = [...list.querySelectorAll(".pax-card")].map(c => ({ name: c.querySelector(".passenger-name").value, birth: c.querySelector(".passenger-birth").value, doc: c.querySelector(".passenger-doc")?.value || "" }));
+    const cats = [...Array(p.adults).fill("ADULT"), ...Array(p.children).fill("CHILD"), ...Array(p.infants).fill("INFANT")];
+    list.innerHTML = cats.map((c, i) => `<fieldset class="pax-card" data-category="${c}"><legend>Passager ${i + 1} · ${CATEGORY[c]}</legend>
+      <input class="passenger-name" autocomplete="off" placeholder="Nom et prénom (comme sur la pièce d’identité)" value="${esc(previous[i]?.name || "")}">
+      <div class="pax-row"><label>Date de naissance<input type="date" class="passenger-birth" max="${departureDay}" value="${esc(previous[i]?.birth || "")}"></label>
+      ${c === "ADULT" ? `<label>N° de pièce d’identité<input class="passenger-doc" placeholder="CIN ou passeport" value="${esc(previous[i]?.doc || "")}"></label>` : ""}</div></fieldset>`).join("");
+    travelers.value = seats;
+    const amount = p.adults * d.price + p.children * childFare + p.infants * infantFare;
+    const problem = seats > maxSeats ? `Il reste ${seatsLeft} siège${seatsLeft > 1 ? "s" : ""} : réduisez le nombre d’adultes ou d’enfants.` : p.infants > p.adults ? "Un bébé voyage sur les genoux d’un adulte : un bébé au plus par adulte." : "";
+    total.innerHTML = problem ? `<span class="seats-left">${problem}</span>` : `${[p.adults && `${p.adults} adulte${p.adults > 1 ? "s" : ""}`, p.children && `${p.children} enfant${p.children > 1 ? "s" : ""}`, p.infants && `${p.infants} bébé${p.infants > 1 ? "s" : ""}`].filter(Boolean).join(", ")} : <strong>${money(amount)}</strong>`;
+    ["add-cart", "book-now"].forEach(id => { const b = document.getElementById(id); if (b) b.disabled = Boolean(problem) || !seatsLeft; });
+  }
+  counters.addEventListener("change", render);
+  render();
+  /** Passagers saisis et vérifiés (âge au jour du départ). */
+  window.__flightPassengers = () => {
+    const p = read();
+    const ageAt = birth => { const b = new Date(birth + "T00:00:00"), dep = new Date(departureDay + "T00:00:00"); let a = dep.getFullYear() - b.getFullYear(); if (dep < new Date(dep.getFullYear(), b.getMonth(), b.getDate())) a--; return a; };
+    const details = [];
+    for (const card of list.querySelectorAll(".pax-card")) {
+      const category = card.dataset.category, name = card.querySelector(".passenger-name").value.trim(), birthDate = card.querySelector(".passenger-birth").value, documentNumber = card.querySelector(".passenger-doc")?.value.trim() || "";
+      const label = card.querySelector("legend").textContent;
+      if (name.length < 3) return { error: `${label} : indiquez le nom et le prénom.` };
+      if (!birthDate) return { error: `${label} : indiquez la date de naissance.` };
+      const age = ageAt(birthDate);
+      if (category === "ADULT" && age < 12) return { error: `${label} : un adulte doit avoir 12 ans ou plus le jour du départ.` };
+      if (category === "CHILD" && (age < 2 || age > 11)) return { error: `${label} : un enfant doit avoir entre 2 et 11 ans le jour du départ.` };
+      if (category === "INFANT" && (age < 0 || age > 1)) return { error: `${label} : un bébé doit avoir moins de 2 ans le jour du départ.` };
+      if (category === "ADULT" && documentNumber.length < 4) return { error: `${label} : indiquez le numéro de la pièce d’identité.` };
+      details.push({ name, category, birthDate, documentNumber: documentNumber || null });
+    }
+    return { ...p, seats: p.adults + p.children, details };
+  };
+  if (!seatsLeft) ["add-cart", "book-now"].forEach(id => { const b = document.getElementById(id); if (b) b.disabled = true; });
+}
+
 function detail() {
   const detailParams = new URLSearchParams(location.search);
   let id = detailParams.get("id"),
@@ -1658,7 +1774,7 @@ function detail() {
   document.title = d.title + " | Atlas Voyage";
   document.getElementById("app").innerHTML =
     header(d.type) +
-    `<main id="main-content"><div class="container"><div class="page-intro"><div class="breadcrumb"><a href="${root}accueil.html">Accueil</a> / <a href="${root}catalogue.html">Offres</a> / ${esc(d.city)}</div><h1>${esc(d.title)}</h1><p>${icon("pin")} ${esc(d.city)}${d.district ? `, ${esc(d.district)}` : ""}${d.stars ? ` · ${"★".repeat(d.stars)}` : ""}</p>${detailFavButton(d.id)}</div><div class="detail-grid"><div><div class="gallery" id="offer-gallery"><img src="${esc(d.img)}" alt="${esc(d.title)}" class="gallery-thumb"><img src="images/fes.jpg" alt="Architecture marocaine" class="gallery-thumb"><img src="images/chefchaouen.jpg" alt="Paysage marocain" class="gallery-thumb"></div><div class="detail-copy"><h2>Votre séjour, notre attention</h2><p>${esc(d.desc)}</p><div class="amenities"><span>✓ Disponibilités vérifiées selon vos dates</span><span>✓ Assistance locale</span>${d.allowsPayOnArrival ? "<span>✓ Paiement à l’arrivée</span>" : ""}<span>✓ Fournisseur : ${esc(d.supplierName)}</span></div>${hotelRoomsMarkup}<h2>Localisation</h2><p>${d.district ? `${esc(d.district)}, ` : ""}${esc(d.city)}, Maroc.</p><div id="offer-map-container" class="av-map-container" style="margin-top:16px;"><div id="offer-map" class="av-map"></div></div></div></div><aside class="panel booking-box">${d.allowsPayOnArrival ? '<span class="badge">✓ Paiement à l’arrivée disponible</span>' : ""}<p style="margin:21px 0 4px;color:var(--muted)">À partir de</p><div class="result-price" id="box-total-price">${money(d.price)}${isHotel ? " / nuit" : ""}</div><p class="price-note">${d.nextAvailabilityStart ? `Prochaine disponibilité : ${new Date(d.nextAvailabilityStart).toLocaleDateString("fr-MA")} au ${new Date(d.nextAvailabilityEnd).toLocaleDateString("fr-MA")}` : "Aucune période disponible"}</p>${isHotel && hotelRoomTypes.length ? `<label for="hotel-room-select">Type de chambre</label><select id="hotel-room-select">${hotelRoomTypes.map(rt => `<option value="${rt.id}">${esc(rt.name)} (${money(rt.pricePerNight)} / nuit)</option>`).join("")}</select><label for="booking-rooms">Nombre de chambres</label><input id="booking-rooms" type="number" min="1" max="10" value="1">` : ""}<label for="start-date">${isHotel ? "Date d’arrivée" : "Date de début"}</label><input id="start-date" type="date"><label for="end-date">${isHotel ? "Date de départ" : "Date de fin"}</label><input id="end-date" type="date"><label for="booking-travelers">${isHotel ? "Adultes" : "Voyageurs / participants"}</label><input id="booking-travelers" type="number" min="1" max="100" value="1">${isHotel ? `<label for="booking-children">Enfants</label><input id="booking-children" type="number" min="0" max="20" value="0"><div id="children-ages-container" style="display:none;margin-top:8px;"></div>` : ""}${d.type === "Location de voiture" ? `<label for="booking-driver-age">Âge du conducteur</label><input id="booking-driver-age" type="number" min="${d.minimumDriverAge}" max="${d.maximumDriverAge}" value="35"><label>Prise en charge<input id="booking-pickup" value="${esc(d.pickupLocation)}" readonly></label><label>Restitution<select id="booking-dropoff"><option value="">Même lieu</option>${d.allowsDifferentDropoff ? d.dropoffLocations.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join("") : ""}</select></label>` : ""}<button class="btn btn-outline" id="add-cart">${icon("cart")} Ajouter au panier</button><button class="btn btn-yellow" id="book-now">Réserver maintenant ${icon("arrow")}</button></aside></div><div id="offer-reviews-section" style="margin-top:48px;"></div></div></main>` +
+    `<main id="main-content"><div class="container"><div class="page-intro"><div class="breadcrumb"><a href="${root}accueil.html">Accueil</a> / <a href="${root}catalogue.html">Offres</a> / ${esc(d.city)}</div><h1>${esc(d.title)}</h1><p>${icon("pin")} ${esc(d.city)}${d.district ? `, ${esc(d.district)}` : ""}${d.stars ? ` · ${"★".repeat(d.stars)}` : ""}</p>${detailFavButton(d.id)}</div><div class="detail-grid"><div>${(() => { const imgs = (d.images && d.images.length ? d.images : [d.img]).slice(0, 3); return `<div class="gallery gallery--${imgs.length}" id="offer-gallery">${imgs.map((src, i) => `<img src="${esc(src)}" alt="${esc(d.title)}${i ? " — photo " + (i + 1) : ""}" class="gallery-thumb">`).join("")}</div>`; })()}<div class="detail-copy"><h2>${isHotel ? "Votre séjour, notre attention" : "À propos de cette offre"}</h2><p>${esc(d.desc)}</p><div class="amenities"><span>✓ Disponibilités vérifiées selon vos dates</span><span>✓ Assistance locale</span>${d.allowsPayOnArrival ? "<span>✓ Paiement à l’arrivée</span>" : ""}<span>✓ Fournisseur : ${esc(d.supplierName)}</span></div>${hotelRoomsMarkup}<h2>Localisation</h2><p>${d.district ? `${esc(d.district)}, ` : ""}${esc(d.city)}, Maroc.</p><div id="offer-map-container" class="av-map-container" style="margin-top:16px;"><div id="offer-map" class="av-map"></div></div></div></div><aside class="panel booking-box">${d.allowsPayOnArrival ? '<span class="badge">✓ Paiement à l’arrivée disponible</span>' : ""}<p style="margin:21px 0 4px;color:var(--muted)">À partir de</p><div class="result-price" id="box-total-price">${money(d.price)}${isHotel ? " / nuit" : ""}</div><p class="price-note">${d.nextAvailabilityStart ? `Prochaine disponibilité : ${new Date(d.nextAvailabilityStart).toLocaleDateString("fr-MA")} au ${new Date(d.nextAvailabilityEnd).toLocaleDateString("fr-MA")}` : "Aucune période disponible"}</p>${isHotel && hotelRoomTypes.length ? `<label for="hotel-room-select">Type de chambre</label><select id="hotel-room-select">${hotelRoomTypes.map(rt => `<option value="${rt.id}">${esc(rt.name)} (${money(rt.pricePerNight)} / nuit)</option>`).join("")}</select><label for="booking-rooms">Nombre de chambres</label><input id="booking-rooms" type="number" min="1" max="10" value="1">` : ""}<label for="start-date">${isHotel ? "Date d’arrivée" : "Date de début"}</label><input id="start-date" type="date"><label for="end-date">${isHotel ? "Date de départ" : "Date de fin"}</label><input id="end-date" type="date"><label for="booking-travelers">${isHotel ? "Adultes" : "Voyageurs / participants"}</label><input id="booking-travelers" type="number" min="1" max="100" value="1">${isHotel ? `<label for="booking-children">Enfants</label><input id="booking-children" type="number" min="0" max="20" value="0"><div id="children-ages-container" style="display:none;margin-top:8px;"></div>` : ""}${d.type === "Location de voiture" ? `<label for="booking-driver-age">Âge du conducteur</label><input id="booking-driver-age" type="number" min="${d.minimumDriverAge}" max="${d.maximumDriverAge}" value="35"><label>Prise en charge<input id="booking-pickup" value="${esc(d.pickupLocation)}" readonly></label><label>Restitution<select id="booking-dropoff"><option value="">Même lieu</option>${d.allowsDifferentDropoff ? d.dropoffLocations.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join("") : ""}</select></label>` : ""}<button class="btn btn-outline" id="add-cart">${icon("cart")} Ajouter au panier</button><button class="btn btn-yellow" id="book-now">Réserver maintenant ${icon("arrow")}</button></aside></div><div id="offer-reviews-section" style="margin-top:48px;"></div></div></main>` +
     footer();
   const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
   const in3Days = new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10);
@@ -1668,7 +1784,7 @@ function detail() {
   const suggestedEnd = detailParams.get("end") || detailParams.get("hotelDeparture") || detailParams.get("flightReturn") ||
     detailParams.get("returnDate") || detailParams.get("taxiReturn")?.slice(0, 10) || (isHotel ? in3Days : "");
   document.getElementById("start-date").value = suggestedStart || d.departureDateTime?.slice(0,10) || "";
-  document.getElementById("booking-travelers").value = Number(detailParams.get("travelers") || detailParams.get("passengers") || detailParams.get("hotelAdults") || detailParams.get("taxiPassengers") || detailParams.get("excursionGuests")) || 1;
+  document.getElementById("booking-travelers").value = (d.type === "Vols" && (detailParams.has("adults") || detailParams.has("passengers")) ? flightPassengersFrom(detailParams).total : 0) || Number(detailParams.get("travelers") || detailParams.get("passengers") || detailParams.get("hotelAdults") || detailParams.get("taxiPassengers") || detailParams.get("excursionGuests")) || 1;
   document.getElementById("end-date").value = suggestedEnd || d.returnDepartureDateTime?.slice(0,10) || "";
   if (isHotel && (detailParams.has("hotelAdults") || detailParams.has("hotelGuests") || detailParams.has("hotelRooms"))) {
     const g = hotelGuestsFrom(detailParams);
@@ -1732,6 +1848,14 @@ function detail() {
       if (!Number.isInteger(travelers) || travelers < 1) { toast("Indiquez un nombre de voyageurs positif."); return; }
 
       let extraPayload = {};
+      if (d.type === "Vols") {
+        const pax = window.__flightPassengers ? window.__flightPassengers() : { error: "Passagers indisponibles." };
+        if (pax.error) { toast(pax.error); return; }
+        Object.assign(criteria, { adults: pax.adults, children: pax.children, infants: pax.infants, passengers: pax.seats, travelers: pax.seats,
+          passengerNames: pax.details.map((p) => p.name), passengerDetails: pax.details });
+        extraPayload = { quantity: pax.seats };
+      }
+      if (d.type === "Excursions") extraPayload = { quantity: travelers };
       if (isHotel && hotelRoomTypes.length) {
         const roomSelect = document.getElementById("hotel-room-select");
         const selectedRoomId = roomSelect ? Number(roomSelect.value) : null;
@@ -1763,6 +1887,8 @@ function detail() {
       toast(error.message);
     }
   }
+  if (d.type === "Vols") flightDetailSetup(d);
+  else if (!isHotel) document.querySelector(".booking-box .price-note")?.insertAdjacentHTML("beforeend", `<br>${esc(cancellationText(d.freeCancellationHours))}`);
   document.getElementById("add-cart").onclick = () => add(false);
   document.getElementById("book-now").onclick = () => add(true);
 
@@ -1916,7 +2042,7 @@ function detail() {
     "Ouarzazate": [30.9335, -6.9370]
   };
   const coords = cityCoords[d.city] || [31.6295, -7.9811];
-  if (window.initOfferMap) {
+  if (window.initOfferMap && document.getElementById("offer-map")) {
     window.initOfferMap("offer-map", {
       lat: coords[0],
       lng: coords[1],
