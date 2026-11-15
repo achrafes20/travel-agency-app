@@ -76,9 +76,21 @@ public class NotificationEventListener {
  }
  @TransactionalEventListener(phase=TransactionPhase.AFTER_COMMIT)
  public void expired(AvailabilityExpiredEvent e){
-  deliver(e.supplierId(),NotificationType.AVAILABILITY_EXPIRED,e.expired()?"Période de disponibilité terminée":"Disponibilité bientôt expirée",
-   e.title()+" — Fin de période : "+e.endAt()+". Vérifiez vos disponibilités.",
-   "?page=inventory","AVAILABILITY",e.availabilityId(),e.eventId());
+  // Libellés adaptés à la spécialité : transporteur (service), loueur (location), autres (disponibilité).
+  OfferType kind=users.findById(e.supplierId()).map(User::getSupplierCategory).orElse(null);
+  String when=e.endAt()==null?"-":e.endAt().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy 'à' HH:mm"));
+  String title,text;
+  if(kind==OfferType.TAXI_TRANSFER){
+   title=e.expired()?"Service terminé":"Fin de service prochaine";
+   text=e.title()+" — Fin de service prévue le "+when+". Ouvrez de nouveaux jours dans « Flotte & planning ».";
+  }else if(kind==OfferType.CAR){
+   title=e.expired()?"Location terminée":"Fin de location prochaine";
+   text=e.title()+" — Location ouverte jusqu'au "+when+". Ouvrez de nouveaux jours dans « Flotte & planning ».";
+  }else{
+   title=e.expired()?"Période de disponibilité terminée":"Disponibilité bientôt expirée";
+   text=e.title()+" — Fin de période : "+when+". Vérifiez vos disponibilités.";
+  }
+  deliver(e.supplierId(),NotificationType.AVAILABILITY_EXPIRED,title,text,"?page=inventory","AVAILABILITY",e.availabilityId(),e.eventId());
  }
  @TransactionalEventListener(phase=TransactionPhase.AFTER_COMMIT)
  public void ticket(TicketRepliedEvent e){

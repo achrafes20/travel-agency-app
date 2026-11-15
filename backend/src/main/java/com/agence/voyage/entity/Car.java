@@ -35,6 +35,38 @@ public class Car extends Offer {
 
     private Integer maximumDriverAge = 75;
 
+    /** Nombre de véhicules identiques proposés (flotte) : plafond de la capacité de chaque période. */
+    private Integer fleetSize = 1;
+
+    /** Citadine, compacte, SUV, monospace, 4x4, utilitaire, luxe. */
+    private String category;
+
+    /** Essence, diesel, hybride, électrique. */
+    private String fuelType;
+
+    private Boolean airConditioning = true;
+
+    private Integer doors;
+
+    /** Nombre de valises. */
+    private Integer luggage;
+
+    /** Kilométrage inclus par jour ; null = illimité. */
+    private Integer mileageLimitKm;
+
+    /** Caution bloquée à la prise en charge (MAD). */
+    private Double depositAmount;
+
+    /** Assurance incluse (texte libre : franchise, tous risques...). */
+    @Column(length = 500)
+    private String insurance;
+
+    /** Durée minimale de location, en jours. */
+    private Integer minimumRentalDays = 1;
+
+    /** Supplément par véhicule pour une restitution dans un autre lieu (MAD). */
+    private Double oneWayFee;
+
     public String getBrand() {
         return brand;
     }
@@ -77,4 +109,26 @@ public class Car extends Offer {
     public void setMinimumDriverAge(Integer minimumDriverAge) { this.minimumDriverAge = minimumDriverAge; }
     public Integer getMaximumDriverAge() { return maximumDriverAge; }
     public void setMaximumDriverAge(Integer maximumDriverAge) { this.maximumDriverAge = maximumDriverAge; }
+    public Integer getFleetSize() { return fleetSize; }
+    public void setFleetSize(Integer fleetSize) { this.fleetSize = fleetSize; }
+    public String getCategory() { return category; }
+    public void setCategory(String category) { this.category = category; }
+    public String getFuelType() { return fuelType; }
+    public void setFuelType(String fuelType) { this.fuelType = fuelType; }
+    public Boolean getAirConditioning() { return airConditioning; }
+    public void setAirConditioning(Boolean airConditioning) { this.airConditioning = airConditioning; }
+    public Integer getDoors() { return doors; }
+    public void setDoors(Integer doors) { this.doors = doors; }
+    public Integer getLuggage() { return luggage; }
+    public void setLuggage(Integer luggage) { this.luggage = luggage; }
+    public Integer getMileageLimitKm() { return mileageLimitKm; }
+    public void setMileageLimitKm(Integer mileageLimitKm) { this.mileageLimitKm = mileageLimitKm; }
+    public Double getDepositAmount() { return depositAmount; }
+    public void setDepositAmount(Double depositAmount) { this.depositAmount = depositAmount; }
+    public String getInsurance() { return insurance; }
+    public void setInsurance(String insurance) { this.insurance = insurance; }
+    public Integer getMinimumRentalDays() { return minimumRentalDays; }
+    public void setMinimumRentalDays(Integer minimumRentalDays) { this.minimumRentalDays = minimumRentalDays; }
+    public Double getOneWayFee() { return oneWayFee; }
+    public void setOneWayFee(Double oneWayFee) { this.oneWayFee = oneWayFee; }
 }

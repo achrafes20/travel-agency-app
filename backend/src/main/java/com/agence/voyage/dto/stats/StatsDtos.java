@@ -29,7 +29,19 @@ public final class StatsDtos {
   List<PromoWatch> promoCodes,List<Alert> alerts){}
  public record Supplier(String period,LocalDate from,LocalDate to,OffsetDateTime generatedAt,String timezone,String currency,
   String fullName,OfferCounts offers,Kpi bookings,Kpi bookingsThisMonth,Kpi revenue,List<Point> revenueSixMonths,
-  AvailabilityStats availabilityChecks,List<RecentBooking> recentBookings,List<Activity> recentActivity,HotelStats hotel,FlightStats flight){}
+  AvailabilityStats availabilityChecks,List<RecentBooking> recentBookings,List<Activity> recentActivity,HotelStats hotel,FlightStats flight,CarStats car,TaxiStats taxi){}
+ /** Indicateurs d'un transporteur : courses du jour et du lendemain, prochaines courses, utilisation de la flotte (30 jours). */
+ public record TaxiStats(int ridesToday,int ridesTomorrow,int ridesNext7Days,long passengersNext7Days,int fleetSize,int routes,
+  BigDecimal utilizationRate,List<Ride> upcoming,List<DayUtilization> days){}
+ /** Un trajet (aller ou retour) : prise en charge, lieux, passagers, véhicules, vol, statut. */
+ public record Ride(Long bookingId,String reference,String clientName,String title,String leg,LocalDateTime at,String from,String to,
+  int passengers,int vehicles,String flightNumber,String status,boolean pickedUp){}
+ /** Indicateurs d'un loueur de voitures : utilisation de la flotte, revenu par jour loué, départs et retours à venir. */
+ public record CarStats(BigDecimal utilizationRate,long rentalDaysSold,long vehicleDaysOpen,BigDecimal revenuePerRentalDay,
+  int pickupsToday,int returnsToday,int vehicleModels,int fleetSize,List<RentalMove> upcoming,List<DayUtilization> days,List<RentalMove> late){}
+ /** kind : PICKUP (remise du véhicule) ou RETURN (restitution). */
+ public record RentalMove(Long bookingId,String reference,String clientName,String title,String kind,LocalDateTime at,String place,int vehicles){}
+ public record DayUtilization(LocalDate date,long rented,long open){}
  /** Indicateurs d’une compagnie : départs, sièges vendus / offerts et taux de remplissage des 30 prochains jours. */
  public record FlightStats(int departures,long seatsSold,long seatsOffered,BigDecimal loadFactor,List<FlightDeparture> upcoming){}
  public record FlightDeparture(Long offerId,String title,String flightNumber,String leg,LocalDateTime departureAt,String route,long sold,long remaining){}

@@ -46,8 +46,11 @@ public class CartResponse {
         private boolean available;
         private String unavailableReason;
         private String travelCriteria;
+        private Integer rentalDays;
 
-        static Line from(CartItem item) {
+        static Line from(CartItem item) { return from(item, null); }
+
+        static Line from(CartItem item, java.util.function.Function<CartItem, CarLine> cars) {
             Line l = new Line();
             l.id = item.getId();
             l.quantity = item.getQuantity();
@@ -93,6 +96,17 @@ public class CartResponse {
                 l.allowsPayOnArrival = bundle.getOffers().stream().allMatch(o -> Boolean.TRUE.equals(o.getAllowsPayOnArrival()));
                 l.available = allActive && l.stock >= l.quantity;
                 l.unavailableReason = reason(allActive, l.stock, l.quantity);
+            }
+            if (cars != null && item.getOffer() != null && (org.hibernate.Hibernate.unproxy(item.getOffer()) instanceof com.agence.voyage.entity.Car
+                    || org.hibernate.Hibernate.unproxy(item.getOffer()) instanceof com.agence.voyage.entity.TaxiTransfer)) {
+                CarLine car = cars.apply(item);
+                if (car != null) {
+                    l.unitPrice = car.unitPrice();
+                    l.stock = car.stock();
+                    l.rentalDays = car.days() > 0 ? car.days() : null;
+                    l.available = Boolean.TRUE.equals(item.getOffer().getActive()) && car.problem() == null;
+                    l.unavailableReason = !Boolean.TRUE.equals(item.getOffer().getActive()) ? "Cette offre n'est plus disponible" : car.problem();
+                }
             }
             l.lineTotal = money(l.unitPrice * l.quantity);
             if (item.getOffer() != null && org.hibernate.Hibernate.unproxy(item.getOffer()) instanceof com.agence.voyage.entity.Flight flight) {
@@ -174,7 +188,15 @@ public class CartResponse {
         public String getTravelCriteria() {
             return travelCriteria;
         }
+
+        /** Location de voiture : jours facturés. */
+        public Integer getRentalDays() {
+            return rentalDays;
+        }
     }
+
+    /** Location de voiture : prix par véhicule (tous jours), véhicules libres, refus éventuel et jours facturés. */
+    public record CarLine(double unitPrice, int stock, String problem, int days) {}
 
     private static int remainingHotelCapacity(HotelRoomType roomType, java.time.LocalDate checkIn, java.time.LocalDate checkOut) {
         if (roomType == null || checkIn == null || checkOut == null || !checkOut.isAfter(checkIn)) {
@@ -226,9 +248,13 @@ public class CartResponse {
 
     /** @param promoWarning message affiché quand le code du panier vient d'être retiré parce qu'il n'est plus valide */
     public static CartResponse from(Cart cart, String promoWarning) {
+        return from(cart, promoWarning, null);
+    }
+
+    public static CartResponse from(Cart cart, String promoWarning, java.util.function.Function<CartItem, CarLine> cars) {
         CartResponse r = new CartResponse();
         r.id = cart.getId();
-        r.items = cart.getItems().stream().map(Line::from).toList();
+        r.items = cart.getItems().stream().map(i -> Line.from(i, cars)).toList();
         r.itemCount = r.items.stream().mapToInt(Line::getQuantity).sum();
         r.subtotal = money(r.items.stream().mapToDouble(Line::getLineTotal).sum());
         r.hasUnavailableItems = r.items.stream().anyMatch(l -> !l.isAvailable());

@@ -527,3 +527,119 @@ table.rc-table td:last-child { @apply text-right; }
 .bk-schedule-change .bk-actions { @apply my-2; }
 .series-days { @apply flex flex-wrap gap-3 text-[13px]; }
 .series-days label { @apply flex items-center gap-1; }
+
+/* Location de voiture : caractéristiques, conditions, devis au jour, âge du conducteur dans la recherche */
+.car-specs { @apply mb-6 grid gap-2; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.car-spec { @apply rounded-xl border border-atlas-border bg-white px-3 py-2; }
+.car-spec span { @apply block text-[11px] font-semibold uppercase tracking-wide text-atlas-muted; }
+.car-spec strong { @apply text-[14px] text-atlas-ink; }
+.car-conditions { @apply mb-6 grid list-none gap-2 p-0 text-[14px] text-atlas-ink; }
+.car-conditions li { @apply flex items-start gap-2; }
+.car-conditions li .ico { @apply mt-0.5 text-brand-600; }
+.car-quote { @apply my-3 grid gap-1 text-[13px]; }
+.car-quote small { @apply text-atlas-muted; }
+.car-quote__line, .car-quote__total { @apply flex items-center justify-between gap-3; }
+.car-quote__total { @apply mt-1 border-t border-atlas-border pt-2 text-[15px] font-bold text-atlas-ink; }
+.car-quote__problem { @apply m-0 mt-1 rounded-lg bg-red-50 px-3 py-2 text-[12.5px] text-red-700; }
+.car-quote__hint { @apply m-0 mt-1 text-[12px] font-semibold text-amber-700; }
+.booking-box #car-pickup-time, .booking-box #car-return-time { @apply mt-2; }
+.btn:disabled { @apply cursor-not-allowed opacity-60; }
+/* Loueur : planning de la flotte */
+.fleet-kpis { @apply mb-4 grid gap-3; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+.fleet-kpi { @apply flex items-center gap-3 p-4; }
+.fleet-kpi > span { @apply grid h-10 w-10 shrink-0 place-items-center rounded-full bg-brand-50 text-brand-700; }
+.fleet-kpi small { @apply block text-[11px] font-semibold uppercase tracking-wide text-atlas-muted; }
+.fleet-kpi strong { @apply block text-[18px] text-atlas-ink; }
+.fleet-kpi em { @apply block text-[11px] not-italic text-atlas-muted; }
+.occ-cell .fleet-moves { @apply block text-[9.5px] font-bold not-italic text-brand-800; }
+.occ-cell.fleet-special { box-shadow: inset 0 -3px 0 #f5b800; }
+.occ-legend .fleet-legend-price { @apply bg-white text-atlas-ink; box-shadow: inset 0 -3px 0 #f5b800; }
+
+/* Vols : barre de recherche compacte (trajet, lieux, dates, voyageurs et classe) */
+.fs-form { position: relative; max-width: 1180px; }
+.fs-trip { position: relative; display: inline-block; margin-bottom: 10px; }
+.fs-trip > button { display: inline-flex; align-items: center; gap: 6px; border: 0; background: transparent; padding: 4px 2px; color: #fff; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.fs-trip > button .av-icon { font-size: 11px; }
+.fs-menu { position: absolute; z-index: 60; margin-top: 8px; border: 1px solid #e3e8f0; border-radius: 14px; background: #fff; color: #0f1b3d; box-shadow: 0 18px 44px rgba(15, 27, 61, .18); }
+.fs-menu[hidden] { display: none; }
+.fs-trip-menu { left: 0; min-width: 170px; padding: 6px; }
+.fs-trip-menu button { display: block; width: 100%; border: 0; border-radius: 9px; background: transparent; padding: 9px 12px; text-align: left; font: inherit; font-size: 14px; color: #0f1b3d; cursor: pointer; }
+.fs-trip-menu button:hover, .fs-trip-menu button[aria-checked="true"] { background: #eef4ff; color: #0b3a8c; font-weight: 600; }
+.fs-bar { display: flex; align-items: center; gap: 4px; min-height: 64px; padding: 8px; border-radius: 14px; background: #fff; box-shadow: 0 12px 32px rgba(15, 27, 61, .18); }
+.fs-field { display: flex; flex-direction: column; justify-content: center; min-width: 0; padding: 0 14px; }
+.fs-field > span:not(.sr-only) { font-size: 10px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #667085; }
+.fs-field input { width: 100%; min-width: 0; border: 0; outline: 0; background: transparent; padding: 0; color: #0f1b3d; font: inherit; font-size: 15px; }
+.fs-field input::placeholder { color: #667085; }
+.fs-place { flex: 1.3 1 0; flex-direction: row; align-items: center; gap: 10px; height: 48px; }
+.fs-place .av-icon { color: #0b3a8c; font-size: 15px; }
+.fs-swap { flex: none; width: 34px; height: 34px; border: 1px solid #e3e8f0; border-radius: 50%; background: #fff; color: #0b3a8c; font-size: 16px; cursor: pointer; transition: transform .2s, background .2s; }
+.fs-swap:hover { background: #eef4ff; transform: rotate(180deg); }
+.fs-dates { flex: 1.25 1 0; display: flex; align-items: center; min-width: 0; height: 48px; border-left: 1px solid #e3e8f0; }
+.fs-dates .fs-field { flex: 1 1 0; }
+.fs-dash { color: #98a2b3; }
+.fs-dash[hidden], .fs-dates .fs-field[hidden] { display: none; }
+.fs-pax { position: relative; flex: none; }
+.fs-pax-toggle { display: inline-flex; align-items: center; gap: 8px; height: 48px; max-width: 260px; border: 1px solid #d0d7e2; border-radius: 10px; background: #fff; padding: 0 14px; color: #0f1b3d; font: inherit; font-size: 14px; white-space: nowrap; cursor: pointer; }
+.fs-pax-toggle span { overflow: hidden; text-overflow: ellipsis; }
+.fs-pax-toggle .av-icon { color: #0b3a8c; }
+.fs-pax-toggle:hover, .fs-pax-toggle[aria-expanded="true"] { border-color: #0b3a8c; }
+.fs-pax-menu { right: 0; width: 360px; padding: 18px 20px; }
+.fs-pax-menu h4 { margin: 0 0 8px; font-size: 14px; font-weight: 700; color: #0f1b3d; }
+.fs-pax-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 7px 0; font-size: 14px; }
+.fs-pax-row small { color: #667085; font-size: 12.5px; }
+.fs-stepper { display: flex; align-items: center; gap: 12px; }
+.fs-stepper button { width: 28px; height: 28px; border: 1px solid #d0d7e2; border-radius: 8px; background: #fff; color: #0f1b3d; font-size: 16px; line-height: 1; cursor: pointer; }
+.fs-stepper button:hover:not(:disabled) { border-color: #0b3a8c; color: #0b3a8c; }
+.fs-stepper button:disabled { opacity: .35; cursor: not-allowed; }
+.fs-stepper output { min-width: 14px; text-align: center; font-weight: 700; }
+.fs-pax-note { margin: 4px 0 14px; padding-bottom: 14px; border-bottom: 1px solid #e3e8f0; color: #667085; font-size: 12px; }
+.fs-cabins { display: flex; flex-wrap: wrap; gap: 8px; }
+.fs-cabins button { border: 1px solid #d0d7e2; border-radius: 10px; background: #fff; padding: 8px 14px; color: #0f1b3d; font: inherit; font-size: 13.5px; cursor: pointer; }
+.fs-cabins button:hover { border-color: #0b3a8c; }
+.fs-cabins button.active { border-color: #0b3a8c; background: #eef4ff; color: #0b3a8c; font-weight: 700; box-shadow: inset 0 0 0 1px #0b3a8c; }
+.fs-pax-done { display: flex; justify-content: flex-end; margin-top: 14px; }
+.fs-pax-done button { border: 0; border-radius: 9px; background: #0b3a8c; padding: 8px 18px; color: #fff; font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; }
+.fs-submit { flex: none; height: 48px; min-width: 140px; border-radius: 10px; }
+@media (max-width: 960px) {
+  .fs-bar { flex-wrap: wrap; gap: 6px; }
+  .fs-place { flex: 1 1 calc(50% - 30px); border: 1px solid #e3e8f0; border-radius: 10px; }
+  .fs-dates { flex: 1 1 100%; border: 1px solid #e3e8f0; border-radius: 10px; }
+  .fs-pax, .fs-pax-toggle { flex: 1 1 auto; width: 100%; max-width: none; }
+  .fs-submit { flex: 1 1 100%; }
+  .fs-pax-menu { left: 0; right: auto; width: min(360px, calc(100vw - 48px)); }
+}
+@media (max-width: 560px) {
+  .fs-place { flex-basis: 100%; }
+  .fs-swap { margin: -4px auto; transform: rotate(90deg); }
+}
+/* Bandeau vols plus compact ; le menu des voyageurs peut déborder du bandeau */
+.flight-search-hero.flight-search-hero { overflow: visible; z-index: 5; min-height: 0; }
+.flight-search-hero .flight-search-copy { padding-top: 56px; padding-bottom: 44px; }
+.flight-search-hero .flight-search-copy > p { margin-bottom: 22px; }
+.fs-pax-menu { width: 380px; }
+.fs-place { flex: 1 1 0; }
+.fs-dates { flex: 0 0 auto; }
+.fs-dates .fs-field { flex: 0 0 auto; width: 150px; padding: 0 10px; }
+.fs-dates .fs-field input { font-size: 14px; }
+@media (max-width: 960px) { .fs-dates .fs-field { flex: 1 1 0; width: auto; } }
+
+/* Transferts : trajet de la fiche et formulaire de réservation */
+.taxi-route { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-bottom: 14px; padding: 14px 16px; border: 1px solid #e3e8f0; border-radius: 14px; background: #f7f9fd; }
+.taxi-route span { display: inline-flex; align-items: center; gap: 6px; color: #0f1b3d; font-size: 15px; }
+.taxi-route span .av-icon { color: #0b3a8c; }
+.taxi-route i { color: #b97f00; font-style: normal; font-weight: 700; }
+.taxi-route small { margin-left: auto; border-radius: 999px; background: #eef4ff; padding: 3px 10px; color: #0b3a8c; font-size: 12px; font-weight: 700; }
+.taxi-form { display: grid; gap: 4px; margin-bottom: 12px; }
+.taxi-form label small { font-weight: 400; color: #667085; }
+.taxi-form [hidden] { display: none; }
+.taxi-trip-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin: 4px 0 8px; padding: 4px; border-radius: 10px; background: #eef2f7; }
+.taxi-trip-switch label { display: flex; align-items: center; justify-content: center; margin: 0; padding: 7px 8px; border-radius: 8px; font-size: 13px; font-weight: 600; color: #475467; cursor: pointer; }
+.taxi-trip-switch input { position: absolute; opacity: 0; pointer-events: none; }
+.taxi-trip-switch label:has(input:checked) { background: #fff; color: #0b3a8c; box-shadow: 0 1px 4px rgba(15, 27, 61, .12); }
+/* Transferts : même barre compacte que les vols */
+.taxi-search-hero.taxi-search-hero { overflow: visible; z-index: 5; min-height: 0; padding-top: 56px; padding-bottom: 40px; }
+.taxi-search-inner > p { margin-bottom: 22px; }
+.ts-dates .fs-field { width: 196px; }
+.ts-pax-menu { width: 320px; }
+.taxi-search-hero .taxi-benefits { margin-top: 18px; }
+@media (max-width: 960px) { .ts-dates .fs-field { width: auto; } }

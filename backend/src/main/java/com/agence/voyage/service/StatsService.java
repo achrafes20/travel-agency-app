@@ -14,6 +14,12 @@ public class StatsService {
  public StatsService(StatsRepository repository,UserRepository users,StatsAdminCache adminCache,Clock clock){this.repository=repository;this.users=users;this.adminCache=adminCache;this.clock=clock;}
  private HotelStatsCalculator hotelStats;
  private FlightStatsCalculator flightStats;
+ private CarStatsCalculator carStats;
+ private TaxiStatsCalculator taxiStats;
+ @org.springframework.beans.factory.annotation.Autowired(required=false)
+ public void setTaxiStats(TaxiStatsCalculator taxiStats){this.taxiStats=taxiStats;}
+ @org.springframework.beans.factory.annotation.Autowired(required=false)
+ public void setCarStats(CarStatsCalculator carStats){this.carStats=carStats;}
  @org.springframework.beans.factory.annotation.Autowired(required=false)
  public void setFlightStats(FlightStatsCalculator flightStats){this.flightStats=flightStats;}
  @org.springframework.beans.factory.annotation.Autowired(required=false)
@@ -54,7 +60,9 @@ public class StatsService {
    kpi(current.revenue(),before.revenue()),round(repository.series(StatsPeriod.sixMonths(clock),actor,null)),
    repository.availability(actor,LocalDateTime.now(clock)),repository.recent(p,actor,null,false,LocalDateTime.now(clock)),repository.activities(actor,false),
    u.getSupplierCategory()==OfferType.HOTEL&&hotelStats!=null?hotelStats.compute(actor,today,today.plusDays(30),today):null,
-   u.getSupplierCategory()==OfferType.FLIGHT&&flightStats!=null?flightStats.compute(actor,today,today.plusDays(30)):null);
+   u.getSupplierCategory()==OfferType.FLIGHT&&flightStats!=null?flightStats.compute(actor,today,today.plusDays(30)):null,
+   u.getSupplierCategory()==OfferType.CAR&&carStats!=null?carStats.compute(actor,today,today.plusDays(30),today):null,
+   u.getSupplierCategory()==OfferType.TAXI_TRANSFER&&taxiStats!=null?taxiStats.compute(actor,today,today.plusDays(30),today):null);
  }
  public Agent agent(Long actor,String period){
   require(actor,Role.AGENT,Role.ADMIN);var p=StatsPeriod.resolve(period,clock);

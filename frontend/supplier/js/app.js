@@ -21,11 +21,12 @@ const SPECIFIC_FIELDS = [
   "airline", "flightNumber", "departureAirport", "arrivalAirport", "departureDateTime", "arrivalDateTime", "roundTrip", "returnDepartureDateTime", "returnArrivalDateTime", "cabinClass", "baggageAllowance", "stops",
   "stars", "roomType", "address", "checkInTime", "checkOutTime", "cancellationPolicy", "childPolicy", "hotelAmenities", "roomTypes",
   "brand", "model", "transmission", "seats", "allowsDifferentDropoff", "minimumDriverAge", "maximumDriverAge",
+  "fleetSize", "maxPassengers", "maxLuggage", "roundTripPrice", "tripMinutes", "waitingMinutes", "category", "fuelType", "airConditioning", "doors", "luggage", "mileageLimitKm", "depositAmount", "insurance", "minimumRentalDays", "oneWayFee",
   "pickupLocation", "dropoffLocation", "dropoffLocations", "vehicleType",
   "durationHours", "includesGuide", "includesTransport", "itinerary",
 ];
 const REQUEST_FIELDS = ["type", "title", "description", "basePrice", "availabilities", "allowsPayOnArrival", "active", "freeCancellationHours", "childPrice", "infantPrice", "images", "cityId", "cityName", "cityLatitude", "cityLongitude", "cityCountry", "cityCountryCode", "cityHasAirport", "supplierId", ...SPECIFIC_FIELDS];
-const NUMERIC_FIELDS = ["basePrice", "childPrice", "infantPrice", "freeCancellationHours", "stars", "stops", "seats", "minimumDriverAge", "maximumDriverAge", "durationHours", "cityId", "cityLatitude", "cityLongitude"];
+const NUMERIC_FIELDS = ["basePrice", "childPrice", "infantPrice", "freeCancellationHours", "stars", "stops", "seats", "minimumDriverAge", "maximumDriverAge", "fleetSize", "maxPassengers", "maxLuggage", "roundTripPrice", "tripMinutes", "waitingMinutes", "doors", "luggage", "mileageLimitKm", "depositAmount", "minimumRentalDays", "oneWayFee", "durationHours", "cityId", "cityLatitude", "cityLongitude"];
 const MAX_IMAGES = 5;
 let offerUploader=null;
 
@@ -138,7 +139,7 @@ function renderOfferResults() {
   } else {
     const view = AtlasTablePagination.slice(filtered, state.offerPage, state.offerSize);
     state.offerPage = view.page;
-    root.innerHTML = `<div class="table-card"><div class="table-wrap"><table class="data-table"><thead><tr><th>Offre</th>${singleSpecialty() ? "" : "<th>Type</th>"}<th>Prix de base</th><th>${isHotelOnly() ? "Inventaire" : isFlightOnly() ? "Prochain départ" : "Disponibilités"}</th><th>Actif</th><th class="th-center">Actions</th></tr></thead><tbody>${view.items.map(offerRow).join("")}</tbody></table></div>${AtlasTablePagination.render(view)}</div>`;
+    root.innerHTML = `<div class="table-card"><div class="table-wrap"><table class="data-table"><thead><tr><th>Offre</th>${singleSpecialty() ? "" : "<th>Type</th>"}<th>Prix de base</th><th>${isHotelOnly() ? "Inventaire" : isFlightOnly() ? "Prochain départ" : isCarOnly() || isTaxiOnly() ? "Flotte" : "Disponibilités"}</th><th>Actif</th><th class="th-center">Actions</th></tr></thead><tbody>${view.items.map(offerRow).join("")}</tbody></table></div>${AtlasTablePagination.render(view)}</div>`;
     AtlasTablePagination.bind(root, {
       onPage: page => { state.offerPage = page; renderOfferResults(); },
       onSize: size => { state.offerSize = size; state.offerPage = 0; renderOfferResults(); },
@@ -201,6 +202,13 @@ function inventorySummary(o) {
     return `${active.length} type${active.length > 1 ? "s" : ""} de chambre · ${rooms} chambre${rooms > 1 ? "s" : ""}`;
   }
   if (o.type === "FLIGHT") return flightSummary(o);
+  if (o.type === "CAR" || o.type === "TAXI_TRANSFER") {
+    const today = localIso(new Date());
+    const future = (o.availabilities || []).filter(a => String(a.endAt).slice(0, 10) > today);
+    const until = future.map(a => lastRentalDay(a)).sort().pop();
+    const fleet = Number(o.fleetSize) || 1;
+    return `<strong class="block">Flotte : ${fleet} véhicule${fleet > 1 ? "s" : ""}</strong><small class="block text-[11px] ${until ? "text-atlas-muted" : "text-red-600"}">${until ? (o.type === "CAR" ? "Louable" : "En service") + " jusqu’au " + longDay(until) + (o.type === "TAXI_TRANSFER" ? " · " + (Number(o.maxPassengers) || 4) + " pass./véh." : "") : "Aucun jour ouvert"}</small><button type="button" class="mt-1 text-[11px] font-semibold text-brand-700 hover:underline" data-page="inventory">Ouvrir le planning</button>`;
+  }
   const n = o.availabilities?.length || 0;
   return `${n} période${n === 1 ? "" : "s"}`;
 }
@@ -252,6 +260,15 @@ function roomPeriodFromApi(a) {
 }
 
 /* ---- Compagnie aérienne : « Vols & sièges », confirmation avant de modifier un vol vendu ---- */
+/** Dernier jour couvert par une période de location (une fin à minuit exclut ce jour). */
+function lastRentalDay(a) {
+  const end = String(a.endAt || "");
+  return end.slice(11, 16) === "00:00" || end.length === 10 ? addDays(end.slice(0, 10), -1) : end.slice(0, 10);
+}
+function isTaxiOnly() { return singleSpecialty() && allowedOfferTypes()[0][0] === "TAXI_TRANSFER"; }
+/** Type d'offre géré par la page « Flotte & planning ». */
+const fleetType = () => (isTaxiOnly() ? "TAXI_TRANSFER" : "CAR");
+function isCarOnly() { return singleSpecialty() && allowedOfferTypes()[0][0] === "CAR"; }
 function isFlightOnly() { return singleSpecialty() && allowedOfferTypes()[0][0] === "FLIGHT"; }
 const ACTIVE_BOOKING = ["PENDING", "CONFIRMED"];
 /** Réservations actives d'un vol (résumé : passagers et noms). */
@@ -447,7 +464,8 @@ function newDraft(type = "HOTEL") {
     type, title: "", description: "", cityId: "", cityName: "", cityLatitude: "", cityLongitude: "", cityCountry: "Maroc", cityCountryCode: "MA", cityHasAirport: false,
     basePrice: "", availabilities: [{ startAt: "", endAt: "", capacity: 1 }], allowsPayOnArrival: false, active: true, images: Array(MAX_IMAGES).fill(""),
     stars: 3, roomType: "", address: "", checkInTime: "14:00", checkOutTime: "12:00", cancellationPolicy: "Annulation gratuite jusqu'à 48h avant l'arrivée.", childPolicy: "Enfants bienvenus.", hotelAmenities: [], roomTypes: type === "HOTEL" ? [defaultRoomType()] : [],
-    roundTrip: false, cabinClass: "ECONOMY", departureSelected: false, pickupSelected: false, dropoffSelected: false, dropoffLocations: [""], dropoffSelections: [false], allowsDifferentDropoff: false, minimumDriverAge: 21, maximumDriverAge: 75, includesGuide: false, includesTransport: false
+    roundTrip: false, cabinClass: "ECONOMY", departureSelected: false, pickupSelected: false, dropoffSelected: false, dropoffLocations: [""], dropoffSelections: [false], allowsDifferentDropoff: false, minimumDriverAge: 21, maximumDriverAge: 75, includesGuide: false, includesTransport: false,
+    fleetSize: 1, carFrom: "", carTo: "", maxPassengers: 4, maxLuggage: "", roundTripPrice: "", tripMinutes: 60, waitingMinutes: "", category: "", fuelType: "", airConditioning: true, doors: "", luggage: "", mileageLimitKm: "", depositAmount: "", insurance: "", minimumRentalDays: 1, oneWayFee: ""
   };
 }
 function draftFromOffer(o) {
@@ -545,6 +563,14 @@ function buildPayload() {
   payload.images = d.images.map(s => s.trim()).filter(Boolean);
   payload.availabilities = d.availabilities.map(a => ({ id: a.id ?? null, startAt: a.startAt, endAt: a.endAt, capacity: Number(a.capacity) }));
   if (d.type === "FLIGHT") payload.availabilities = flightPeriods(d);
+  if (d.type === "CAR" || d.type === "TAXI_TRANSFER") {
+    const fleet = Number(d.fleetSize) || 1, today = localIso(new Date());
+    payload.availabilities = state.editingId
+      // Modification : périodes conservées (identifiants) ; les jours à venir ne dépassent jamais la flotte.
+      ? d.availabilities.map(a => ({ id: a.id ?? null, startAt: a.startAt, endAt: a.endAt, capacity: String(a.endAt).slice(0, 10) > today ? Math.min(Number(a.capacity), fleet) : Number(a.capacity) }))
+      : [{ id: null, startAt: `${d.carFrom}T00:00`, endAt: `${addDays(d.carTo, 1)}T00:00`, capacity: fleet }];
+  }
+  delete payload.carFrom; delete payload.carTo;
   delete payload.flightSeats; delete payload.flightReturnSeats; delete payload.flightPeriodIds;
   payload.stock = 0;
   payload.roundTrip = d.roundTrip === true || d.roundTrip === "true";
@@ -644,6 +670,24 @@ function validateStep(step) {
     if ((d.type === "CAR" || d.type === "TAXI_TRANSFER") && !d.pickupSelected) return "Sélectionnez le lieu de prise en charge dans les suggestions de l’API.";
     if (d.type === "TAXI_TRANSFER" && !d.dropoffSelected) return "Sélectionnez le lieu de dépose dans les suggestions de l’API.";
     if (d.type === "CAR" && (Number(d.minimumDriverAge) < 18 || Number(d.maximumDriverAge) > 99 || Number(d.maximumDriverAge) < Number(d.minimumDriverAge))) return "Indiquez une plage d’âge conducteur valide entre 18 et 99 ans.";
+    if (d.type === "CAR") {
+      const int = (k, min, max) => blank(k) || (Number.isInteger(Number(d[k])) && Number(d[k]) >= min && Number(d[k]) <= max);
+      if (!Number.isInteger(Number(d.fleetSize)) || Number(d.fleetSize) < 1 || Number(d.fleetSize) > 500) return "Indiquez le nombre de véhicules de la flotte (entre 1 et 500).";
+      if (!int("minimumRentalDays", 1, 30)) return "La durée minimale de location doit être comprise entre 1 et 30 jours.";
+      if (!int("doors", 2, 6)) return "Le nombre de portes doit être compris entre 2 et 6.";
+      if (!int("luggage", 0, 10)) return "Le nombre de valises doit être compris entre 0 et 10.";
+      if (!int("mileageLimitKm", 50, 2000)) return "Le kilométrage inclus doit être compris entre 50 et 2000 km par jour (vide = illimité).";
+      if (!blank("depositAmount") && Number(d.depositAmount) < 0) return "La caution ne peut pas être négative.";
+      if (!blank("oneWayFee") && Number(d.oneWayFee) < 0) return "Le supplément de restitution ne peut pas être négatif.";
+    }
+    if (d.type === "TAXI_TRANSFER") {
+      const int = (k, min, max) => blank(k) || (Number.isInteger(Number(d[k])) && Number(d[k]) >= min && Number(d[k]) <= max);
+      if (!Number.isInteger(Number(d.fleetSize)) || Number(d.fleetSize) < 1 || Number(d.fleetSize) > 200) return "Indiquez le nombre de véhicules de la flotte (entre 1 et 200).";
+      if (!Number.isInteger(Number(d.maxPassengers)) || Number(d.maxPassengers) < 1 || Number(d.maxPassengers) > 60) return "Indiquez le nombre de passagers par véhicule (entre 1 et 60).";
+      if (!Number.isInteger(Number(d.tripMinutes)) || Number(d.tripMinutes) < 5 || Number(d.tripMinutes) > 1440) return "Indiquez la durée du trajet en minutes (entre 5 et 1440).";
+      if (!int("maxLuggage", 0, 60)) return "Le nombre de valises doit être compris entre 0 et 60.";
+      if (!int("waitingMinutes", 0, 240)) return "L’attente incluse doit être comprise entre 0 et 240 minutes.";
+    }
     if (d.type === "CAR" && d.allowsDifferentDropoff && (!d.dropoffLocations.length || d.dropoffLocations.some((v,i) => !v || !d.dropoffSelections[i]))) return "Sélectionnez chaque lieu de restitution dans les suggestions de l’API.";
   }
   if (step === 4 && d.type === "HOTEL") {
@@ -652,6 +696,17 @@ function validateStep(step) {
     if (error) return error;
     const prices = d.roomTypes.filter(r => r.active !== false).map(r => Number(r.pricePerNight) || 0).filter(p => p > 0);
     if (prices.length) d.basePrice = Math.min(...prices);
+    return null;
+  }
+  if (step === 4 && (d.type === "CAR" || d.type === "TAXI_TRANSFER")) {
+    if (blank("basePrice") || Number(d.basePrice) <= 0) return d.type === "CAR" ? "Indiquez un prix par jour valide." : "Indiquez le prix d’un trajet par véhicule.";
+    if (d.type === "TAXI_TRANSFER" && !blank("roundTripPrice") && Number(d.roundTripPrice) <= 0) return "Le prix aller-retour doit être supérieur à 0.";
+    if (!state.editingId) {
+      const today = localIso(new Date());
+      if (!d.carFrom || !d.carTo) return "Indiquez les jours pendant lesquels vos véhicules sont réservables.";
+      if (d.carFrom < today) return "La location ne peut pas commencer dans le passé.";
+      if (d.carTo < d.carFrom) return "Le dernier jour doit suivre le premier.";
+    }
     return null;
   }
   if (step === 4) {
@@ -666,6 +721,7 @@ function validateStep(step) {
     for (const p of d.availabilities) {
       if (!p.startAt || !p.endAt || p.endAt <= p.startAt) return "Chaque période doit avoir une date de fin postérieure au début.";
       if (!Number.isInteger(Number(p.capacity)) || Number(p.capacity) < 0) return "Indiquez une capacité valide pour chaque période.";
+      if (d.type === "CAR" && p.endAt > localIso(new Date()) && Number(p.capacity) > Number(d.fleetSize || 1)) return `Une période ne peut pas ouvrir plus de ${Number(d.fleetSize || 1)} véhicule(s) : c’est la taille de votre flotte.`;
     }
     if (d.type === "FLIGHT") {
       const covered = date => d.availabilities.some(p => date >= p.startAt && date <= p.endAt);
@@ -936,10 +992,45 @@ function offerStepContent() {
       ${switchRow("Offre active", "Le vol sera visible dans le catalogue.", d.active, "active")}
     </div>`;
   }
+  if (d.type === "TAXI_TRANSFER") {
+    const fleet = Number(d.fleetSize) || 1;
+    const today = localIso(new Date());
+    const future = (d.availabilities || []).filter(a => String(a.endAt).slice(0, 10) > today);
+    const until = future.map(a => lastRentalDay(a)).sort().pop();
+    return `
+    ${formHeader("04", "Tarif et service", "Prix par véhicule et jours pendant lesquels vos véhicules assurent ce transfert.")}
+    <div class="mt-6 grid grid-cols-2 gap-4">${bound("Prix d’un trajet par véhicule (MAD)", "basePrice", { kind: "number", placeholder: "280" })}${bound("Prix aller-retour par véhicule (MAD)", "roundTripPrice", { kind: "number", placeholder: "Vide = 2 trajets" })}${cancellationField()}</div>
+    <p class="mt-3 rounded-lg bg-brand-50 px-3 py-2 text-[12px] text-brand-800">Le client paie par véhicule : un trajet, ou l’aller-retour (votre prix dédié, sinon deux trajets). Les groupes plus grands que la capacité d’un véhicule en réservent plusieurs.</p>
+    ${state.editingId
+      ? `<div class="mt-5 rounded-xl border border-atlas-border p-4"><strong class="text-[13px]">Jours de service</strong><p class="mt-1 text-[12px] text-atlas-muted">${until ? `Service ouvert jusqu’au ${longDay(until)}.` : "Aucun jour ouvert."} Les jours de service et le nombre de véhicules se gèrent jour par jour dans « Flotte & planning ». Si vous réduisez la flotte, les jours ouverts sont ramenés à ${fleet} véhicule${fleet > 1 ? "s" : ""}.</p><button type="button" class="btn btn-secondary mt-3" data-page="inventory">${icon("calendar-days")} Ouvrir Flotte & planning</button></div>`
+      : `<div class="mt-5 grid grid-cols-2 gap-4">${bound("En service à partir du", "carFrom", { kind: "date" })}${bound("Jusqu’au (inclus)", "carTo", { kind: "date" })}<p class="col-span-2 text-[12px] text-atlas-muted">Les ${fleet} véhicule${fleet > 1 ? "s" : ""} de la flotte seront réservables sur ces jours. Vous pourrez ensuite fermer des jours dans « Flotte & planning ».</p></div>`}
+    <div class="mt-5 divide-y divide-atlas-border border-y border-atlas-border">
+      ${switchRow("Autoriser le paiement à l’arrivée", "Le client pourra régler au chauffeur.", d.allowsPayOnArrival, "allowsPayOnArrival")}
+      ${switchRow("Offre active", "Le transfert sera visible dans le catalogue.", d.active, "active")}
+    </div>`;
+  }
+  if (d.type === "CAR") {
+    const fleet = Number(d.fleetSize) || 1;
+    const today = localIso(new Date());
+    const future = (d.availabilities || []).filter(a => String(a.endAt).slice(0, 10) > today);
+    const until = future.map(a => lastRentalDay(a)).sort().pop();
+    return `
+    ${formHeader("04", "Tarif et location", "Prix par jour et jours pendant lesquels vos véhicules peuvent être loués.")}
+    <div class="mt-6 grid grid-cols-2 gap-4">${bound("Prix par jour (MAD)", "basePrice", { kind: "number", placeholder: "340", classes: "col-span-2" })}${cancellationField()}</div>
+    <p class="mt-3 rounded-lg bg-brand-50 px-3 py-2 text-[12px] text-brand-800">Le client paie le prix du jour pour chaque période de 24 h commencée.</p>
+    ${state.editingId
+      ? `<div class="mt-5 rounded-xl border border-atlas-border p-4"><strong class="text-[13px]">Jours de location</strong><p class="mt-1 text-[12px] text-atlas-muted">${until ? `Location ouverte jusqu’au ${longDay(until)}.` : "Aucun jour ouvert à la location."} Les jours ouverts ou fermés, le nombre de véhicules et les prix spéciaux se gèrent jour par jour dans « Flotte & planning ». Si vous réduisez la flotte, les jours ouverts sont ramenés à ${fleet} véhicule${fleet > 1 ? "s" : ""}.</p><button type="button" class="btn btn-secondary mt-3" data-page="inventory">${icon("calendar-days")} Ouvrir Flotte & planning</button></div>`
+      : `<div class="mt-5 grid grid-cols-2 gap-4">${bound("Louable à partir du", "carFrom", { kind: "date" })}${bound("Jusqu’au (inclus)", "carTo", { kind: "date" })}<p class="col-span-2 text-[12px] text-atlas-muted">Les ${fleet} véhicule${fleet > 1 ? "s" : ""} de la flotte seront ouverts à la location sur ces jours. Vous pourrez ensuite fermer des jours ou fixer des prix spéciaux dans « Flotte & planning ».</p></div>`}
+    <div class="mt-5 divide-y divide-atlas-border border-y border-atlas-border">
+      ${switchRow("Autoriser le paiement à l’arrivée", "Le client pourra régler à la prise en charge du véhicule.", d.allowsPayOnArrival, "allowsPayOnArrival")}
+      ${switchRow("Offre active", "Le véhicule sera visible dans le catalogue.", d.active, "active")}
+    </div>`;
+  }
   return `
     ${formHeader("04", "Tarif et disponibilités", "Définissez les périodes pendant lesquelles cette prestation peut être réservée.")}
-    <div class="mt-6 grid grid-cols-2 gap-4">${bound("Prix de base (MAD)", "basePrice", { kind: "number", placeholder: "890", classes: "col-span-2" })}${cancellationField()}</div>
-    <div class="mt-5"><div class="mb-3 flex items-center justify-between"><div><strong class="text-[13px]">Calendrier de disponibilité</strong><p class="mt-1 text-[12px] text-atlas-muted">La capacité correspond aux chambres, places ou véhicules disponibles sur cette période.</p></div><button type="button" class="btn btn-secondary" id="add-availability">${icon("plus")} Ajouter une période</button></div><div id="availability-list" class="space-y-3">${availabilityFields()}</div></div>
+    <div class="mt-6 grid grid-cols-2 gap-4">${bound(d.type === "CAR" ? "Prix par jour (MAD)" : "Prix de base (MAD)", "basePrice", { kind: "number", placeholder: d.type === "CAR" ? "340" : "890", classes: "col-span-2" })}${cancellationField()}</div>
+    ${d.type === "CAR" ? `<p class="mt-3 rounded-lg bg-brand-50 px-3 py-2 text-[12px] text-brand-800">Le client paie le prix du jour pour chaque période de 24 h commencée. Après l’enregistrement, la page « Flotte & planning » permet d’ouvrir ou fermer des jours et de fixer un prix différent pour certaines dates.</p>` : ""}
+    <div class="mt-5"><div class="mb-3 flex items-center justify-between"><div><strong class="text-[13px]">Calendrier de disponibilité</strong><p class="mt-1 text-[12px] text-atlas-muted">${d.type === "CAR" ? `Nombre de véhicules ouverts à la location sur chaque période (au plus ${Number(d.fleetSize) || 1}, la taille de votre flotte).` : "La capacité correspond aux chambres, places ou véhicules disponibles sur cette période."}</p></div><button type="button" class="btn btn-secondary" id="add-availability">${icon("plus")} Ajouter une période</button></div><div id="availability-list" class="space-y-3">${availabilityFields()}</div></div>
     <div class="mt-5 divide-y divide-atlas-border border-y border-atlas-border">
       ${switchRow("Autoriser le paiement à l’arrivée", "Le voyageur pourra régler directement sur place.", d.allowsPayOnArrival, "allowsPayOnArrival")}
       ${switchRow("Offre active", "L’offre sera visible dans le catalogue.", d.active, "active")}
@@ -951,7 +1042,7 @@ function availabilityFields() {
   return state.offerDraft.availabilities.map((p,i)=>`<div class="grid ${isHotel ? "grid-cols-[1fr_1fr_90px_100px_80px_36px]" : "grid-cols-[1fr_1fr_110px_36px]"} items-end gap-3 rounded-lg border border-atlas-border p-3">
     <div class="field"><label>Disponible du</label><input type="datetime-local" data-availability-index="${i}" data-availability-key="startAt" value="${esc(p.startAt)}"></div>
     <div class="field"><label>Jusqu’au</label><input type="datetime-local" data-availability-index="${i}" data-availability-key="endAt" value="${esc(p.endAt)}"></div>
-    <div class="field"><label>Capacité</label><input type="number" min="0" step="1" data-availability-index="${i}" data-availability-key="capacity" value="${esc(p.capacity)}"></div>
+    <div class="field"><label>${state.offerDraft.type === "CAR" ? "Véhicules" : "Capacité"}</label><input type="number" min="0" step="1" data-availability-index="${i}" data-availability-key="capacity" value="${esc(p.capacity)}"></div>
     ${isHotel ? `<div class="field"><label>Prix saison (MAD)</label><input type="number" min="0" step="10" placeholder="Par défaut" data-availability-index="${i}" data-availability-key="customPricePerNight" value="${esc(p.customPricePerNight || "")}"></div>` : ""}
     ${isHotel ? `<div class="field"><label>Séjour min</label><input type="number" min="1" max="30" step="1" placeholder="1" data-availability-index="${i}" data-availability-key="minStayNights" value="${esc(p.minStayNights || 1)}"></div>` : ""}
     <button type="button" class="icon-button" data-remove-availability="${i}" title="Supprimer">${icon("trash-2")}</button>
@@ -1065,13 +1156,32 @@ function specificFields(type) {
       offerPlaceField("Lieu de prise en charge", "pickupLocation", "pickup", "Aéroport, ville ou gare", "col-span-2"),
       `<div class="col-span-2 divide-y divide-atlas-border border-y border-atlas-border">${switchRow("Restitution dans un autre endroit", "Autoriser le client à choisir un lieu de restitution différent.", d.allowsDifferentDropoff, "allowsDifferentDropoff")}</div>`,
       ...(d.allowsDifferentDropoff ? [carDropoffFields()] : []),
+      ...(d.allowsDifferentDropoff ? [bound("Supplément restitution ailleurs (MAD / véhicule)", "oneWayFee", { kind: "number", placeholder: "Vide = sans supplément", classes: "col-span-2" })] : []),
       bound("Âge minimum du conducteur", "minimumDriverAge", { kind: "number", placeholder: "21" }),
       bound("Âge maximum du conducteur", "maximumDriverAge", { kind: "number", placeholder: "75" }),
+      `<div class="col-span-2 mt-2 border-t border-atlas-border pt-4"><strong class="text-[13px]">Caractéristiques du véhicule</strong><p class="mt-1 text-[12px] text-atlas-muted">Affichées sur la fiche et utilisées par les filtres du catalogue.</p></div>`,
+      bound("Catégorie", "category", { kind: "select", options: [["", "Non précisée"], ...Object.entries(CAR_CATEGORY_LABELS)] }),
+      bound("Carburant", "fuelType", { kind: "select", options: [["", "Non précisé"], ...Object.entries(CAR_FUEL_LABELS)] }),
+      bound("Portes", "doors", { kind: "number", placeholder: "5" }),
+      bound("Valises", "luggage", { kind: "number", placeholder: "2" }),
+      `<div class="col-span-2 divide-y divide-atlas-border border-y border-atlas-border">${switchRow("Climatisation", "Le véhicule est climatisé.", d.airConditioning !== false, "airConditioning")}</div>`,
+      `<div class="col-span-2 mt-2 border-t border-atlas-border pt-4"><strong class="text-[13px]">Flotte et conditions de location</strong><p class="mt-1 text-[12px] text-atlas-muted">La flotte est le nombre de véhicules identiques que vous louez ; une location occupe un véhicule pour chaque jour facturé.</p></div>`,
+      bound("Véhicules dans la flotte", "fleetSize", { kind: "number", placeholder: "3" }),
+      bound("Durée minimale (jours)", "minimumRentalDays", { kind: "number", placeholder: "1" }),
+      bound("Kilométrage inclus (km / jour)", "mileageLimitKm", { kind: "number", placeholder: "Vide = illimité" }),
+      bound("Caution (MAD)", "depositAmount", { kind: "number", placeholder: "5000" }),
+      bound("Assurance incluse", "insurance", { kind: "textarea", placeholder: "Tous risques, franchise 8 000 MAD…", classes: "col-span-2" }),
     ].join("");
     case "TAXI_TRANSFER": return [
       offerPlaceField("Lieu de prise en charge", "pickupLocation", "pickup", "Aéroport, gare ou ville"),
       offerPlaceField("Lieu de dépose", "dropoffLocation", "dropoff", "Ville ou destination"),
-      bound("Type de véhicule", "vehicleType", { placeholder: "Berline, minibus…", classes: "col-span-2" }),
+      bound("Type de véhicule", "vehicleType", { kind: "select", options: [["", "Non précisé"], ...TAXI_VEHICLES.map(v => [v, v])] }),
+      bound("Durée du trajet (minutes)", "tripMinutes", { kind: "number", placeholder: "45" }),
+      `<div class="col-span-2 mt-2 border-t border-atlas-border pt-4"><strong class="text-[13px]">Véhicules et capacité</strong><p class="mt-1 text-[12px] text-atlas-muted">Un véhicule est réservé par tranche de « passagers max » ; il est occupé pendant le trajet (et le retour pour un aller-retour), plus 30 minutes.</p></div>`,
+      bound("Véhicules dans la flotte", "fleetSize", { kind: "number", placeholder: "3" }),
+      bound("Passagers max par véhicule", "maxPassengers", { kind: "number", placeholder: "4" }),
+      bound("Valises max par véhicule", "maxLuggage", { kind: "number", placeholder: "3" }),
+      bound("Attente incluse (minutes)", "waitingMinutes", { kind: "number", placeholder: "60" }),
     ].join("");
     default: return [
       bound("Durée (heures)", "durationHours", { kind: "number", placeholder: "6" }),
@@ -1081,6 +1191,10 @@ function specificFields(type) {
     ].join("");
   }
 }
+
+const TAXI_VEHICLES = ["Berline", "Van", "Minibus", "4x4", "Luxe"];
+const CAR_CATEGORY_LABELS = { CITADINE: "Citadine", COMPACTE: "Compacte", BERLINE: "Berline", SUV: "SUV", "4X4": "4x4", MONOSPACE: "Monospace", UTILITAIRE: "Utilitaire", LUXE: "Luxe" };
+const CAR_FUEL_LABELS = { ESSENCE: "Essence", DIESEL: "Diesel", HYBRIDE: "Hybride", ELECTRIQUE: "Électrique" };
 
 function flightPlaceField(label, key, mode, placeholder) {
   return `<div class="field relative"><label>${label}</label><input data-flight-place="${mode}" data-f="${key}" value="${esc(state.offerDraft[key] || "")}" placeholder="${placeholder}" autocomplete="off"><small class="mt-1 block text-[11px] text-atlas-muted">Recherche mondiale et coordonnées automatiques via Open-Meteo</small><div id="flight-${mode}-suggestions" class="absolute left-0 right-0 top-full z-50 mt-1 hidden max-h-52 overflow-auto rounded-lg border border-atlas-border bg-white shadow-lg"></div></div>`;
@@ -1299,6 +1413,165 @@ function openNightsEditor(roomTypeId, night) {
   });
 }
 
+/* ---- Loueur de voitures : planning de la flotte, jour par jour ---- */
+function renderCarInventory() {
+  const taxi = fleetType() === "TAXI_TRANSFER";
+  pageContent.innerHTML = `${pageHeader("Gestion", "Flotte & planning", taxi ? "Véhicules en service et courses jour par jour pour chaque transfert. Cliquez sur un jour pour l’ouvrir ou le fermer." : "Véhicules libres jour par jour pour chaque modèle. Cliquez sur un jour pour l’ouvrir, le fermer ou changer son prix.")}
+    <div id="car-inventory"><div class="card py-12 text-center text-[13px] text-atlas-muted">Chargement…</div></div>`;
+  loadOffers().then(() => {
+    const cars = state.offers.filter(o => o.type === fleetType() && o.active !== false);
+    const root = $("#car-inventory");
+    if (!cars.length) {
+      root.innerHTML = `<div class="card py-14 text-center"><span class="mx-auto grid h-14 w-14 place-items-center rounded-full bg-brand-50 text-brand-700">${icon("car")}</span><h2 class="mt-4 text-base font-bold">Aucun véhicule actif</h2><p class="mt-1 text-[13px] text-atlas-muted">Créez ou réactivez une offre de location pour gérer votre flotte.</p><button type="button" class="btn btn-primary mt-4" data-page="new-offer">${icon("plus")} Nouvelle offre</button></div>`;
+      lucide.createIcons(); return;
+    }
+    state.fleetFrom = state.fleetFrom || localIso(new Date());
+    root.innerHTML = `<div class="fleet-kpis" id="fleet-kpis"></div>
+      <section class="card occ-card mb-4" id="fleet-planning">
+        <div class="occ-head"><div><h2>${icon("calendar-days")} Planning de la flotte</h2><p>${taxi ? "Véhicules libres au plus fort de la journée (libres / en service) et nombre de courses. Un véhicule est occupé pendant chaque trajet, plus 30 minutes." : "Véhicules libres par jour (libres / ouverts). Un véhicule loué est occupé chaque jour facturé (toute période de 24 h commencée)."}</p></div>
+          <div class="occ-controls"><button type="button" class="btn btn-ghost occ-today" data-fleet="0">${icon("calendar")} Aujourd’hui</button><div class="occ-nav"><button type="button" data-fleet="-1" aria-label="14 jours précédents">${icon("chevron-left")}</button><span id="fleet-range" class="occ-range"></span><button type="button" data-fleet="1" aria-label="14 jours suivants">${icon("chevron-right")}</button></div></div></div>
+        <div id="fleet-alerts" class="occ-alerts"></div>
+        <div id="fleet-body"></div>
+        <div class="occ-legend"><span class="occ-free">Libre</span><span class="occ-mid">${taxi ? "Partiellement réservé" : "Partiellement loué"}</span><span class="occ-high">Presque complet (≥ 70 %)</span><span class="occ-full">Complet</span><span class="occ-closed">${taxi ? "Fermé (hors service)" : "Fermé à la location"}</span>${taxi ? "" : '<span class="fleet-legend-price">Prix spécial</span>'}</div>
+      </section>
+      <section class="card sp-card" id="fleet-moves"></section>`;
+    document.querySelectorAll("[data-fleet]").forEach(b => b.addEventListener("click", () => {
+      const step = Number(b.dataset.fleet);
+      if (step === 0) state.fleetFrom = localIso(new Date());
+      else { const x = new Date(state.fleetFrom + "T00:00:00"); x.setDate(x.getDate() + step * PLANNING_NIGHTS); state.fleetFrom = localIso(x); }
+      loadFleet();
+    }));
+    loadFleet(); loadFleetMoves(); lucide.createIcons();
+  }).catch(err => { $("#car-inventory").innerHTML = `<div class="card py-10 text-center text-[13px] text-red-600">${esc(err.message)}</div>`; });
+}
+async function loadFleet() {
+  const body = $("#fleet-body"); if (!body) return;
+  const cars = state.offers.filter(o => o.type === fleetType() && o.active !== false);
+  const from = state.fleetFrom, to = addDays(from, PLANNING_NIGHTS);
+  body.innerHTML = '<p class="py-8 text-center text-[13px] text-atlas-muted">Chargement du planning…</p>';
+  try {
+    const grids = await Promise.all(cars.map(c => api.get(`/api/offers/${c.id}/fleet?from=${from}&to=${to}`)));
+    state.fleetGrids = grids;
+    const days = grids[0].days.map(x => x.date);
+    $("#fleet-range").textContent = `${shortDay(days[0])} → ${shortDay(days[days.length - 1])}`;
+    const today = localIso(new Date());
+    const weekend = d => [5, 6].includes(new Date(d + "T00:00:00").getDay());
+    const cell = (g, n) => {
+      const past = n.date < today, data = `data-car="${g.offerId}" data-day="${n.date}"`;
+      if (n.capacity == null) return `<td class="occ-cell occ-closed ${past ? "" : "occ-edit"}" ${data} title="${shortDay(n.date)} : fermé à la location${n.booked ? " · " + n.booked + " véhicule(s) encore loué(s)" : ""}">${n.booked ? `<strong>0</strong><small>/${n.booked}</small>` : "—"}</td>`;
+      const free = Math.max(0, n.capacity - n.booked), ratio = n.capacity ? n.booked / n.capacity : 1;
+      const tone = n.booked >= n.capacity ? "occ-full" : ratio >= 0.7 ? "occ-high" : n.booked ? "occ-mid" : "occ-free";
+      const taxiGrid = fleetType() === "TAXI_TRANSFER";
+      const moves = taxiGrid ? (n.pickups ? `${n.pickups} course${n.pickups > 1 ? "s" : ""}` : "") : [n.pickups ? `↗${n.pickups}` : "", n.returns ? `↙${n.returns}` : ""].filter(Boolean).join(" ");
+      return `<td class="occ-cell ${tone} ${past ? "" : "occ-edit"} ${n.customPrice ? "fleet-special" : ""}" ${data} title="${shortDay(n.date)} : ${n.booked} ${taxiGrid ? "occupé" : "loué"}${n.booked > 1 ? "s" : ""} sur ${n.capacity}${taxiGrid ? "" : " · " + money(n.price) + " / jour"}${n.pickups ? " · " + n.pickups + " départ(s)" : ""}${n.returns ? " · " + n.returns + " retour(s)" : ""}${past ? "" : " · cliquez pour modifier"}"><strong>${free}</strong><small>/${n.capacity}</small>${moves ? `<em class="fleet-moves">${moves}</em>` : ""}</td>`;
+    };
+    body.innerHTML = `<div class="table-wrap"><table class="occ-grid av-table-plain"><thead><tr><th class="occ-room">Véhicule</th>${days.map(d => { const x = new Date(d + "T00:00:00"); return `<th class="${weekend(d) ? "occ-weekend" : ""}"><span>${x.toLocaleDateString("fr-FR", { weekday: "short" })}</span><strong>${x.toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}</strong></th>`; }).join("")}</tr></thead>
+      <tbody>${grids.map(g => `<tr><th class="occ-room"><strong>${esc(g.title)}</strong><small>Flotte : ${g.fleetSize} véhicule${g.fleetSize > 1 ? "s" : ""} · ${money(g.basePrice)} / ${fleetType() === "TAXI_TRANSFER" ? "trajet" : "jour"}</small></th>${g.days.map(n => cell(g, n)).join("")}</tr>`).join("")}</tbody></table></div>
+      <p class="mt-2 text-[12px] text-atlas-muted">${fleetType() === "TAXI_TRANSFER" ? "Courses : nombre de trajets (aller ou retour) qui partent ce jour-là." : "↗ départs (remises de véhicule) · ↙ retours prévus ce jour-là."}</p>`;
+    body.querySelectorAll(".occ-edit").forEach(c => c.addEventListener("click", () => openFleetEditor(Number(c.dataset.car), c.dataset.day)));
+    renderFleetKpis(grids, today); renderFleetAlerts(grids, cars, today);
+  } catch (err) { body.innerHTML = `<p class="py-8 text-center text-[13px] text-red-600">${esc(err.message)}</p>`; }
+}
+function renderFleetKpis(grids, today) {
+  const box = $("#fleet-kpis"); if (!box) return;
+  const day = g => g.days.find(n => n.date === today);
+  const sum = f => grids.reduce((s, g) => s + (day(g) ? f(day(g)) : 0), 0);
+  const fleet = grids.reduce((s, g) => s + g.fleetSize, 0);
+  const tile = (ico, label, value, hint) => `<div class="card fleet-kpi"><span>${icon(ico)}</span><div><small>${label}</small><strong>${value}</strong>${hint ? `<em>${hint}</em>` : ""}</div></div>`;
+  if (fleetType() === "TAXI_TRANSFER") {
+    const tomorrow = addDays(today, 1), dayOf = (g, d) => g.days.find(n => n.date === d);
+    const rides = d => grids.reduce((s, g) => s + (dayOf(g, d)?.pickups || 0), 0);
+    box.innerHTML = grids[0].days.some(n => n.date === today)
+      ? tile("taxi", "Flotte", `${fleet} véhicule${fleet > 1 ? "s" : ""}`, `${grids.length} transfert${grids.length > 1 ? "s" : ""}`) +
+        tile("calendar-check", "Courses aujourd’hui", rides(today), "trajets aller ou retour") +
+        tile("calendar", "Courses demain", rides(tomorrow), "trajets à préparer") +
+        tile("users", "Véhicules occupés au pic", `${sum(n => n.booked)} / ${sum(n => n.capacity || 0)}`, "aujourd’hui")
+      : "";
+    return;
+  }
+  box.innerHTML = grids[0].days.some(n => n.date === today)
+    ? tile("car", "Flotte", `${fleet} véhicule${fleet > 1 ? "s" : ""}`, `${grids.length} modèle${grids.length > 1 ? "s" : ""}`) +
+      tile("calendar-check", "Loués aujourd’hui", `${sum(n => n.booked)} / ${sum(n => n.capacity || 0)}`, "véhicules ouverts") +
+      tile("arrow-right", "Départs aujourd’hui", sum(n => n.pickups), "véhicules à remettre") +
+      tile("rotate-ccw", "Retours aujourd’hui", sum(n => n.returns), "véhicules à récupérer")
+    : "";
+}
+function renderFleetAlerts(grids, cars, today) {
+  const box = $("#fleet-alerts"); if (!box) return;
+  const horizon = addDays(today, SALES_HORIZON_DAYS), alerts = [];
+  (state.fleetLate || []).forEach(m => alerts.push(["danger", "clock", `<strong>Retour en retard</strong> : ${esc(m.title)} (${esc(m.reference)}, ${esc(m.clientName || "client")}) devait être restitué le ${new Date(m.at).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}.`]));
+  cars.forEach(c => {
+    const future = (c.availabilities || []).filter(a => isoOf(a.endAt) > today);
+    if (!future.length) { alerts.push(["danger", "circle-x", `<strong>${esc(c.title)}</strong> : aucune période à venir, ${fleetType() === "TAXI_TRANSFER" ? "ce transfert" : "ce véhicule"} n’est plus réservable.`]); return; }
+    const lastEnd = future.map(a => isoOf(a.endAt)).sort().pop();
+    if (lastEnd < horizon) alerts.push(["warning", "triangle-alert", `<strong>${esc(c.title)}</strong> : ${fleetType() === "TAXI_TRANSFER" ? "service ouvert" : "location ouverte"} jusqu’au ${longDay(lastEnd)} seulement. Ouvrez des jours pour la suite.`]);
+  });
+  grids.forEach(g => {
+    const full = g.days.filter(n => n.capacity != null && n.booked >= n.capacity && n.date >= today).map(n => n.date);
+    if (full.length) alerts.push(["info", "car", `<strong>${esc(g.title)}</strong> : complet ${full.length} jour${full.length > 1 ? "s" : ""} sur la période affichée (${full.slice(0, 3).map(shortDay).join(", ")}${full.length > 3 ? "…" : ""}).`]);
+  });
+  box.innerHTML = alerts.length
+    ? alerts.map(([tone, ic, html]) => `<p class="occ-alert occ-alert--${tone}">${icon(ic)}<span>${html}</span></p>`).join("")
+    : `<p class="occ-alert occ-alert--ok">${icon("circle-check")}<span>Toute votre flotte est ouverte ${fleetType() === "TAXI_TRANSFER" ? "à la réservation" : "à la location"} sur les ${SALES_HORIZON_DAYS} prochains jours.</span></p>`;
+}
+function openFleetEditor(carId, day) {
+  const g = state.fleetGrids?.find(x => x.offerId === carId); if (!g) return;
+  const cell = g.days.find(n => n.date === day) || {};
+  const open = cell.capacity != null;
+  showModal(`${esc(g.title)} · ${shortDay(day)}`, `<form id="fleet-form" class="space-y-4">
+    <div class="grid grid-cols-2 gap-3">
+      <label class="field"><span>Premier jour</span><input type="date" name="from" class="control" min="${localIso(new Date())}" value="${day}" required></label>
+      <label class="field"><span>Dernier jour (inclus)</span><input type="date" name="last" class="control" min="${localIso(new Date())}" value="${day}" required></label>
+    </div>
+    <fieldset class="nights-choice"><label><input type="radio" name="action" value="OPEN" ${open ? "checked" : ""}> ${fleetType() === "TAXI_TRANSFER" ? "En service" : "Ouverts à la location"}</label><label><input type="radio" name="action" value="CLOSE" ${open ? "" : "checked"}> ${fleetType() === "TAXI_TRANSFER" ? "Hors service" : "Fermés (entretien, indisponibilité)"}</label></fieldset>
+    <div class="grid grid-cols-2 gap-3" data-open-fields>
+      <label class="field"><span>${fleetType() === "TAXI_TRANSFER" ? "Véhicules en service" : "Véhicules ouverts"}</span><input type="number" name="capacity" class="control" min="1" max="${g.fleetSize}" value="${cell.capacity ?? g.fleetSize}"></label>
+      <label class="field" ${fleetType() === "TAXI_TRANSFER" ? "hidden" : ""}><span>Prix / jour (MAD)</span><input type="number" name="price" class="control" min="1" step="0.01" placeholder="${Number(g.basePrice)} (prix de l’offre)" value="${cell.customPrice ? Number(cell.price) : ""}"></label>
+    </div>
+    <p class="text-[12px] text-atlas-muted">${fleetType() === "TAXI_TRANSFER"
+      ? `${cell.booked ? `Jusqu’à ${cell.booked} véhicule${cell.booked > 1 ? "s" : ""} réservé${cell.booked > 1 ? "s" : ""} en même temps ce jour-là : ${cell.booked > 1 ? "ils restent garantis" : "il reste garanti"}.` : "Aucune course réservée ce jour-là."} Au plus ${g.fleetSize} véhicule${g.fleetSize > 1 ? "s" : ""} en service (taille de la flotte, modifiable dans l’offre).`
+      : `${cell.booked ? `${cell.booked} véhicule${cell.booked > 1 ? "s" : ""} déjà loué${cell.booked > 1 ? "s" : ""} ce jour-là : ${cell.booked > 1 ? "ils restent garantis" : "il reste garanti"}.` : "Aucun véhicule loué ce jour-là."} Au plus ${g.fleetSize} véhicule${g.fleetSize > 1 ? "s" : ""} (taille de la flotte, modifiable dans l’offre). Prix vide = prix de l’offre (${money(g.basePrice)}).`}</p>
+    <p class="form-error text-[12px] text-red-600" role="alert"></p>
+    <div class="flex justify-end gap-2"><button type="button" class="btn btn-ghost" data-close-modal>Annuler</button><button type="submit" class="btn btn-primary">${icon("check")} Enregistrer</button></div>
+  </form>`);
+  const form = $("#fleet-form"), toggle = () => { form.querySelector("[data-open-fields]").hidden = form.elements.action.value === "CLOSE"; };
+  form.querySelectorAll('input[name="action"]').forEach(r => r.addEventListener("change", toggle)); toggle();
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+    const v = Object.fromEntries(new FormData(form)), error = form.querySelector(".form-error");
+    if (v.last < v.from) { error.textContent = "Le dernier jour doit suivre le premier."; return; }
+    const submit = form.querySelector('[type="submit"]'); submit.disabled = true; error.textContent = "";
+    try {
+      await api.put(`/api/offers/${carId}/fleet/days`, { from: v.from, to: addDays(v.last, 1), action: v.action,
+        capacity: v.action === "OPEN" ? Number(v.capacity) : null, price: v.action === "OPEN" && v.price ? Number(v.price) : null });
+      closeModal();
+      toast("Planning mis à jour", v.action === "CLOSE" ? "Les jours sont fermés." : "Les jours sont ouverts.");
+      await loadOffers(); loadFleet();
+    } catch (err) { error.textContent = err.message; submit.disabled = false; }
+  });
+}
+/** Transporteur : prochaines courses (aller et retour séparés) des 7 prochains jours. */
+function renderTaxiRides(box, rides) {
+  const when = v => new Date(v).toLocaleString("fr-FR", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  box.innerHTML = `<div class="sp-head"><div><h2>${icon("route")} Courses des 7 prochains jours</h2><p>Chaque trajet à assurer, avec le nombre de passagers et le numéro de vol à suivre.</p></div><button type="button" class="btn btn-secondary" data-page="bookings">${icon("calendar-check")} Réservations reçues</button></div>
+    ${rides.length ? `<div class="table-wrap"><table class="data-table"><thead><tr><th>Prise en charge</th><th>Trajet</th><th>Réservation</th><th>Passagers</th><th>Vol</th></tr></thead><tbody>${rides.map(r => `<tr><td class="whitespace-nowrap"><strong>${when(r.at)}</strong><small class="block text-[11px] text-atlas-muted">${r.leg}</small></td><td><strong>${esc(r.from || "?")} → ${esc(r.to || "?")}</strong><small class="block text-[11px] text-atlas-muted">${esc(r.title)}</small></td><td><strong>${esc(r.reference)}</strong><small class="block text-[11px] text-atlas-muted">${esc(r.clientName || "")}</small></td><td>${r.passengers} pass. · ${r.vehicles} véh.${r.pickedUp ? ` ${badge("Pris en charge", "success")}` : ""}</td><td>${esc(r.flightNumber || "—")}</td></tr>`).join("")}</tbody></table></div>` : '<p class="py-6 text-center text-[13px] text-atlas-muted">Aucune course prévue dans les 7 prochains jours.</p>'}`;
+  lucide.createIcons();
+}
+async function loadFleetMoves() {
+  const box = $("#fleet-moves"); if (!box) return;
+  try {
+    const stats = await api.get("/api/stats/supplier?period=30d");
+    if (fleetType() === "TAXI_TRANSFER") { renderTaxiRides(box, stats.taxi?.upcoming || []); return; }
+    const moves = stats.car?.upcoming || [];
+    state.fleetLate = stats.car?.late || [];
+    if (state.fleetGrids) renderFleetAlerts(state.fleetGrids, state.offers.filter(o => o.type === fleetType() && o.active !== false), localIso(new Date()));
+    const when = v => new Date(v).toLocaleString("fr-FR", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+    box.innerHTML = `<div class="sp-head"><div><h2>${icon("route")} Départs et retours des 7 prochains jours</h2><p>Remises de véhicules et restitutions attendues. Enregistrez-les depuis « Réservations reçues ».</p></div><button type="button" class="btn btn-secondary" data-page="bookings">${icon("calendar-check")} Réservations reçues</button></div>
+      ${moves.length ? `<div class="table-wrap"><table class="data-table"><thead><tr><th>Quand</th><th>Mouvement</th><th>Réservation</th><th>Véhicule</th><th>Lieu</th></tr></thead><tbody>${moves.map(m => `<tr><td class="whitespace-nowrap"><strong>${when(m.at)}</strong></td><td>${m.kind === "PICKUP" ? badge("Départ", "info") : badge("Retour", "warning")}</td><td><strong>${esc(m.reference)}</strong><small class="block text-[11px] text-atlas-muted">${esc(m.clientName || "")}</small></td><td>${esc(m.title)}${m.vehicles > 1 ? ` <small class="text-atlas-muted">× ${m.vehicles}</small>` : ""}</td><td>${esc(m.place || "—")}</td></tr>`).join("")}</tbody></table></div>` : '<p class="py-6 text-center text-[13px] text-atlas-muted">Aucun départ ni retour prévu dans les 7 prochains jours.</p>'}`;
+    lucide.createIcons();
+  } catch (err) { box.innerHTML = `<p class="py-6 text-center text-[13px] text-red-600">${esc(err.message)}</p>`; }
+}
+
 /* ---- Réception : arrivées, départs et clients présents d'une journée ---- */
 const ACTIVE_STATUSES = ["PENDING", "CONFIRMED", "COMPLETED"];
 async function receptionList(params) {
@@ -1381,7 +1654,7 @@ async function loadReviews() {
         ${r.title ? `<h3>${esc(r.title)}</h3>` : ""}<p>${esc(r.comment || "")}</p>
         ${r.supplierReply ? `<div class="rv-reply"><strong>Votre réponse</strong><p>${esc(r.supplierReply)}</p><button type="button" class="btn btn-ghost btn-sm" data-rv-edit="${r.id}">${icon("pencil")} Modifier</button></div>` : ""}
         <form class="rv-form" data-rv-form="${r.id}" ${r.supplierReply ? "hidden" : ""}><textarea name="reply" maxlength="1000" required placeholder="Remerciez le client, répondez à ses remarques…">${esc(r.supplierReply || "")}</textarea><div class="flex items-center justify-between gap-3"><small class="form-error text-red-600"></small><button type="submit" class="btn btn-primary btn-sm">${icon("send")} Publier la réponse</button></div></form></article>`).join("")
-      : `<div class="card py-12 text-center text-[13px] text-atlas-muted">Aucun avis publié pour cet établissement.</div>`}`;
+      : `<div class="card py-12 text-center text-[13px] text-atlas-muted">${state.supplier?.supplierCategory === "TAXI_TRANSFER" ? "Aucun avis publié pour vos transferts." : state.supplier?.supplierCategory === "CAR" ? "Aucun avis publié pour vos véhicules." : state.supplier?.supplierCategory === "FLIGHT" ? "Aucun avis publié pour vos vols." : "Aucun avis publié pour cet établissement."}</div>`}`;
     root.querySelectorAll("[data-rv-edit]").forEach(b => b.addEventListener("click", () => { root.querySelector(`[data-rv-form="${b.dataset.rvEdit}"]`).hidden = false; b.closest(".rv-reply").hidden = true; }));
     root.querySelectorAll("[data-rv-form]").forEach(form => form.addEventListener("submit", async e => {
       e.preventDefault(); const btn = form.querySelector("button"); btn.disabled = true;
@@ -1427,6 +1700,7 @@ function bindPlanning() {
 function renderInventory() {
   if (isHotelOnly()) { state.refreshInventory = null; renderHotelInventory(); return; }
   if (isFlightOnly()) { state.refreshInventory = null; renderFlightInventory(); return; }
+  if (isCarOnly() || isTaxiOnly()) { state.refreshInventory = null; renderCarInventory(); return; }
   const cities = [...new Set(state.offers.map(o => o.cityName).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"fr"));
   pageContent.innerHTML = `
     ${pageHeader("Gestion", "Périodes de disponibilité", "Suivez les périodes réservables de toutes vos offres.")}
@@ -1920,6 +2194,7 @@ if (window.I18n) {
     window.AtlasSupplierCategory = state.supplier.supplierCategory; // lu par BookingsUI (vue hôtelière)
     document.querySelectorAll("[data-hotel-only]").forEach(el => { el.hidden = state.supplier.supplierCategory !== "HOTEL"; });
     if (state.supplier.supplierCategory === "FLIGHT") { const inv = document.querySelector('#sidebar-nav [data-page="inventory"] span'); if (inv) inv.textContent = "Vols & sièges"; }
+    if (["CAR", "TAXI_TRANSFER"].includes(state.supplier.supplierCategory)) { const inv = document.querySelector('#sidebar-nav [data-page="inventory"] span'); if (inv) inv.textContent = "Flotte & planning"; }
     showSupplierIdentity();
     if (state.supplier.supplierCategory && state.offerDraft) state.offerDraft.type = state.supplier.supplierCategory;
     navigate(requestedPage in supplierPages ? requestedPage : "dashboard");
