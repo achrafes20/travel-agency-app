@@ -171,11 +171,16 @@ public class BookingService {
     if(line.getOffer()!=null&&org.hibernate.Hibernate.unproxy(line.getOffer()) instanceof Flight flight){
      flightOffer=flight;party=FlightFares.validate(FlightFares.party(criteria.scope(flight,line.getTravelCriteria())));units=party.seats();
     }
+    Excursion excursionOffer=line.getOffer()!=null&&org.hibernate.Hibernate.unproxy(line.getOffer()) instanceof Excursion ex?ex:null;
+    ExcursionFares.Party group=null;
+    if(excursionOffer!=null){group=ExcursionFares.validate(ExcursionFares.party(criteria.scope(excursionOffer,line.getTravelCriteria())));units=group.seats();}
     TaxiTransfer taxiOffer=taxiOf(line.getOffer());
     if(taxiOffer!=null)units=TaxiFleet.vehiclesFor(taxiOffer,Math.max(1,parseJsonInt(criteria.scope(taxiOffer,line.getTravelCriteria()),1,"taxiPassengers","passengers","travelers")));
     BookingItem parent=newItem(booking,line.getOffer(),line.getBundle(),null,units,price,line.getTravelCriteria());
     // Vol : adultes et enfants occupent un siège ; le total applique le prix de chaque catégorie (bébé sans siège).
     if(flightOffer!=null)parent.setLineTotal(FlightFares.total(flightOffer,party));
+    // Excursion : adultes au prix de base, enfants au prix enfant.
+    if(excursionOffer!=null)parent.setLineTotal(ExcursionFares.total(excursionOffer,group));
     if(line.getOffer()!=null) {
      demands.addAll(demand(parent,line.getOffer(),request.paymentMethod()));
      // Location de voiture : prix par véhicule = somme des prix de chaque jour facturé (+ supplément de restitution).
@@ -451,7 +456,7 @@ public class BookingService {
   List<BookingSummaryResponse> views=result.getContent().stream().map(b->{
    BookingResponse r=response(b,u,grouped.getOrDefault(b.getId(),List.of()));
    return new BookingSummaryResponse(r.id(),r.reference(),r.clientName(),r.clientEmail(),r.status(),r.paymentStatus(),r.paymentMethod(),r.total(),r.currency(),r.createdAt(),r.serviceStartAt(),r.serviceEndAt(),r.canCancel(),r.voucherAvailable(),u.getRole()==Role.CLIENT&&b.getStatus()==BookingStatus.PENDING&&b.getPaymentMethod()==PaymentMethod.ONLINE&&b.getExpiresAt()!=null&&!b.getExpiresAt().isBefore(now()),
-    r.offerTypes(),stayOf(r.items()),r.checkedInAt(),r.noShowAt(),tripOf(r.items()),rentalOf(r.items(),b.getReturnedAt()),transferOf(r.items(),b.getReturnedAt()));
+    r.offerTypes(),stayOf(r.items()),r.checkedInAt(),r.noShowAt(),tripOf(r.items()),rentalOf(r.items(),b.getReturnedAt()),transferOf(r.items(),b.getReturnedAt()),outingOf(r.items()));
   }).toList();
   return new PageResponse<>(views,result.getNumber(),result.getSize(),result.getTotalElements(),normalized);
  }
@@ -531,6 +536,38 @@ public class BookingService {
   b.setReturnedAt(now());
   log.info("booking_vehicle_returned reference={}",b.getReference());return response(b,u,lines);
  }
+ /** Résultat de l'annulation d'un départ : réservations annulées et participants prévenus. */
+ public record DepartureCancellation(int bookings,int participants){}
+ /**
+  * Le prestataire annule un départ (météo, groupe insuffisant…) : chaque réservation encore active sur ce départ est annulée,
+  * ses places rendues, son paiement en attente annulé, et le client prévenu avec le motif. Le départ est ensuite fermé (0 place).
+  * Un paiement déjà encaissé reste à rembourser par l'administrateur.
+  */
+ public DepartureCancellation cancelDeparture(Long actorId,Long periodId,String reason){
+  User u=actor(actorId);
+  if(reason==null||reason.isBlank())throw new BusinessException(ErrorCode.VALIDATION_ERROR,"Indiquez le motif de l'annulation du départ");
+  OfferAvailability period=periods.findById(periodId).orElseThrow(()->new ResourceNotFoundException("Départ introuvable"));
+  Offer offer=offers.findAll().stream().filter(o->o.getAvailabilities().stream().anyMatch(a->periodId.equals(a.getId()))).findFirst()
+   .orElseThrow(()->new ResourceNotFoundException("Départ introuvable"));
+  if(!(org.hibernate.Hibernate.unproxy(offer) instanceof Excursion))throw fail(ErrorCode.INVALID_BOOKING_STATE,"Seul un départ d'excursion peut être annulé ainsi");
+  if(!staff(u)&&(offer.getSupplier()==null||!offer.getSupplier().getId().equals(u.getId())))throw new ForbiddenException("Ce départ appartient à un autre prestataire");
+  if(!period.getStartAt().isAfter(localNow()))throw fail(ErrorCode.INVALID_BOOKING_STATE,"Ce départ a déjà commencé : il ne peut plus être annulé");
+  String why="Départ annulé par le prestataire : "+reason.trim();
+  int count=0,people=0;
+  for(Long id:allocations.bookingIdsOn(periodId)){
+   Booking b=locked(id);
+   if(b.getStatus()!=BookingStatus.PENDING&&b.getStatus()!=BookingStatus.CONFIRMED)continue;
+   people+=items.findByBookingIdIn(List.of(id)).stream().filter(i->i.getOffer()!=null&&offer.getId().equals(i.getOffer().getId())).mapToInt(BookingItem::getQuantity).sum();
+   restore(b);b.setStatus(BookingStatus.CANCELLED);b.setCancelledAt(now());b.setCancelledBy(u.getId());b.setCancellationReason(why);b.setExpiresAt(null);
+   paymentLedger.cancelActive(b,u,"CANCELLED");
+   notifications.cancelled(b,u.getFullName());
+   count++;
+  }
+  em.refresh(period,LockModeType.PESSIMISTIC_WRITE);
+  period.setCapacity(0);
+  log.info("departure_cancelled period={} bookings={}",periodId,count);
+  return new DepartureCancellation(count,people);
+ }
  /** Client arrivé : constaté par l'établissement le jour de l'arrivée (ou pendant le séjour). */
  public BookingResponse checkIn(Long actorId,Long id){
   User u=actor(actorId);Booking b=locked(id);List<BookingItem> lines=items.findByBookingIdIn(List.of(id));
@@ -597,6 +634,13 @@ public class BookingService {
    boolean round=t!=null&&TaxiFleet.roundTrip(t,v.serviceStartAt(),v.serviceEndAt());
    LocalDateTime back=round?v.serviceEndAt().minusMinutes(TaxiFleet.minutes(t)):null;
    return new BookingSummaryResponse.Transfer(v.offerId(),v.title(),from,to,v.serviceStartAt(),back,pax,v.quantity(),flight,round,returnedAt);
+  }).orElse(null);
+ }
+ private static BookingSummaryResponse.Outing outingOf(List<BookingItemResponse> items){
+  return items.stream().filter(v->"EXCURSION".equals(v.offerType())).findFirst().map(v->{
+   ExcursionFares.Party p=ExcursionFares.party(v.travelCriteria());
+   int adults=p.seats()==v.quantity()?p.adults():Math.max(1,v.quantity()-p.children());
+   return new BookingSummaryResponse.Outing(v.offerId(),v.title(),v.serviceStartAt(),adults,p.children());
   }).orElse(null);
  }
  private static String text(JsonNode n,String...keys){for(String k:keys){String s=n.path(k).asText("").trim();if(!s.isEmpty())return s;}return null;}

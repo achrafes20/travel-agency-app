@@ -55,6 +55,8 @@ public class BookingController {
  public BookingResponse checkIn(@AuthenticationPrincipal AppUserDetails u,@PathVariable Long id){return service.checkIn(u.getId(),id);}
  @PostMapping("/{id}/vehicle-returned") @Operation(summary="Enregistrer la restitution du véhicule",description="Loueur fournissant toute la réservation, AGENT ou ADMIN ; après la remise du véhicule (check-in).")
  public BookingResponse vehicleReturned(@AuthenticationPrincipal AppUserDetails u,@PathVariable Long id){return service.returnVehicle(u.getId(),id);}
+ @PostMapping("/departures/{periodId}/cancel") @Operation(summary="Annuler un départ d'excursion",description="Prestataire propriétaire, AGENT ou ADMIN : annule les réservations du départ, prévient les clients et ferme le départ.")
+ public BookingService.DepartureCancellation cancelDeparture(@AuthenticationPrincipal AppUserDetails u,@PathVariable Long periodId,@RequestBody java.util.Map<String,String> body){return service.cancelDeparture(u.getId(),periodId,body==null?null:body.get("reason"));}
  @PostMapping("/{id}/no-show") @Operation(summary="Déclarer le client non présenté",description="Établissement, AGENT ou ADMIN ; annule la réservation et remet les nuits en vente.")
  public BookingResponse noShow(@AuthenticationPrincipal AppUserDetails u,@PathVariable Long id){return service.noShow(u.getId(),id);}
  @GetMapping(value="/{id}/voucher",produces=MediaType.APPLICATION_PDF_VALUE)

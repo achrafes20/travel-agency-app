@@ -384,7 +384,11 @@ function cartLine(line) {
   const frDate = (v) => v ? v.slice(0, 10).split("-").reverse().join("/") : "";
   const isCar = line.type === "CAR", isTaxi = line.type === "TAXI_TRANSFER";
   const dt = (v) => v ? `${frDate(v)} ${v.slice(11, 16)}` : "";
-  const criteriaText = isTaxi
+  const isExcursion = line.type === "EXCURSION";
+  const criteriaText = isExcursion
+    ? [criteria.startDate && criteria.startDate.length >= 16 ? `Départ ${dt(criteria.startDate)}` : criteria.excursionDate ? frDate(criteria.excursionDate) : "",
+       `${criteria.adults || line.quantity} adulte${(criteria.adults || line.quantity) > 1 ? "s" : ""}`, Number(criteria.children) > 0 ? `${criteria.children} enfant${criteria.children > 1 ? "s" : ""}` : ""].filter(Boolean).join(" · ")
+    : isTaxi
     ? [criteria.taxiTrip === "round" ? `Aller ${dt(criteria.taxiDeparture)} · retour ${dt(criteria.taxiReturn)}` : `Aller simple ${dt(criteria.taxiDeparture)}`,
        criteria.taxiPassengers ? `${criteria.taxiPassengers} passager${criteria.taxiPassengers > 1 ? "s" : ""}` : "",
        criteria.flightNumber ? `Vol ${criteria.flightNumber}` : ""].filter(Boolean).join(" · ")
@@ -403,7 +407,7 @@ function cartLine(line) {
       ${criteriaText ? `<small>${icon("calendar", 14)} ${esc(criteriaText)}</small>` : ""}
       ${isTaxi ? `<p class="text-[13px] font-semibold">${line.quantity} véhicule${line.quantity > 1 ? "s" : ""}</p>` : `<div class="quantity"><button data-action="cart-qty" data-id="${line.id}" data-qty="${line.quantity - 1}" ${line.quantity <= 1 ? "disabled" : ""} aria-label="Diminuer la quantité">${icon("minus", 15)}</button><b>${line.quantity}</b><button data-action="cart-qty" data-id="${line.id}" data-qty="${line.quantity + 1}" ${canIncrease ? "" : "disabled"} aria-label="Augmenter la quantité">${icon("plus", 15)}</button></div>`}
       <div class="line-actions"><button class="text-danger" data-action="cart-remove" data-id="${line.id}" data-title="${esc(line.title)}">Supprimer</button></div></div>
-    <div class="line-price"><small>${money(line.unitPrice)} / ${isCar || isTaxi ? "véhicule" : "unité"}</small><b>${money(line.lineTotal)}</b></div></div>`;
+    <div class="line-price"><small>${isExcursion ? "Tarif adulte " + money(line.unitPrice) : money(line.unitPrice) + " / " + (isCar || isTaxi ? "véhicule" : "unité")}</small><b>${money(line.lineTotal)}</b></div></div>`;
 }
 
 function cartSummary(c) {

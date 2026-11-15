@@ -164,7 +164,7 @@ function normalizeOffer(offer) {
       offer.address ||
       offer.pickupLocation ||
       offer.departureAirport ||
-      (offer.durationHours ? `${offer.durationHours} h` : ""),
+      "",
     stars: Math.max(0, Math.min(5, Number(offer.stars) || 0)),
     rating: "9,0",
     price: Number(offer.basePrice) || 0,
@@ -172,6 +172,12 @@ function normalizeOffer(offer) {
     images: (offer.images || []).filter(Boolean).map((path) => publicOfferImage(path, offer)),
     baggageAllowance: offer.baggageAllowance || "",
     childPrice: offer.childPrice ?? null,
+    meetingPoint: offer.meetingPoint || "",
+    includedItems: offer.includedItems || "",
+    excludedItems: offer.excludedItems || "",
+    guideLanguages: offer.guideLanguages || "",
+    difficulty: offer.difficulty || "",
+    minParticipants: offer.minParticipants == null ? null : Number(offer.minParticipants),
     infantPrice: offer.infantPrice ?? null,
     freeCancellationHours: offer.freeCancellationHours ?? null,
     stops: Number(offer.stops) || 0,
@@ -319,6 +325,16 @@ async function loadTaxiAvailability(params) {
     }));
   } catch { taxiAvailability = null; }
 }
+/** Départs à venir d'une excursion (le jour demandé s'il y en a un), avec assez de places pour le groupe recherché. */
+function excursionDepartures(offer, day) {
+  const guests = Math.max(1, Number(new URLSearchParams(location.search).get("excursionGuests")) || 1);
+  const now = new Date();
+  return (offer.availabilities || [])
+    .filter((a) => new Date(a.startAt) > now && Number(a.capacity) >= guests && (!day || a.startAt.slice(0, 10) === day.slice(0, 10)))
+    .sort((a, b) => a.startAt.localeCompare(b.startAt));
+}
+const DIFFICULTY = { FACILE: "Facile", MODERE: "Modéré", DIFFICILE: "Difficile" };
+const departureLabel = (iso) => new Date(iso).toLocaleString("fr-FR", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 const durationLabel = (m) => (m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? " " + String(m % 60).padStart(2, "0") : ""}` : `${m} min`);
 
 const CAR_CATEGORIES = { CITADINE: "Citadine", COMPACTE: "Compacte", BERLINE: "Berline", SUV: "SUV", "4X4": "4x4", MONOSPACE: "Monospace", UTILITAIRE: "Utilitaire", LUXE: "Luxe" };
@@ -333,6 +349,7 @@ function availableFor(offer, start, end) {
   if (offer.type === "Hôtels & Riads" && hotelAvailability) return hotelAvailability.has(String(offer.id));
   if (offer.type === "Location de voiture" && carAvailability) return carAvailability.has(String(offer.id));
   if (offer.type === "Taxi/Transferts" && taxiAvailability) return taxiAvailability.has(String(offer.id));
+  if (offer.type === "Excursions") return excursionDepartures(offer, start).length > 0;
   if (offer.type === "Hôtels & Riads") {
     const rts = (offer.roomTypes && offer.roomTypes.length) ? offer.roomTypes : [{ availabilities: offer.availabilities, active: true }];
     const activeRts = rts.filter(r => r.active !== false);
@@ -723,7 +740,9 @@ function resultFacts(d) {
     return `<div class="result-facts"><div class="facts-line">${[(d.pickupLocation || d.dropoffLocation) && chip((d.pickupLocation || "?") + " → " + (d.dropoffLocation || d.city), "route"), d.vehicleType && chip(d.vehicleType, "taxi"), chip(d.maxPassengers + " passagers max", "users"), d.maxLuggage != null && chip(d.maxLuggage + " valise" + (d.maxLuggage > 1 ? "s" : ""), "suitcase"), chip("≈ " + durationLabel(d.tripMinutes), "clock"), d.waitingMinutes && chip(d.waitingMinutes + " min d’attente incluses")].filter(Boolean).join("")}</div>${q && q.vehicles > 1 ? `<div class="facts-line"><span class="fact fact--warn">${q.vehicles} véhicules nécessaires pour ${q.passengers} passagers</span></div>` : ""}</div>`;
   }
   if (d.type === "Excursions") {
-    return `<div class="result-facts"><div class="facts-line">${[d.durationHours && chip(d.durationHours + " h", "clock"), d.includesGuide && chip("Guide inclus", "user"), d.includesTransport && chip("Transport inclus", "bus")].filter(Boolean).join("")}</div></div>`;
+    const day = new URLSearchParams(location.search).get("excursionDate") || "";
+    const next = excursionDepartures(d, day)[0];
+    return `<div class="result-facts"><div class="facts-line">${[d.durationHours && chip(d.durationHours + " h", "clock"), d.includesGuide && chip("Guide inclus", "user"), d.includesTransport && chip("Transport inclus", "bus"), d.difficulty && chip(DIFFICULTY[d.difficulty] || d.difficulty), d.guideLanguages && chip(d.guideLanguages)].filter(Boolean).join("")}</div><div class="facts-line">${next ? chip((day ? "Départ à " + next.startAt.slice(11, 16) : "Prochain départ : " + departureLabel(next.startAt)), "calendar") + (next.capacity <= 5 ? `<span class="fact fact--warn">Plus que ${next.capacity} place${next.capacity > 1 ? "s" : ""}</span>` : "") : ""}${d.childPrice != null && d.childPrice < d.price ? chip("Enfant " + money(d.childPrice)) : ""}</div></div>`;
   }
   if (d.type === "Hôtels & Riads") {
     const meals = [...new Set((d.roomTypes || []).filter((r) => r.active !== false).map((r) => r.mealPlan))].filter(Boolean);
@@ -735,6 +754,10 @@ function resultFacts(d) {
 }
 /** Estimation du séjour quand des dates d'hôtel sont recherchées (prix « dès », hors saison). */
 function hotelStayEstimate(d) {
+  if (d.type === "Excursions") {
+    const guests = Number(new URLSearchParams(location.search).get("excursionGuests")) || 0;
+    return guests > 1 ? `<small class="stay-estimate">${guests} participants : dès <strong>${money((d.childPrice != null ? Math.min(d.childPrice, d.price) : d.price) * guests)}</strong></small>` : "";
+  }
   if (d.type === "Taxi/Transferts") {
     const q = taxiQuotes.get(String(d.id));
     if (!q || q.problem) return "";
@@ -1034,7 +1057,48 @@ function excursionSearchPanel(params) {
   const today = new Date().toISOString().slice(0, 10);
   const excursionCities = [...new Set(data.filter((offer) => offer.type === "Excursions").map((offer) => offer.city).filter(Boolean))]
     .sort((a, b) => a.localeCompare(b, "fr"));
-  return `<section class="excursion-search-hero"><div class="excursion-search-inner"><span class="eyebrow">ACTIVITÉS & EXPÉRIENCES</span><h1>Découvrez le Maroc autrement</h1><p>Réservez des excursions, visites guidées et expériences sélectionnées pour votre voyage.</p><form id="excursion-search-form" action="${root}catalogue.html" method="GET"><input type="hidden" name="type" value="Excursions"><input type="hidden" name="excursionSearch" value="1"><div class="excursion-search-row"><label class="excursion-destination"><span>Destination</span><input name="excursionDestination" value="${esc(params.get("excursionDestination") || "")}" list="excursion-cities" placeholder="Où allez-vous ?" autocomplete="off"><datalist id="excursion-cities">${excursionCities.map((city) => `<option value="${esc(city)}"></option>`).join("")}</datalist></label><label><span>Date de l’activité</span><input name="excursionDate" type="date" min="${today}" value="${esc(params.get("excursionDate") || "")}" required></label><label><span>Participants</span><select name="excursionGuests">${[1, 2, 3, 4, 5, 6, 7, 8].map((number) => `<option value="${number}" ${Number(params.get("excursionGuests") || 2) === number ? "selected" : ""}>${number} personne${number > 1 ? "s" : ""}</option>`).join("")}</select></label><button class="btn btn-yellow" type="submit">${icon("search")} Rechercher</button></div><div class="excursion-options"><label><input name="withGuide" type="checkbox" value="1" ${params.has("withGuide") ? "checked" : ""}> Avec guide</label><label><input name="withTransport" type="checkbox" value="1" ${params.has("withTransport") ? "checked" : ""}> Transport inclus</label></div></form><div class="excursion-highlights"><div>${icon("compass")}<span><strong>Expériences locales</strong><small>Des activités choisies pour découvrir chaque destination.</small></span></div><div>${icon("shield")}<span><strong>Réservation sécurisée</strong><small>Des prestataires vérifiés et des places confirmées.</small></span></div><div>${icon("headset")}<span><strong>Assistance 7j/7</strong><small>Une équipe disponible avant et pendant votre activité.</small></span></div></div></div></section>`;
+  const guests = Math.min(30, Math.max(1, Number(params.get("excursionGuests")) || 2));
+  return `<section class="excursion-search-hero"><div class="excursion-search-inner"><span class="eyebrow">ACTIVITÉS & EXPÉRIENCES</span><h1>Découvrez le Maroc autrement</h1><p>Réservez des excursions, visites guidées et expériences sélectionnées pour votre voyage.</p>
+  <form id="excursion-search-form" class="fs-form es-form" action="${root}catalogue.html" method="GET"><input type="hidden" name="type" value="Excursions"><input type="hidden" name="excursionSearch" value="1"><input type="hidden" name="excursionGuests" value="${guests}">
+    <div class="fs-bar">
+      <label class="fs-field fs-place"><span class="sr-only">Destination</span>${icon("pin")}<input name="excursionDestination" value="${esc(params.get("excursionDestination") || "")}" list="excursion-cities" placeholder="Où allez-vous ?" autocomplete="off"><datalist id="excursion-cities">${excursionCities.map((city) => `<option value="${esc(city)}"></option>`).join("")}</datalist></label>
+      <div class="fs-dates es-dates"><label class="fs-field"><span>Date de l’activité</span><input name="excursionDate" type="date" min="${today}" value="${esc(params.get("excursionDate") || "")}"></label></div>
+      <div class="fs-pax"><button type="button" id="es-pax-toggle" class="fs-pax-toggle" aria-haspopup="dialog" aria-expanded="false">${icon("users")}<span id="es-pax-label">${guests} participant${guests > 1 ? "s" : ""}</span></button>
+        <div class="fs-menu fs-pax-menu es-pax-menu" id="es-pax-menu" role="dialog" aria-label="Participants" hidden>
+          <h4>Participants</h4>
+          <div class="fs-pax-row"><span>Participants <small>adultes et enfants</small></span><div class="fs-stepper"><button type="button" data-es-step="-1" aria-label="Retirer un participant">−</button><output id="es-pax-value">${guests}</output><button type="button" data-es-step="1" aria-label="Ajouter un participant">+</button></div></div>
+          <p class="fs-pax-note">Seuls les départs ayant assez de places sont proposés. Le tarif enfant se choisit sur la fiche.</p>
+          <div class="fs-pax-done"><button type="button" id="es-pax-done">Terminé</button></div>
+        </div></div>
+      <button class="btn btn-yellow fs-submit" type="submit">${icon("search")} Rechercher</button>
+    </div>
+    <div class="es-options"><label><input name="withGuide" type="checkbox" value="1" ${params.has("withGuide") ? "checked" : ""}> Avec guide</label><label><input name="withTransport" type="checkbox" value="1" ${params.has("withTransport") ? "checked" : ""}> Transport inclus</label></div>
+  </form><div class="excursion-highlights"><div>${icon("compass")}<span><strong>Expériences locales</strong><small>Des activités choisies pour découvrir chaque destination.</small></span></div><div>${icon("shield")}<span><strong>Réservation sécurisée</strong><small>Des prestataires vérifiés et des places confirmées.</small></span></div><div>${icon("headset")}<span><strong>Assistance 7j/7</strong><small>Une équipe disponible avant et pendant votre activité.</small></span></div></div></div></section>`;
+}
+
+/** Bandeau des excursions : menu participants (1 à 30). */
+function bindExcursionSearch() {
+  const form = document.getElementById("excursion-search-form");
+  if (!form) return;
+  const toggle = document.getElementById("es-pax-toggle"), menu = document.getElementById("es-pax-menu");
+  const close = () => { menu.hidden = true; toggle.setAttribute("aria-expanded", "false"); };
+  toggle.addEventListener("click", (e) => { e.stopPropagation(); menu.hidden = !menu.hidden; toggle.setAttribute("aria-expanded", String(!menu.hidden)); });
+  menu.addEventListener("click", (e) => e.stopPropagation());
+  document.addEventListener("click", close);
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") close(); });
+  const paint = () => {
+    const n = Number(form.elements.excursionGuests.value);
+    document.getElementById("es-pax-value").textContent = n;
+    document.getElementById("es-pax-label").textContent = `${n} participant${n > 1 ? "s" : ""}`;
+    form.querySelector('[data-es-step="-1"]').disabled = n <= 1;
+    form.querySelector('[data-es-step="1"]').disabled = n >= 30;
+  };
+  form.querySelectorAll("[data-es-step]").forEach((x) => x.addEventListener("click", () => {
+    form.elements.excursionGuests.value = Math.min(30, Math.max(1, Number(form.elements.excursionGuests.value) + Number(x.dataset.esStep)));
+    paint();
+  }));
+  document.getElementById("es-pax-done").addEventListener("click", close);
+  paint();
 }
 
 function catalogueFacets(activeType, selectedCity) {
@@ -1171,6 +1235,7 @@ function catalogue() {
     const main = document.querySelector("main");
     main.insertAdjacentHTML("afterbegin", excursionSearchPanel(p));
     bindPlaceApiInputs(main.querySelector("#excursion-search-form"));
+    bindExcursionSearch();
   }
   const filters = document.querySelector(".filter-panel");
   if (vertical) {
@@ -1841,6 +1906,63 @@ function cancellationText(hours, moment = "service") {
   if (hours === 0) return `Annulation gratuite jusqu’au ${moment}.`;
   return hours % 24 === 0 ? `Annulation gratuite jusqu’à ${hours / 24} jour${hours / 24 > 1 ? "s" : ""} avant le ${moment}.` : `Annulation gratuite jusqu’à ${hours} h avant le ${moment}.`;
 }
+/** Fiche excursion : itinéraire, informations pratiques, choix du départ, adultes / enfants et total. */
+function excursionDetailSetup(d, params) {
+  const box = document.querySelector(".booking-box");
+  const copy = document.querySelector(".detail-copy");
+  if (!box || !copy) return;
+  const lines = (text) => String(text || "").split(/\n|;/).map((x) => x.trim()).filter(Boolean);
+  const spec = (label, value) => value == null || value === "" ? "" : `<div class="car-spec"><span>${esc(label)}</span><strong>${esc(String(value))}</strong></div>`;
+  const steps = String(d.itinerary || "").split(/—|–|->|→/).map((x) => x.trim()).filter(Boolean);
+  copy.querySelector("h2")?.insertAdjacentHTML("beforebegin", `<div class="car-specs">${[spec("Durée", d.durationHours ? d.durationHours + " h" : null), spec("Difficulté", DIFFICULTY[d.difficulty] || d.difficulty), spec("Langues du guide", d.guideLanguages), spec("Guide", d.includesGuide ? "Inclus" : "Non inclus"), spec("Transport", d.includesTransport ? "Inclus" : "Non inclus"), spec("Groupe", d.minParticipants ? "Départ garanti dès " + d.minParticipants + " participants" : null)].join("")}</div>`);
+  copy.querySelector(".amenities")?.insertAdjacentHTML("afterend", `
+    ${steps.length > 1 ? `<h2>Itinéraire</h2><ol class="exc-steps">${steps.map((x) => `<li>${esc(x)}</li>`).join("")}</ol>` : ""}
+    ${d.meetingPoint ? `<h2>Point de rendez-vous</h2><p class="exc-meeting">${icon("pin")} ${esc(d.meetingPoint)}</p>` : ""}
+    ${lines(d.includedItems).length || lines(d.excludedItems).length ? `<div class="exc-incl">${lines(d.includedItems).length ? `<div><h3>Inclus</h3><ul>${lines(d.includedItems).map((x) => `<li class="yes">${icon("check")} ${esc(x)}</li>`).join("")}</ul></div>` : ""}${lines(d.excludedItems).length ? `<div><h3>Non inclus</h3><ul>${lines(d.excludedItems).map((x) => `<li class="no">${icon("x")} ${esc(x)}</li>`).join("")}</ul></div>` : ""}</div>` : ""}
+    <h2>Conditions</h2><ul class="car-conditions">
+      <li>${icon("users")} Prix par personne : adulte ${money(d.price)}${d.childPrice != null ? `, enfant (2 à 11 ans) ${money(d.childPrice)}` : " (même prix pour les enfants)"}.</li>
+      <li>${icon("check")} ${esc(cancellationText(d.freeCancellationHours, "départ"))}</li></ul>`);
+
+  // Formulaire : départ, adultes, enfants
+  const priceLabel = box.querySelector("p");
+  if (priceLabel) priceLabel.textContent = "Prix par adulte";
+  ["start-date", "end-date", "booking-travelers"].forEach((id) => { box.querySelector(`label[for="${id}"]`)?.remove(); document.getElementById(id).hidden = true; });
+  const note = box.querySelector(".price-note");
+  const departures = excursionDepartures(d, "").filter(() => true);
+  const all = (d.availabilities || []).filter((a) => new Date(a.startAt) > new Date()).sort((a, b) => a.startAt.localeCompare(b.startAt));
+  if (note && all[0]) note.firstChild && (note.innerHTML = note.innerHTML.replace(/Prochaine disponibilité[^<]*/, "Prochain départ : " + departureLabel(all[0].startAt)));
+  const wanted = (params.get("excursionDate") || "").slice(0, 10);
+  const pick = all.find((a) => a.startAt.slice(0, 10) === wanted && a.capacity > 0) || all.find((a) => a.capacity > 0);
+  const guests = Math.max(1, Number(params.get("excursionGuests")) || 1);
+  document.getElementById("add-cart").insertAdjacentHTML("beforebegin", `<div class="taxi-form">
+    <label for="exc-departure">Départ</label>
+    <select id="exc-departure">${all.length ? all.map((a) => `<option value="${esc(a.startAt.slice(0, 16))}" data-left="${a.capacity}" ${a === pick ? "selected" : ""} ${a.capacity > 0 ? "" : "disabled"}>${esc(departureLabel(a.startAt))} · ${a.capacity > 0 ? a.capacity + " place" + (a.capacity > 1 ? "s" : "") : "complet"}</option>`).join("") : '<option value="">Aucun départ prévu</option>'}</select>
+    <div class="exc-party"><label>Adultes <small>12 ans et +</small><input id="exc-adults" type="number" min="1" max="60" value="${guests}"></label><label>Enfants <small>2 à 11 ans</small><input id="exc-children" type="number" min="0" max="59" value="0"></label></div>
+  </div>`);
+  document.getElementById("box-total-price").insertAdjacentHTML("afterend", `<div id="exc-quote" class="car-quote" aria-live="polite"></div>`);
+  const sel = document.getElementById("exc-departure"), adults = document.getElementById("exc-adults"), children = document.getElementById("exc-children");
+  const childFare = d.childPrice != null ? d.childPrice : d.price;
+  let problem = null;
+  function refresh() {
+    const a = Math.max(0, Number(adults.value) || 0), c = Math.max(0, Number(children.value) || 0), seats = a + c;
+    const left = Number(sel.selectedOptions[0]?.dataset.left || 0);
+    problem = !sel.value ? "Aucun départ n’est prévu pour le moment." : a < 1 ? "Un adulte au moins doit participer." : seats > left ? `Plus que ${left} place${left > 1 ? "s" : ""} sur ce départ.` : null;
+    document.getElementById("start-date").value = sel.value.slice(0, 10);
+    document.getElementById("exc-quote").innerHTML = `<div class="car-quote__line"><span>${a} adulte${a > 1 ? "s" : ""} × ${money(d.price)}</span><strong>${money(a * d.price)}</strong></div>${c ? `<div class="car-quote__line"><span>${c} enfant${c > 1 ? "s" : ""} × ${money(childFare)}</span><strong>${money(c * childFare)}</strong></div>` : ""}<div class="car-quote__total"><span>Total</span><strong>${money(a * d.price + c * childFare)}</strong></div>${problem ? `<p class="car-quote__problem">${esc(problem)}</p>` : left && left <= 5 ? `<p class="car-quote__hint">Plus que ${left} place${left > 1 ? "s" : ""} sur ce départ.</p>` : ""}`;
+    document.getElementById("add-cart").disabled = !!problem;
+    document.getElementById("book-now").disabled = !!problem;
+  }
+  [sel, adults, children].forEach((el) => { el.addEventListener("change", refresh); el.addEventListener("input", refresh); });
+  refresh();
+  window.__excursion = () => {
+    if (problem) return { error: problem };
+    const a = Number(adults.value), c = Number(children.value) || 0;
+    if (!Number.isInteger(a) || a < 1 || !Number.isInteger(c) || c < 0) return { error: "Indiquez le nombre d’adultes et d’enfants." };
+    return { seats: a + c, criteria: { startDate: sel.value, excursionDate: sel.value.slice(0, 10), adults: a, children: c, participants: a + c, travelers: a + c } };
+  };
+  void departures;
+}
+
 /** Fiche transfert : trajet, véhicule, conditions, formulaire (aller simple / aller-retour, horaires, passagers, vol) et devis. */
 function taxiDetailSetup(d, params) {
   const box = document.querySelector(".booking-box");
@@ -2209,6 +2331,15 @@ function detail() {
       delete criteria.id;
       if (!start || (["Hôtels & Riads", "Location de voiture"].includes(d.type) && !end)) { toast("Choisissez les dates du service avant de réserver."); return; }
       let startDate = start, endDate = end;
+      if (d.type === "Excursions") {
+        const outing = window.__excursion ? window.__excursion() : { error: "Formulaire de l’excursion indisponible." };
+        if (outing.error) { toast(outing.error); return; }
+        Object.assign(criteria, outing.criteria);
+        ["start", "end", "endDate"].forEach((k) => delete criteria[k]);
+        await addItem(d, criteria, { quantity: outing.seats });
+        if (go) location.href = cartUrl();
+        return;
+      }
       if (d.type === "Taxi/Transferts") {
         const ride = window.__taxiRide ? window.__taxiRide() : { error: "Formulaire du transfert indisponible." };
         if (ride.error) { toast(ride.error); return; }
@@ -2278,6 +2409,7 @@ function detail() {
   if (d.type === "Vols") flightDetailSetup(d);
   else if (d.type === "Location de voiture") carDetailSetup(d, detailParams);
   else if (d.type === "Taxi/Transferts") taxiDetailSetup(d, detailParams);
+  else if (d.type === "Excursions") excursionDetailSetup(d, detailParams);
   if (d.type !== "Vols" && !isHotel) document.querySelector(".booking-box .price-note")?.insertAdjacentHTML("beforeend", `<br>${esc(cancellationText(d.freeCancellationHours))}`);
   document.getElementById("add-cart").onclick = () => add(false);
   document.getElementById("book-now").onclick = () => add(true);
