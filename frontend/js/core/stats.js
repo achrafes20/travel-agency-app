@@ -115,6 +115,24 @@ const StatsUI = (() => {
    metric(blocks[0],"Départs · 30 prochains jours",fl.departures).append(el("small","st-muted","Tronçons aller et retour"));
    metric(blocks[0],"Sièges encore à vendre",Math.max(0,fl.seatsOffered-fl.seatsSold)).append(el("small","st-muted","Sur les départs à venir"));
    metric(blocks[0],"Offres actives",data.offers.active+" sur "+(data.offers.active+data.offers.inactive),String);
+  }else if(data.taxi){
+   blocks[0].classList.add("st-kpis--six");
+   const t=data.taxi;
+   metric(blocks[0],"Courses aujourd’hui",t.ridesToday).append(link("SUPPLIER","inventory","Voir le planning"));
+   metric(blocks[0],"Courses demain",t.ridesTomorrow).append(el("small","st-muted","Trajets aller ou retour à préparer"));
+   const use=metric(blocks[0],"Utilisation de la flotte · 30 prochains jours",t.utilizationRate,v=>new Intl.NumberFormat("fr-FR",{maximumFractionDigits:1}).format(Number(v||0))+" %");
+   use.append(el("small","st-muted","Véhicules occupés au plus fort de chaque jour ÷ véhicules en service"));
+   const um=el("div","st-meter");const uf=el("span");uf.style.width=Math.min(100,Number(t.utilizationRate||0))+"%";um.append(uf);use.append(um);
+   metric(blocks[0],"Flotte",t.fleetSize+" véhicule"+(t.fleetSize>1?"s":""),String).append(el("small","st-muted",plural(t.routes,"transfert")+" · "+number(t.passengersNext7Days)+" passagers sur 7 jours"));
+  }else if(data.car){
+   blocks[0].classList.add("st-kpis--six");
+   const c=data.car;
+   const use=metric(blocks[0],"Utilisation de la flotte · 30 prochains jours",c.utilizationRate,v=>new Intl.NumberFormat("fr-FR",{maximumFractionDigits:1}).format(Number(v||0))+" %");
+   use.append(el("small","st-muted",c.vehicleDaysOpen?number(c.rentalDaysSold)+" jours loués sur "+number(c.vehicleDaysOpen)+" jours-véhicules ouverts":"Aucun véhicule ouvert à la location sur cette période"));
+   const um=el("div","st-meter");const uf=el("span");uf.style.width=Math.min(100,Number(c.utilizationRate||0))+"%";um.append(uf);use.append(um);
+   metric(blocks[0],"Revenu moyen par jour loué",c.revenuePerRentalDay,money).append(el("small","st-muted","Revenu des jours loués ÷ jours loués (30 prochains jours)"));
+   const today=metric(blocks[0],"Départs · retours aujourd’hui",c.pickupsToday+" · "+c.returnsToday,String);today.append(link("SUPPLIER","bookings","Ouvrir les réservations"));
+   metric(blocks[0],"Flotte",c.fleetSize+" véhicule"+(c.fleetSize>1?"s":""),String).append(el("small","st-muted",plural(c.vehicleModels,"modèle")));
   }else{
    metric(blocks[0],"Panier moyen",data.bookings.value>0?data.revenue.value/data.bookings.value:null,v=>v===null?"—":money(v));
    metric(blocks[0],"Offres actives",data.offers.active+" sur "+(data.offers.active+data.offers.inactive),String);
@@ -127,6 +145,32 @@ const StatsUI = (() => {
    const when=v=>new Date(v).toLocaleString("fr-FR",{weekday:"short",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
    table(dep,["Vol","Tronçon","Départ","Trajet","Vendus","Restants","Remplissage"],data.flight.upcoming,f=>{const tot=f.sold+f.remaining;return [(f.flightNumber?f.flightNumber+" · ":"")+f.title,f.leg,when(f.departureAt),f.route,number(f.sold),number(f.remaining),tot?Math.round(f.sold*100/tot)+" %":"—"];},"Aucun départ prévu dans les 30 prochains jours.");
    dep.append(link("SUPPLIER","offers","Voir mes vols et leurs passagers"));(blocks[2]||blocks[1]).append(dep);
+  }
+  if(data.taxi){
+   const t=data.taxi;
+   const rides=panel("Prochaines courses · 7 jours","Chaque trajet à assurer (aller et retour séparés)");rides.classList.add("st-wide");
+   const at=v=>new Date(v).toLocaleString("fr-FR",{weekday:"short",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
+   table(rides,["Prise en charge","Trajet","Réservation","Client","Passagers","Vol"],t.upcoming,r=>[at(r.at)+" · "+r.leg,(r.from||"?")+" → "+(r.to||"?"),link("SUPPLIER","bookings",r.reference),r.clientName||"—",r.passengers+" pass. · "+r.vehicles+" véh.",r.flightNumber||"—"],"Aucune course prévue dans les 7 prochains jours.");
+   rides.append(link("SUPPLIER","inventory","Ouvrir le planning de la flotte"));(blocks[2]||blocks[1]).append(rides);
+   const use=panel("Utilisation de la flotte · 30 prochains jours","Véhicules occupés au plus fort de la journée, en % des véhicules en service");use.classList.add("st-wide");
+   chart(use,"bar",(t.days||[]).map(n=>new Date(n.date+"T00:00:00").toLocaleDateString("fr-FR",{day:"numeric",month:"short"})),(t.days||[]).map(n=>n.open?Math.round(n.rented*1000/n.open)/10:0),"Utilisation (%)");
+   (blocks[2]||blocks[1]).append(use);
+  }
+  if(data.car){
+   const c=data.car;
+   if((c.late||[]).length){
+    const late=panel("Retours en retard","Véhicules remis dont l’heure de restitution est dépassée");late.classList.add("st-wide","st-alert");
+    const at=v=>new Date(v).toLocaleString("fr-FR",{weekday:"short",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
+    table(late,["Retour prévu","Réservation","Client","Véhicule","Lieu"],c.late,m=>[at(m.at),link("SUPPLIER","bookings",m.reference),m.clientName||"—",m.title+(m.vehicles>1?" × "+m.vehicles:""),m.place||"—"],"");
+    (blocks[2]||blocks[1]).append(late);
+   }
+   const use=panel("Utilisation de la flotte · 30 prochains jours","Part des véhicules ouverts déjà loués, jour par jour");use.classList.add("st-wide");
+   chart(use,"bar",(c.days||[]).map(n=>new Date(n.date+"T00:00:00").toLocaleDateString("fr-FR",{day:"numeric",month:"short"})),(c.days||[]).map(n=>n.open?Math.round(n.rented*1000/n.open)/10:0),"Utilisation (%)");
+   (blocks[2]||blocks[1]).append(use);
+   const moves=panel("Départs et retours · 7 prochains jours","Véhicules à remettre et à récupérer");moves.classList.add("st-wide");
+   const when=v=>new Date(v).toLocaleString("fr-FR",{weekday:"short",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
+   table(moves,["Quand","Mouvement","Réservation","Client","Véhicule","Lieu"],c.upcoming,m=>[when(m.at),m.kind==="PICKUP"?"Départ":"Retour",link("SUPPLIER","bookings",m.reference),m.clientName||"—",m.title+(m.vehicles>1?" × "+m.vehicles:""),m.place||"—"],"Aucun départ ni retour prévu dans les 7 prochains jours.");
+   moves.append(link("SUPPLIER","inventory","Ouvrir le planning de la flotte"));(blocks[2]||blocks[1]).append(moves);
   }
   if(data.hotel){
    const occ=panel("Occupation des 30 prochains jours","Part des chambres ouvertes déjà vendues, nuit par nuit");occ.classList.add("st-wide");

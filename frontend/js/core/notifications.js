@@ -63,11 +63,13 @@ const NotificationsUI = (() => {
    if(target)location.assign(target.href);else{close();toast("Notification marquée comme lue.");}
   }catch(err){toast(err.status?err.message:"Connexion interrompue. Réessayez.");}
  }
+ /** Dates ISO brutes dans un message (« 2026-11-17T23:59:59 ») affichées à la française (« 17/11/2026 à 23:59 »). */
+ function prettyDates(text){return text.replace(/(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2})(?::\d{2}(?:\.\d+)?)?)?/g,(m,y,mo,d,h,mi)=>d+"/"+mo+"/"+y+(h?" à "+h+":"+mi:""));}
  function row(value,compact=false,reload){
   const item=node(compact?"div":"article","ntf-row"+(value.read?"":" ntf-unread"));
   const icon=node("span","ntf-icon");icon.innerHTML=window.AtlasIcons?AtlasIcons.html(symbols[value.category]||"info"):"";icon.setAttribute("aria-hidden","true");item.append(icon);
   const open=button("","ntf-open");if(compact)open.setAttribute("role","menuitem");
-  open.append(node("strong","",value.title),node("p","",compact?value.message.slice(0,140):value.message));
+  const text=prettyDates(value.message||"");open.append(node("strong","",value.title),node("p","",compact&&text.length>140?text.slice(0,140)+"…":text));
   const time=node("time","",relative(value.createdAt));time.dateTime=value.createdAt;open.append(time);
   open.onclick=()=>openNotification(value);item.append(open);
   if(!value.read){const dot=node("span","ntf-dot");dot.setAttribute("aria-label","Non lue");item.append(dot);}

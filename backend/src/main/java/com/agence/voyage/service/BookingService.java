@@ -57,8 +57,24 @@ public class BookingService {
   this.properties=properties;this.clock=clock;this.jdbc=jdbc;this.em=em;this.paymentLedger=paymentLedger;
   this.notifications=notifications;this.hotelRoomTypes=hotelRoomTypes;this.settingService=settingService;
   this.objectMapper=objectMapper!=null?objectMapper:new ObjectMapper();
+  this.carFleet=new CarFleet(items);
+  this.taxiFleet=new TaxiFleet(items);
  }
+ private final CarFleet carFleet;
+ private final TaxiFleet taxiFleet;
+ private static TaxiTransfer taxiOf(Offer o){return o!=null&&org.hibernate.Hibernate.unproxy(o) instanceof TaxiTransfer t?t:null;}
+ private static List<BookingItem> sameTaxiLines(Booking b,BookingItem self,TaxiTransfer t){
+  return b.getItems().stream().filter(i->i!=self&&i.getOffer()!=null&&Objects.equals(i.getOffer().getId(),t.getId())&&i.getServiceStartAt()!=null).toList();
+ }
+ private static Car carOf(Offer o){return o!=null&&org.hibernate.Hibernate.unproxy(o) instanceof Car c?c:null;}
+ /** Autres lignes de location de la même voiture dans la réservation en cours de création. */
+ private static List<BookingItem> sameCarLines(Booking b,BookingItem self,Car car){
+  return b.getItems().stream().filter(i->i!=self&&i.getOffer()!=null&&Objects.equals(i.getOffer().getId(),car.getId())&&i.getServiceStartAt()!=null).toList();
+ }
+ /** Horodatage des événements (création, confirmation, arrivée…) : UTC, comme le reste des journaux. */
  private LocalDateTime now(){return LocalDateTime.now(clock);}
+ /** Heure locale au Maroc : seule référence valable face aux horaires de service (arrivée, départ, prise en charge). */
+ private LocalDateTime localNow(){return LocalDateTime.now(clock.withZone(BookingPricing.CASABLANCA_ZONE));}
  private BusinessException fail(ErrorCode code,String text){return new BusinessException(code,HttpStatus.CONFLICT,text);}
  private User actor(Long id){return users.findById(id).orElseThrow(()->new ResourceNotFoundException("Utilisateur introuvable"));}
  private static boolean staff(User u){return u.getRole()==Role.ADMIN||u.getRole()==Role.AGENT;}
@@ -155,12 +171,28 @@ public class BookingService {
     if(line.getOffer()!=null&&org.hibernate.Hibernate.unproxy(line.getOffer()) instanceof Flight flight){
      flightOffer=flight;party=FlightFares.validate(FlightFares.party(criteria.scope(flight,line.getTravelCriteria())));units=party.seats();
     }
+    TaxiTransfer taxiOffer=taxiOf(line.getOffer());
+    if(taxiOffer!=null)units=TaxiFleet.vehiclesFor(taxiOffer,Math.max(1,parseJsonInt(criteria.scope(taxiOffer,line.getTravelCriteria()),1,"taxiPassengers","passengers","travelers")));
     BookingItem parent=newItem(booking,line.getOffer(),line.getBundle(),null,units,price,line.getTravelCriteria());
     // Vol : adultes et enfants occupent un siège ; le total applique le prix de chaque catégorie (bébé sans siège).
     if(flightOffer!=null)parent.setLineTotal(FlightFares.total(flightOffer,party));
-    subtotal=subtotal.add(parent.getLineTotal());
-    if(line.getOffer()!=null) demands.addAll(demand(parent,line.getOffer(),request.paymentMethod()));
+    if(line.getOffer()!=null) {
+     demands.addAll(demand(parent,line.getOffer(),request.paymentMethod()));
+     // Location de voiture : prix par véhicule = somme des prix de chaque jour facturé (+ supplément de restitution).
+     Car car=carOf(line.getOffer());
+     if(car!=null){
+      CarFleet.Quote q=carFleet.quote(car,parent.getServiceStartAt(),parent.getServiceEndAt(),parent.getQuantity(),carFleet.differentDropoff(parent.getTravelCriteria()),sameCarLines(booking,parent,car));
+      parent.setUnitPrice(q.perVehicle());parent.setLineTotal(q.total(parent.getQuantity()));
+     }
+     // Transfert : prix par véhicule d'un trajet ou de l'aller-retour.
+     if(taxiOffer!=null){
+      BigDecimal per=TaxiFleet.pricePerVehicle(taxiOffer,TaxiFleet.roundTrip(taxiOffer,parent.getServiceStartAt(),parent.getServiceEndAt()));
+      parent.setUnitPrice(per);parent.setLineTotal(BookingPricing.money(per.multiply(BigDecimal.valueOf(parent.getQuantity()))));
+     }
+     subtotal=subtotal.add(parent.getLineTotal());
+    }
     else {
+     subtotal=subtotal.add(parent.getLineTotal());
      List<Offer> components=line.getBundle().getOffers().stream().sorted(Comparator.comparing(Offer::getId)).toList();
      if(components.isEmpty())throw fail(ErrorCode.OFFER_INACTIVE,"Ce bundle ne contient aucune offre");
      BigDecimal sum=components.stream().map(BookingPricing::offer).reduce(BigDecimal.ZERO,BigDecimal::add);
@@ -231,8 +263,23 @@ public class BookingService {
    throw fail(ErrorCode.OFFER_INACTIVE,"Offre inactive : "+offer.getTitle());
   if(method==PaymentMethod.PAY_ON_ARRIVAL&&!Boolean.TRUE.equals(offer.getAllowsPayOnArrival()))
    throw fail(ErrorCode.PAY_ON_ARRIVAL_NOT_ALLOWED,"Paiement à l'arrivée indisponible pour « "+offer.getTitle()+" »");
-  BookingTravelCriteria.Period p=criteria.parse(offer,item.getTravelCriteria(),now());
+  BookingTravelCriteria.Period p=criteria.parse(offer,item.getTravelCriteria(),localNow());
   item.setServiceStartAt(p.start());item.setServiceEndAt(p.end());
+  // Location de voiture : aucune capacité décrémentée ; chaque jour doit compter assez de véhicules libres.
+  Car car=carOf(offer);
+  if(car!=null){
+   CarFleet.require(carFleet.quote(car,p.start(),p.end(),item.getQuantity(),carFleet.differentDropoff(item.getTravelCriteria()),sameCarLines(item.getBooking(),item,car)));
+   return List.of();
+  }
+  // Transfert : aucune capacité décrémentée ; chaque trajet doit trouver assez de véhicules libres à son horaire.
+  TaxiTransfer taxi=taxiOf(offer);
+  if(taxi!=null){
+   boolean round=TaxiFleet.roundTrip(taxi,p.start(),p.end());
+   TaxiFleet.Quote q=taxiFleet.quote(taxi,p.start(),round?p.end().minusMinutes(TaxiFleet.minutes(taxi)):null,p.people(),sameTaxiLines(item.getBooking(),item,taxi));
+   if(q.vehicles()>item.getQuantity())throw fail(ErrorCode.CAPACITY_EXCEEDED,q.vehicles()+" véhicule(s) sont nécessaires pour "+p.people()+" passager(s) : retournez au panier pour ajuster");
+   TaxiFleet.require(q);
+   return List.of();
+  }
   List<LocalDateTime[]> requested=new ArrayList<>();
   if(offer instanceof Flight f && Boolean.TRUE.equals(f.getRoundTrip())) {
    requested.add(new LocalDateTime[]{f.getDepartureDateTime(),f.getArrivalDateTime()});
@@ -266,12 +313,14 @@ public class BookingService {
  }
  private boolean cancellable(Booking b,User u){
   if(b.getStatus()!=BookingStatus.PENDING&&b.getStatus()!=BookingStatus.CONFIRMED)return false;
+  // Service commencé (véhicule remis, client arrivé, passagers enregistrés) : plus d'annulation, seul un remboursement admin reste possible.
+  if(b.getCheckedInAt()!=null)return false;
   if(staff(u))return true;
   if(u.getRole()!=Role.CLIENT||!owns(u,b)||b.getServiceStartAt()==null)return false;
   // Après un changement d'horaire imposé, le client peut toujours annuler sans frais avant le départ.
-  if(b.getScheduleChangedAt()!=null)return now().isBefore(b.getServiceStartAt());
+  if(b.getScheduleChangedAt()!=null)return localNow().isBefore(b.getServiceStartAt());
   int hours=cancellationHours(b);
-  return hours>=0&&!now().isAfter(b.getServiceStartAt().minusHours(hours));
+  return hours>=0&&!localNow().isAfter(b.getServiceStartAt().minusHours(hours));
  }
  /** Le client accepte le nouvel horaire de son vol. */
  public BookingResponse acceptScheduleChange(Long actorId,Long id){
@@ -287,6 +336,7 @@ public class BookingService {
   if(b.getStatus()!=BookingStatus.PENDING&&b.getStatus()!=BookingStatus.CONFIRMED)throw fail(ErrorCode.INVALID_BOOKING_STATE,"Cette réservation ne peut plus être annulée");
   String reason=request==null?null:request.reason();
   if(staff(u)&&(reason==null||reason.isBlank()))throw new BusinessException(ErrorCode.VALIDATION_ERROR,"Un motif d'annulation est obligatoire pour les agents et administrateurs");
+  if(b.getCheckedInAt()!=null)throw fail(ErrorCode.INVALID_BOOKING_STATE,"Le service a déjà commencé (arrivée, remise du véhicule ou enregistrement) : la réservation ne peut plus être annulée");
   if(!cancellable(b,u))throw fail(ErrorCode.CANCELLATION_DEADLINE_PASSED,cancellationHours(b)<0?"Cette réservation n'est pas annulable (conditions de l'offre)":"L'annulation client est possible jusqu'à "+cancellationHours(b)+" heures avant le début du service");
   restore(b);b.setStatus(BookingStatus.CANCELLED);b.setCancelledAt(now());b.setCancellationReason(reason);b.setCancelledBy(u.getId());b.setExpiresAt(null);
   // Un paiement capturé reste payé jusqu'au remboursement effectif réservé à l'admin.
@@ -323,7 +373,7 @@ public class BookingService {
  @org.springframework.cache.annotation.CacheEvict(cacheNames="adminStats",allEntries=true)
  public boolean complete(Long id){
   Booking b=locked(id);
-  if(b.getStatus()!=BookingStatus.CONFIRMED||b.getServiceEndAt()==null||!b.getServiceEndAt().isBefore(now()))return false;
+  if(b.getStatus()!=BookingStatus.CONFIRMED||b.getServiceEndAt()==null||!b.getServiceEndAt().isBefore(localNow()))return false;
   b.setStatus(BookingStatus.COMPLETED);return true;
  }
  @Transactional(readOnly=true)
@@ -335,7 +385,11 @@ public class BookingService {
  }
  /** from/to : date de création ; arrivalFrom/arrivalTo : début de prestation (arrivée) ; roomTypeId : type de chambre réservé. */
  public record Filters(BookingStatus status,PaymentStatus paymentStatus,LocalDate from,LocalDate to,String reference,String client,Long supplierId,String search,
-  LocalDate arrivalFrom,LocalDate arrivalTo,Long roomTypeId,LocalDate departureFrom,LocalDate departureTo,Long offerId){
+  LocalDate arrivalFrom,LocalDate arrivalTo,Long roomTypeId,LocalDate departureFrom,LocalDate departureTo,Long offerId,LocalDate rideFrom,LocalDate rideTo){
+  public Filters(BookingStatus status,PaymentStatus paymentStatus,LocalDate from,LocalDate to,String reference,String client,Long supplierId,String search,
+   LocalDate arrivalFrom,LocalDate arrivalTo,Long roomTypeId,LocalDate departureFrom,LocalDate departureTo,Long offerId){
+   this(status,paymentStatus,from,to,reference,client,supplierId,search,arrivalFrom,arrivalTo,roomTypeId,departureFrom,departureTo,offerId,null,null);
+  }
   public Filters(BookingStatus status,PaymentStatus paymentStatus,LocalDate from,LocalDate to,String reference,String client,Long supplierId,String search,
    LocalDate arrivalFrom,LocalDate arrivalTo,Long roomTypeId,LocalDate departureFrom,LocalDate departureTo){
    this(status,paymentStatus,from,to,reference,client,supplierId,search,arrivalFrom,arrivalTo,roomTypeId,departureFrom,departureTo,null);
@@ -370,6 +424,12 @@ public class BookingService {
    if(f.arrivalTo()!=null)where.add(cb.lessThan(root.get("serviceStartAt"),f.arrivalTo().plusDays(1).atStartOfDay()));
    if(f.departureFrom()!=null)where.add(cb.greaterThanOrEqualTo(root.get("serviceEndAt"),f.departureFrom().atStartOfDay()));
    if(f.departureTo()!=null)where.add(cb.lessThan(root.get("serviceEndAt"),f.departureTo().plusDays(1).atStartOfDay()));
+   // Transferts : un aller-retour compte le jour de l'aller et le jour du retour.
+   if(f.rideFrom()!=null||f.rideTo()!=null){
+    LocalDateTime a=(f.rideFrom()!=null?f.rideFrom():f.rideTo()).atStartOfDay(),z=(f.rideTo()!=null?f.rideTo():f.rideFrom()).plusDays(1).atStartOfDay();
+    where.add(cb.or(cb.and(cb.greaterThanOrEqualTo(root.get("serviceStartAt"),a),cb.lessThan(root.get("serviceStartAt"),z)),
+     cb.and(cb.greaterThanOrEqualTo(root.get("serviceEndAt"),a),cb.lessThan(root.get("serviceEndAt"),z))));
+   }
    if(f.offerId()!=null){
     Subquery<Long> byOffer=query.subquery(Long.class);Root<BookingItem> oi=byOffer.from(BookingItem.class);
     byOffer.select(oi.get("booking").get("id")).where(cb.equal(oi.get("offer").get("id"),f.offerId()));where.add(root.get("id").in(byOffer));
@@ -391,7 +451,7 @@ public class BookingService {
   List<BookingSummaryResponse> views=result.getContent().stream().map(b->{
    BookingResponse r=response(b,u,grouped.getOrDefault(b.getId(),List.of()));
    return new BookingSummaryResponse(r.id(),r.reference(),r.clientName(),r.clientEmail(),r.status(),r.paymentStatus(),r.paymentMethod(),r.total(),r.currency(),r.createdAt(),r.serviceStartAt(),r.serviceEndAt(),r.canCancel(),r.voucherAvailable(),u.getRole()==Role.CLIENT&&b.getStatus()==BookingStatus.PENDING&&b.getPaymentMethod()==PaymentMethod.ONLINE&&b.getExpiresAt()!=null&&!b.getExpiresAt().isBefore(now()),
-    r.offerTypes(),stayOf(r.items()),r.checkedInAt(),r.noShowAt(),tripOf(r.items()));
+    r.offerTypes(),stayOf(r.items()),r.checkedInAt(),r.noShowAt(),tripOf(r.items()),rentalOf(r.items(),b.getReturnedAt()),transferOf(r.items(),b.getReturnedAt()));
   }).toList();
   return new PageResponse<>(views,result.getNumber(),result.getSize(),result.getTotalElements(),normalized);
  }
@@ -428,7 +488,8 @@ public class BookingService {
   boolean voucher=!scoped&&(b.getStatus()==BookingStatus.CONFIRMED||b.getStatus()==BookingStatus.COMPLETED);
   return new BookingResponse(b.getId(),b.getReference(),b.getStatus(),b.getPaymentStatus(),b.getPaymentMethod(),b.getClient().getFullName(),scoped?null:b.getClient().getEmail(),BookingPricing.money(sub),BookingPricing.money(discount),BookingPricing.money(sub.subtract(discount)),b.getCurrency(),scoped?null:b.getPromoCodeSnapshot(),scoped?null:b.getPromoTypeSnapshot(),scoped?null:b.getPromoValueSnapshot(),b.getCreatedAt(),b.getConfirmedAt(),b.getCancelledAt(),scoped?null:b.getCancellationReason(),scoped?null:b.getCancelledBy(),b.getExpiresAt(),start,end,cancellable(b,u),voucher,scoped,views,!scoped&&all.stream().anyMatch(i->i.getOffer()!=null)&&all.stream().filter(i->i.getOffer()!=null).allMatch(i->Boolean.TRUE.equals(i.getOffer().getAllowsPayOnArrival())),
    b.getContactPhone(),b.getNotes(),views.stream().map(BookingItemResponse::offerType).filter(Objects::nonNull).distinct().toList(),
-   b.getCheckedInAt(),b.getNoShowAt(),canCheckIn(b,u,all),canMarkNoShow(b,u,all),canCollect(b,u,all),b.getScheduleChangedAt(),cancellationHours(b));
+   b.getCheckedInAt(),b.getNoShowAt(),canCheckIn(b,u,all),canMarkNoShow(b,u,all),canCollect(b,u,all),b.getScheduleChangedAt(),cancellationHours(b),
+   b.getReturnedAt(),canReturn(b,u,all));
  }
 
  /* ---------------------------------------------------------------- arrivée des clients (établissement) */
@@ -440,16 +501,35 @@ public class BookingService {
  private LocalDate arrivalDay(Booking b){return b.getServiceStartAt()==null?null:b.getServiceStartAt().toLocalDate();}
  private LocalDate departureDay(Booking b){return b.getServiceEndAt()==null?null:b.getServiceEndAt().toLocalDate();}
  private boolean canCheckIn(Booking b,User u,List<BookingItem> lines){
-  LocalDate today=now().toLocalDate(),arrival=arrivalDay(b),departure=departureDay(b);
+  LocalDate today=localNow().toLocalDate(),arrival=arrivalDay(b),departure=departureDay(b);
   return b.getStatus()==BookingStatus.CONFIRMED&&b.getCheckedInAt()==null&&b.getNoShowAt()==null&&arrival!=null&&operates(u,b,lines)
    &&!today.isBefore(arrival)&&(departure==null||today.isBefore(departure)||today.equals(arrival));
  }
  private boolean canMarkNoShow(Booking b,User u,List<BookingItem> lines){
   LocalDate arrival=arrivalDay(b);
-  return b.getStatus()==BookingStatus.CONFIRMED&&b.getCheckedInAt()==null&&b.getNoShowAt()==null&&arrival!=null&&operates(u,b,lines)&&!now().toLocalDate().isBefore(arrival);
+  return b.getStatus()==BookingStatus.CONFIRMED&&b.getCheckedInAt()==null&&b.getNoShowAt()==null&&arrival!=null&&operates(u,b,lines)&&!localNow().toLocalDate().isBefore(arrival);
  }
  private boolean canCollect(Booking b,User u,List<BookingItem> lines){
   return b.getStatus()==BookingStatus.CONFIRMED&&b.getPaymentMethod()==PaymentMethod.PAY_ON_ARRIVAL&&b.getPaymentStatus()==PaymentStatus.PENDING&&operates(u,b,lines);
+ }
+ private static boolean rental(List<BookingItem> lines){
+  return lines.stream().anyMatch(i->carOf(i.getOffer())!=null
+   ||(taxiOf(i.getOffer())!=null&&TaxiFleet.roundTrip(taxiOf(i.getOffer()),i.getServiceStartAt(),i.getServiceEndAt())));
+ }
+ /** Location : véhicule remis (checkedInAt) et pas encore restitué. */
+ private boolean canReturn(Booking b,User u,List<BookingItem> lines){
+  return (b.getStatus()==BookingStatus.CONFIRMED||b.getStatus()==BookingStatus.COMPLETED)&&b.getCheckedInAt()!=null&&b.getReturnedAt()==null
+   &&rental(lines)&&operates(u,b,lines);
+ }
+ /** Location de voiture : le loueur enregistre la restitution du véhicule. */
+ public BookingResponse returnVehicle(Long actorId,Long id){
+  User u=actor(actorId);Booking b=locked(id);List<BookingItem> lines=items.findByBookingIdIn(List.of(id));
+  if(!operates(u,b,lines))throw notFound();
+  if(!rental(lines))throw fail(ErrorCode.INVALID_BOOKING_STATE,"Cette réservation ne comporte ni location de voiture ni transfert aller-retour");
+  if(b.getReturnedAt()!=null)throw fail(ErrorCode.INVALID_BOOKING_STATE,"Le retour est déjà enregistré pour cette réservation");
+  if(!canReturn(b,u,lines))throw fail(ErrorCode.INVALID_BOOKING_STATE,"Le retour ne peut être enregistré qu'après la prise en charge (aller ou remise du véhicule)");
+  b.setReturnedAt(now());
+  log.info("booking_vehicle_returned reference={}",b.getReference());return response(b,u,lines);
  }
  /** Client arrivé : constaté par l'établissement le jour de l'arrivée (ou pendant le séjour). */
  public BookingResponse checkIn(Long actorId,Long id){
@@ -496,6 +576,30 @@ public class BookingService {
    return new BookingSummaryResponse.Trip(v.offerId(),v.title(),v.serviceStartAt(),v.serviceEndAt(),v.quantity(),names);
   }).orElse(null);
  }
+ private BookingSummaryResponse.Rental rentalOf(List<BookingItemResponse> items,LocalDateTime returnedAt){
+  return items.stream().filter(v->"CAR".equals(v.offerType())).findFirst().map(v->{
+   String pickup=null,dropoff=null,driver=null;Integer age=null;
+   try{JsonNode n=objectMapper.readTree(v.travelCriteria()==null?"{}":v.travelCriteria());
+    pickup=text(n,"pickup","pickupLocation");dropoff=text(n,"dropoff","dropoffLocation");driver=text(n,"driverName");
+    String a=text(n,"driverAge","age");if(a!=null&&a.matches("[0-9]{2}"))age=Integer.valueOf(a);}catch(Exception ignored){}
+   return new BookingSummaryResponse.Rental(v.offerId(),v.title(),v.serviceStartAt(),v.serviceEndAt(),pickup,dropoff==null?pickup:dropoff,driver,age,
+    CarFleet.days(v.serviceStartAt(),v.serviceEndAt()),v.quantity(),returnedAt);
+  }).orElse(null);
+ }
+ private BookingSummaryResponse.Transfer transferOf(List<BookingItemResponse> items,LocalDateTime returnedAt){
+  return items.stream().filter(v->"TAXI_TRANSFER".equals(v.offerType())).findFirst().map(v->{
+   String from=null,to=null,flight=null;int pax=1;
+   try{JsonNode n=objectMapper.readTree(v.travelCriteria()==null?"{}":v.travelCriteria());
+    from=text(n,"taxiFrom","pickup");to=text(n,"taxiTo","dropoff");flight=text(n,"flightNumber");
+    String p=text(n,"taxiPassengers","passengers","travelers");if(p!=null&&p.matches("[0-9]{1,3}"))pax=Integer.parseInt(p);}catch(Exception ignored){}
+   TaxiTransfer t=v.offerId()==null?null:offers.findById(v.offerId()).map(o->org.hibernate.Hibernate.unproxy(o)).filter(o->o instanceof TaxiTransfer).map(TaxiTransfer.class::cast).orElse(null);
+   if(t!=null){if(from==null)from=t.getPickupLocation();if(to==null)to=t.getDropoffLocation();}
+   boolean round=t!=null&&TaxiFleet.roundTrip(t,v.serviceStartAt(),v.serviceEndAt());
+   LocalDateTime back=round?v.serviceEndAt().minusMinutes(TaxiFleet.minutes(t)):null;
+   return new BookingSummaryResponse.Transfer(v.offerId(),v.title(),from,to,v.serviceStartAt(),back,pax,v.quantity(),flight,round,returnedAt);
+  }).orElse(null);
+ }
+ private static String text(JsonNode n,String...keys){for(String k:keys){String s=n.path(k).asText("").trim();if(!s.isEmpty())return s;}return null;}
  private static BookingSummaryResponse.Stay stayOf(List<BookingItemResponse> items){
   return items.stream().filter(v->v.checkInDate()!=null).findFirst()
    .map(v->new BookingSummaryResponse.Stay(v.roomTypeName(),v.checkInDate(),v.checkOutDate(),v.nights(),v.rooms(),v.adults(),v.children())).orElse(null);

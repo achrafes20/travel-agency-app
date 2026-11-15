@@ -66,6 +66,10 @@ public class Booking {
     private LocalDateTime scheduleChangedAt;
     public LocalDateTime getScheduleChangedAt() { return scheduleChangedAt; }
     public void setScheduleChangedAt(LocalDateTime value) { this.scheduleChangedAt = value; }
+    /** Location de voiture : véhicule restitué (la remise est enregistrée dans checkedInAt). */
+    private LocalDateTime returnedAt;
+    public LocalDateTime getReturnedAt() { return returnedAt; }
+    public void setReturnedAt(LocalDateTime value) { this.returnedAt = value; }
     @Version
     private Long version;
     @OneToMany(mappedBy="booking", cascade=CascadeType.ALL, orphanRemoval=true) @OrderBy("id")

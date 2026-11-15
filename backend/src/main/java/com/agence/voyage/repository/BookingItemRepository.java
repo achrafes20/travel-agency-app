@@ -84,6 +84,27 @@ public interface BookingItemRepository extends JpaRepository<BookingItem, Long> 
     """)
     List<Long> activeClientIdsForOffer(@Param("offerId") Long offerId);
 
+    /** Locations actives (en attente ou confirmées) d'une offre dont la période chevauche [from, to[. */
+    @Query("""
+        SELECT bi FROM BookingItem bi JOIN FETCH bi.booking b
+        WHERE bi.offer.id = :offerId
+          AND b.status IN (com.agence.voyage.entity.BookingStatus.PENDING, com.agence.voyage.entity.BookingStatus.CONFIRMED)
+          AND bi.serviceStartAt < :to
+          AND bi.serviceEndAt > :from
+    """)
+    List<BookingItem> findActiveRentals(@Param("offerId") Long offerId, @Param("from") java.time.LocalDateTime from, @Param("to") java.time.LocalDateTime to);
+
+    /** Locations d'un ensemble d'offres (en attente, confirmées ou terminées) chevauchant [from, to[ : planning et statistiques. */
+    @Query("""
+        SELECT bi FROM BookingItem bi JOIN FETCH bi.booking b
+        WHERE bi.offer.id IN :offerIds
+          AND b.status IN (com.agence.voyage.entity.BookingStatus.PENDING, com.agence.voyage.entity.BookingStatus.CONFIRMED, com.agence.voyage.entity.BookingStatus.COMPLETED)
+          AND bi.serviceStartAt < :to
+          AND bi.serviceEndAt > :from
+        ORDER BY bi.serviceStartAt ASC
+    """)
+    List<BookingItem> findRentalsForOffers(@Param("offerIds") java.util.Collection<Long> offerIds, @Param("from") java.time.LocalDateTime from, @Param("to") java.time.LocalDateTime to);
+
     /** Vrai si au moins une réservation (quel que soit son statut) référence ce type de chambre. */
     boolean existsByHotelRoomTypeId(Long roomTypeId);
 }

@@ -165,7 +165,9 @@ class BookingIntegrationTest {
  Car car(){return tx(()->{Car c=new Car();c.setPickupLocation("Marrakech");c.setMinimumDriverAge(23);c.setMaximumDriverAge(65);c.setAllowsDifferentDropoff(true);c.setDropoffLocations(List.of("Fès","Rabat"));return (Car)offer(c,supplier,400d,3);});}
  @Test void carAgeAndDropoffValidated(){
   Car car=car();line(client,car,1,"{\"pickupDate\":\"2026-11-10\",\"pickupTime\":\"10:00\",\"returnDate\":\"2026-11-12\",\"returnTime\":\"12:00\",\"driverAge\":35,\"pickup\":\"Marrakech\",\"dropoff\":\"Rabat\"}");
-  var b=create(PaymentMethod.ONLINE);assertEquals(LocalDateTime.parse("2026-11-12T12:00"),b.serviceEndAt());assertEquals(new BigDecimal("400.00"),b.total());
+  var b=create(PaymentMethod.ONLINE);assertEquals(LocalDateTime.parse("2026-11-12T12:00"),b.serviceEndAt());
+  // Du 10 à 10 h au 12 à 12 h : 2 jours et 2 heures, soit 3 jours facturés à 400 MAD.
+  assertEquals(new BigDecimal("1200.00"),b.total());
  }
  @Test void carUnauthorizedDropoffRollsBack(){Car c=car();line(client,c,1,"{\"startDate\":\"2026-11-10\",\"endDate\":\"2026-11-12\",\"driverAge\":35,\"pickup\":\"Marrakech\",\"dropoff\":\"Paris\"}");error(ErrorCode.INVALID_TRAVEL_CRITERIA,()->create(PaymentMethod.ONLINE));}
  @Test void carTooYoungRejected(){Car c=car();line(client,c,1,"{\"startDate\":\"2026-11-10\",\"endDate\":\"2026-11-12\",\"driverAge\":18,\"pickup\":\"Marrakech\"}");error(ErrorCode.INVALID_TRAVEL_CRITERIA,()->create(PaymentMethod.ONLINE));}

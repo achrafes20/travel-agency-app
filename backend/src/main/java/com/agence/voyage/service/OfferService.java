@@ -129,6 +129,44 @@ public class OfferService {
     public OfferSearchResponse search(Long cityId, List<OfferType> types, Double maxPrice, Boolean payOnArrival,
                                       LocalDateTime startAt, LocalDateTime endAt, Integer adults, Integer children, Integer rooms,
                                       String sort, int page, int size) {
+        return search(cityId, types, maxPrice, payOnArrival, startAt, endAt, adults, children, rooms, null, sort, page, size);
+    }
+
+    public OfferSearchResponse search(Long cityId, List<OfferType> types, Double maxPrice, Boolean payOnArrival,
+                                      LocalDateTime startAt, LocalDateTime endAt, Integer adults, Integer children, Integer rooms,
+                                      CarFilter carFilter, String sort, int page, int size) {
+        return search(cityId, types, maxPrice, payOnArrival, startAt, endAt, adults, children, rooms, carFilter, null, sort, page, size);
+    }
+
+    /** Filtres propres à la location de voiture : catégorie, boîte de vitesses, âge du conducteur. */
+    public record CarFilter(String category, String transmission, Integer driverAge) {
+        boolean accepts(Car c) {
+            if (category != null && !category.isBlank() && !category.equalsIgnoreCase(c.getCategory())) return false;
+            if (transmission != null && !transmission.isBlank() && (c.getTransmission() == null || !c.getTransmission().equalsIgnoreCase(transmission))) return false;
+            if (driverAge != null) {
+                int min = c.getMinimumDriverAge() == null ? 21 : c.getMinimumDriverAge();
+                int max = c.getMaximumDriverAge() == null ? 75 : c.getMaximumDriverAge();
+                if (driverAge < min || driverAge > max) return false;
+            }
+            return true;
+        }
+    }
+
+    private CarFleet carFleet;
+    @Autowired(required = false)
+    public void setCarFleet(CarFleet carFleet) { this.carFleet = carFleet; }
+
+    /** Voiture disponible : avec des dates, au moins un véhicule libre chaque jour (locations existantes déduites). */
+    private boolean carMatches(Car c, LocalDateTime startAt, LocalDateTime endAt) {
+        if (carFleet == null || startAt == null) return isAvailable(c, startAt, endAt, 1);
+        LocalDateTime end = endAt == null || !endAt.isAfter(startAt) ? startAt.plusDays(1) : endAt;
+        return carFleet.quote(c, startAt, end, 1, false, List.of()).ok();
+    }
+
+    @Transactional(readOnly = true)
+    public OfferSearchResponse search(Long cityId, List<OfferType> types, Double maxPrice, Boolean payOnArrival,
+                                      LocalDateTime startAt, LocalDateTime endAt, Integer adults, Integer children, Integer rooms,
+                                      CarFilter carFilter, Integer passengers, String sort, int page, int size) {
         int safeSize = Math.min(Math.max(size, 1), MAX_PAGE_SIZE);
         int safePage = Math.max(page, 0);
         String normalizedSort = PaginationSupport.offerSort(sort);
@@ -137,6 +175,8 @@ public class OfferService {
                 .filter(o -> Boolean.TRUE.equals(o.getActive()))
                 .filter(o -> o instanceof Hotel h && !h.getRoomTypes().isEmpty()
                         ? hotelMatches(h, startAt, endAt, adults, children, rooms)
+                        : o instanceof Car c ? carMatches(c, startAt, endAt) && (carFilter == null || carFilter.accepts(c))
+                        : o instanceof TaxiTransfer t ? taxiMatches(t, startAt, endAt, passengers)
                         : isAvailable(o, startAt, endAt, 1))
                 .toList();
         double catalogueMax = available.stream().mapToDouble(Offer::getBasePrice).max().orElse(0);
@@ -326,6 +366,8 @@ public class OfferService {
             throw new BusinessException("Le type d'une offre ne peut pas être modifié");
         }
         apply(offer, request);
+        if (offer instanceof Car car && carFleet != null) carFleet.assertRentalsCovered(car);
+        if (offer instanceof TaxiTransfer taxi && taxiFleet != null) taxiFleet.assertRidesCovered(taxi);
         assets.replaceOfferImages(offer.getSupplier().getId(),offer.getId(),offer.getImages(),previousImages);
         Offer saved = offerRepository.save(offer);
         initializeHotelIfPresent(saved);
@@ -566,10 +608,12 @@ public class OfferService {
             }
             c.setMinimumDriverAge(minimumAge);
             c.setMaximumDriverAge(maximumAge);
+            applyCarDetails(c, r, periods);
         } else if (offer instanceof TaxiTransfer t) {
             t.setPickupLocation(required(r.getPickupLocation(), "Le lieu de prise en charge est obligatoire"));
             t.setDropoffLocation(required(r.getDropoffLocation(), "Le lieu de dépose est obligatoire"));
             t.setVehicleType(blankToNull(r.getVehicleType()));
+            applyTaxiDetails(t, r, periods);
         } else if (offer instanceof Excursion e) {
             if (r.getDurationHours() == null || r.getDurationHours() < 1) {
                 throw new BusinessException("La durée de l'excursion doit être d'au moins 1 heure");
@@ -786,6 +830,230 @@ public class OfferService {
      * Modification d’une offre (hors hôtel) : une période existante désignée par son identifiant est mise à jour
      * sur place (ses réservations restent rattachées) ; une période réservée ne peut pas disparaître.
      */
+    private Car car(Long id) {
+        Offer o = org.hibernate.Hibernate.unproxy(findById(id)) instanceof Offer x ? x : null;
+        if (!(o instanceof Car c)) throw new ResourceNotFoundException("Location de voiture introuvable : id=" + id);
+        return c;
+    }
+
+    /** Devis public d'une location : jours facturés, prix au jour, supplément de restitution et véhicules libres. */
+    public record CarQuoteView(int days, java.math.BigDecimal rental, java.math.BigDecimal averageDaily, java.math.BigDecimal oneWayFee,
+                               java.math.BigDecimal perVehicle, java.math.BigDecimal total, int vehicles, int available, String problem) {}
+
+    @Transactional(readOnly = true)
+    public CarQuoteView carQuote(Long id, LocalDateTime pickupAt, LocalDateTime returnAt, String pickup, String dropoff, Integer vehicles) {
+        Car c = car(id);
+        if (pickupAt == null || returnAt == null || !returnAt.isAfter(pickupAt)) {
+            throw new BusinessException(com.agence.voyage.exception.ErrorCode.INVALID_TRAVEL_CRITERIA, "La restitution doit suivre la prise en charge");
+        }
+        int n = vehicles == null || vehicles < 1 ? 1 : vehicles;
+        boolean different = dropoff != null && !dropoff.isBlank() && pickup != null && !pickup.isBlank() && !dropoff.trim().equalsIgnoreCase(pickup.trim());
+        CarFleet.Quote q = carFleet.quote(c, pickupAt, returnAt, n, different, List.of());
+        String problem = q.problem();
+        if (problem == null && pickupAt.isBefore(LocalDateTime.now(BookingPricing.CASABLANCA_ZONE))) problem = "La prise en charge doit être dans le futur";
+        java.math.BigDecimal avg = q.days() == 0 ? java.math.BigDecimal.ZERO : q.rental().divide(java.math.BigDecimal.valueOf(q.days()), 2, java.math.RoundingMode.HALF_UP);
+        return new CarQuoteView(q.days(), q.rental(), avg, q.oneWayFee(), q.perVehicle(), q.total(n), n, q.available(), problem);
+    }
+
+    /** Planning de la flotte (loueur propriétaire, agent ou admin). */
+    @Transactional(readOnly = true)
+    public CarFleet.Grid fleet(Long id, java.time.LocalDate from, java.time.LocalDate to, Long actorId) {
+        Offer c = fleetOffer(id);
+        assertOwner(c, actorId);
+        if (from == null) from = java.time.LocalDate.now(BookingPricing.CASABLANCA_ZONE);
+        if (to == null || !to.isAfter(from)) to = from.plusDays(14);
+        if (java.time.temporal.ChronoUnit.DAYS.between(from, to) > 62) throw new BusinessException("Le planning est limité à 62 jours");
+        return c instanceof TaxiTransfer t ? taxiFleet.grid(t, from, to) : carFleet.grid((Car) c, from, to);
+    }
+
+    /** Offre gérée par flotte : location de voiture ou transfert. */
+    private Offer fleetOffer(Long id) {
+        Offer o = (Offer) org.hibernate.Hibernate.unproxy(findById(id));
+        if (!(o instanceof Car) && !(o instanceof TaxiTransfer)) throw new ResourceNotFoundException("Offre sans flotte : id=" + id);
+        return o;
+    }
+    private static int fleetSizeOf(Offer o) {
+        Integer n = o instanceof Car c ? c.getFleetSize() : o instanceof TaxiTransfer t ? t.getFleetSize() : null;
+        return n == null ? 1 : n;
+    }
+
+    private TaxiFleet taxiFleet;
+    @Autowired(required = false)
+    public void setTaxiFleet(TaxiFleet taxiFleet) { this.taxiFleet = taxiFleet; }
+
+    /** Devis public d'un transfert : véhicules nécessaires, prix (trajet ou aller-retour), véhicules libres. */
+    public record TaxiQuoteView(boolean roundTrip, int passengers, int vehicles, java.math.BigDecimal perVehicle, java.math.BigDecimal total,
+                                int available, int tripMinutes, String problem) {}
+
+    @Transactional(readOnly = true)
+    public TaxiQuoteView taxiQuote(Long id, LocalDateTime departureAt, LocalDateTime returnAt, Integer passengers) {
+        Offer o = (Offer) org.hibernate.Hibernate.unproxy(findById(id));
+        if (!(o instanceof TaxiTransfer t)) throw new ResourceNotFoundException("Transfert introuvable : id=" + id);
+        if (departureAt == null) throw new BusinessException(com.agence.voyage.exception.ErrorCode.INVALID_TRAVEL_CRITERIA, "Indiquez la date et l'heure de prise en charge");
+        int pax = passengers == null || passengers < 1 ? 1 : passengers;
+        TaxiFleet.Quote q = taxiFleet.quote(t, departureAt, returnAt, pax, List.of());
+        String problem = q.problem();
+        if (problem == null && departureAt.isBefore(LocalDateTime.now(BookingPricing.CASABLANCA_ZONE))) problem = "La prise en charge doit être dans le futur";
+        return new TaxiQuoteView(q.roundTrip(), pax, q.vehicles(), q.perVehicle(), q.total(), q.available(), TaxiFleet.minutes(t), problem);
+    }
+
+    /** Transfert disponible pour la recherche : au moins un véhicule libre à l'horaire demandé, groupe transportable. */
+    private boolean taxiMatches(TaxiTransfer t, LocalDateTime startAt, LocalDateTime endAt, Integer passengers) {
+        int pax = passengers == null || passengers < 1 ? 1 : passengers;
+        int max = (t.getMaxPassengers() == null ? 4 : t.getMaxPassengers()) * (t.getFleetSize() == null ? 1 : t.getFleetSize());
+        if (pax > max) return false;
+        if (taxiFleet == null || startAt == null) return isAvailable(t, startAt, endAt, 1);
+        LocalDateTime back = endAt != null && endAt.isAfter(startAt.plusMinutes(TaxiFleet.minutes(t))) ? endAt : null;
+        return taxiFleet.quote(t, startAt, back, pax, List.of()).ok();
+    }
+
+    /**
+     * Jours [from, to[ d'une voiture, depuis le planning :
+     * OPEN : ouvre (ou modifie) ces jours avec un nombre de véhicules (au plus la flotte) et un prix du jour (null = prix de l'offre) ;
+     * CLOSE : ferme ces jours (refusé si un véhicule y est loué).
+     */
+    public record FleetDaysRequest(java.time.LocalDate from, java.time.LocalDate to, String action, Integer capacity, java.math.BigDecimal price) {}
+
+    @Transactional
+    public CarFleet.Grid updateFleetDays(Long id, FleetDaysRequest r, Long actorId) {
+        Offer c = fleetOffer(id);
+        assertOwner(c, actorId);
+        if (r == null || r.from() == null || r.to() == null || !r.to().isAfter(r.from()))
+            throw new BusinessException("Choisissez au moins un jour (date de fin après la date de début)");
+        java.time.LocalDate today = java.time.LocalDate.now(BookingPricing.CASABLANCA_ZONE);
+        if (r.from().isBefore(today)) throw new BusinessException("Les jours passés ne peuvent plus être modifiés");
+        if (java.time.temporal.ChronoUnit.DAYS.between(r.from(), r.to()) > 366) throw new BusinessException("Une modification couvre au plus 366 jours");
+        boolean close = "CLOSE".equalsIgnoreCase(r.action());
+        if (!close && !"OPEN".equalsIgnoreCase(r.action())) throw new BusinessException("Action inconnue : OPEN ou CLOSE attendu");
+        int fleet = fleetSizeOf(c);
+        int booked = c instanceof TaxiTransfer t ? taxiFleet.maxBusy(t, r.from(), r.to()) : carFleet.maxBooked((Car) c, r.from(), r.to());
+        int capacity = r.capacity() != null ? r.capacity() : fleet;
+        if (close && booked > 0) throw new BusinessException("Impossible de fermer ces jours : " + booked + " véhicule(s) y sont déjà loués");
+        if (!close) {
+            if (capacity < 1 || capacity > fleet) throw new BusinessException("Le nombre de véhicules ouverts doit être compris entre 1 et " + fleet + " (taille de la flotte)");
+            if (capacity < booked) throw new BusinessException("Au moins " + booked + " véhicule(s) sont déjà loués sur ces jours");
+            if (r.price() != null && r.price().signum() <= 0) throw new BusinessException("Le prix du jour doit être supérieur à 0");
+        }
+        // 1. Découpe des périodes qui chevauchent [from, to[ (jours couverts selon CarFleet.covers).
+        for (OfferAvailability p : new ArrayList<>(c.getAvailabilities())) {
+            java.time.LocalDate s = p.getStartAt().toLocalDate();
+            java.time.LocalDate e = lastDay(p).plusDays(1); // fin exclusive en jours
+            if (!s.isBefore(r.to()) || !e.isAfter(r.from())) continue;
+            boolean left = s.isBefore(r.from()), right = e.isAfter(r.to());
+            if (left && right) {
+                OfferAvailability tail = new OfferAvailability(r.to().atStartOfDay(), p.getEndAt(), p.getCapacity());
+                tail.setCustomPricePerNight(p.getCustomPricePerNight());
+                p.setEndAt(r.from().atStartOfDay());
+                c.getAvailabilities().add(tail);
+            } else if (left) {
+                p.setEndAt(r.from().atStartOfDay());
+            } else if (right) {
+                p.setStartAt(r.to().atStartOfDay());
+            } else {
+                c.getAvailabilities().remove(p);
+            }
+        }
+        // 2. Nouvelle période pour les jours ouverts.
+        if (!close) {
+            OfferAvailability open = new OfferAvailability(r.from().atStartOfDay(), r.to().atStartOfDay(), capacity);
+            open.setCustomPricePerNight(c instanceof Car && r.price() != null && r.price().compareTo(java.math.BigDecimal.valueOf(c.getBasePrice())) != 0 ? r.price() : null);
+            c.getAvailabilities().add(open);
+        }
+        // 3. Fusion des périodes contiguës identiques.
+        List<OfferAvailability> sorted = new ArrayList<>(c.getAvailabilities());
+        sorted.sort(Comparator.comparing(OfferAvailability::getStartAt));
+        for (int i = 1; i < sorted.size(); i++) {
+            OfferAvailability a = sorted.get(i - 1), b = sorted.get(i);
+            if (lastDay(a).plusDays(1).equals(b.getStartAt().toLocalDate()) && java.util.Objects.equals(a.getCapacity(), b.getCapacity())
+                    && java.util.Objects.equals(a.getCustomPricePerNight(), b.getCustomPricePerNight()) && !b.hasAllocations()) {
+                a.setEndAt(b.getEndAt());
+                c.getAvailabilities().remove(b);
+                sorted.remove(i--);
+            }
+        }
+        c.setStock(c.getAvailabilities().stream().mapToInt(OfferAvailability::getCapacity).max().orElse(0));
+        offerRepository.saveAndFlush(c);
+        if (c instanceof TaxiTransfer t) { taxiFleet.assertRidesCovered(t); return taxiFleet.grid(t, r.from(), r.from().plusDays(14)); }
+        carFleet.assertRentalsCovered((Car) c);
+        return carFleet.grid((Car) c, r.from(), r.from().plusDays(14));
+    }
+
+    /** Dernier jour couvert par une période (une fin à minuit exclut ce jour). */
+    private static java.time.LocalDate lastDay(OfferAvailability p) {
+        return p.getEndAt().toLocalTime().equals(java.time.LocalTime.MIDNIGHT) ? p.getEndAt().toLocalDate().minusDays(1) : p.getEndAt().toLocalDate();
+    }
+
+    /** Flotte, capacité des véhicules, durée et prix aller-retour d'un transfert. */
+    private static void applyTaxiDetails(TaxiTransfer t, OfferRequest r, List<OfferAvailability> periods) {
+        LocalDateTime now = LocalDateTime.now(BookingPricing.CASABLANCA_ZONE);
+        List<OfferAvailability> upcoming = periods.stream().filter(p -> p.getEndAt() != null && p.getEndAt().isAfter(now)).toList();
+        int fleet = r.getFleetSize() == null
+                ? Math.max(1, upcoming.stream().mapToInt(OfferAvailability::getCapacity).max().orElse(1))
+                : r.getFleetSize();
+        if (fleet < 1 || fleet > 200) throw new BusinessException("La flotte doit compter entre 1 et 200 véhicules");
+        for (OfferAvailability p : upcoming) {
+            if (p.getCapacity() == null || p.getCapacity() < 1 || p.getCapacity() > fleet) {
+                throw new BusinessException("Chaque période doit proposer entre 1 et " + fleet + " véhicule(s) (taille de la flotte)");
+            }
+        }
+        t.setFleetSize(fleet);
+        int passengers = r.getMaxPassengers() == null ? 4 : r.getMaxPassengers();
+        if (passengers < 1 || passengers > 60) throw new BusinessException("Le nombre de passagers par véhicule doit être compris entre 1 et 60");
+        t.setMaxPassengers(passengers);
+        if (r.getMaxLuggage() != null && (r.getMaxLuggage() < 0 || r.getMaxLuggage() > 60)) throw new BusinessException("Le nombre de valises doit être compris entre 0 et 60");
+        t.setMaxLuggage(r.getMaxLuggage());
+        int minutes = r.getTripMinutes() == null ? 60 : r.getTripMinutes();
+        if (minutes < 5 || minutes > 1440) throw new BusinessException("La durée du trajet doit être comprise entre 5 minutes et 24 heures");
+        t.setTripMinutes(minutes);
+        if (r.getWaitingMinutes() != null && (r.getWaitingMinutes() < 0 || r.getWaitingMinutes() > 240)) throw new BusinessException("L'attente incluse doit être comprise entre 0 et 240 minutes");
+        t.setWaitingMinutes(r.getWaitingMinutes());
+        if (r.getRoundTripPrice() != null && r.getRoundTripPrice() <= 0) throw new BusinessException("Le prix aller-retour doit être supérieur à 0");
+        t.setRoundTripPrice(r.getRoundTripPrice());
+    }
+
+    static final List<String> CAR_CATEGORIES = List.of("CITADINE", "COMPACTE", "BERLINE", "SUV", "4X4", "MONOSPACE", "UTILITAIRE", "LUXE");
+    static final List<String> CAR_FUELS = List.of("ESSENCE", "DIESEL", "HYBRIDE", "ELECTRIQUE");
+
+    /** Caractéristiques, conditions et flotte d'une location de voiture. */
+    private static void applyCarDetails(Car c, OfferRequest r, List<OfferAvailability> periods) {
+        // Seules les périodes à venir comptent : l'historique (statistiques de démonstration) n'est pas modifiable.
+        LocalDateTime now = LocalDateTime.now(BookingPricing.CASABLANCA_ZONE);
+        List<OfferAvailability> upcoming = periods.stream().filter(p -> p.getEndAt() != null && p.getEndAt().isAfter(now)).toList();
+        int fleet = r.getFleetSize() == null
+                ? Math.max(1, upcoming.stream().mapToInt(OfferAvailability::getCapacity).max().orElse(1))
+                : r.getFleetSize();
+        if (fleet < 1 || fleet > 500) throw new BusinessException("La flotte doit compter entre 1 et 500 véhicules");
+        for (OfferAvailability p : upcoming) {
+            if (p.getCapacity() == null || p.getCapacity() < 1 || p.getCapacity() > fleet) {
+                throw new BusinessException("Chaque période doit proposer entre 1 et " + fleet + " véhicule(s) (taille de la flotte)");
+            }
+        }
+        c.setFleetSize(fleet);
+        String category = blankToNull(r.getCategory());
+        if (category != null && !CAR_CATEGORIES.contains(category.toUpperCase())) throw new BusinessException("Catégorie de véhicule invalide");
+        c.setCategory(category == null ? null : category.toUpperCase());
+        String fuel = blankToNull(r.getFuelType());
+        if (fuel != null && !CAR_FUELS.contains(fuel.toUpperCase())) throw new BusinessException("Carburant invalide");
+        c.setFuelType(fuel == null ? null : fuel.toUpperCase());
+        c.setAirConditioning(r.getAirConditioning() == null || r.getAirConditioning());
+        if (r.getDoors() != null && (r.getDoors() < 2 || r.getDoors() > 6)) throw new BusinessException("Le nombre de portes doit être compris entre 2 et 6");
+        c.setDoors(r.getDoors());
+        if (r.getLuggage() != null && (r.getLuggage() < 0 || r.getLuggage() > 10)) throw new BusinessException("Le nombre de valises doit être compris entre 0 et 10");
+        c.setLuggage(r.getLuggage());
+        if (r.getMileageLimitKm() != null && (r.getMileageLimitKm() < 50 || r.getMileageLimitKm() > 2000)) throw new BusinessException("Le kilométrage inclus doit être compris entre 50 et 2000 km par jour (vide = illimité)");
+        c.setMileageLimitKm(r.getMileageLimitKm());
+        if (r.getDepositAmount() != null && r.getDepositAmount() < 0) throw new BusinessException("La caution ne peut pas être négative");
+        c.setDepositAmount(r.getDepositAmount());
+        String insurance = blankToNull(r.getInsurance());
+        if (insurance != null && insurance.length() > 500) throw new BusinessException("La description de l'assurance est limitée à 500 caractères");
+        c.setInsurance(insurance);
+        int minDays = r.getMinimumRentalDays() == null ? 1 : r.getMinimumRentalDays();
+        if (minDays < 1 || minDays > 30) throw new BusinessException("La durée minimale de location doit être comprise entre 1 et 30 jours");
+        c.setMinimumRentalDays(minDays);
+        if (r.getOneWayFee() != null && r.getOneWayFee() < 0) throw new BusinessException("Le supplément de restitution ne peut pas être négatif");
+        c.setOneWayFee(Boolean.TRUE.equals(c.getAllowsDifferentDropoff()) ? r.getOneWayFee() : null);
+    }
+
     private static List<OfferAvailability> syncAvailabilities(Offer offer, List<OfferAvailability> cleaned, List<OfferRequest.AvailabilityInput> inputs) {
         if (offer.getId() == null || offer.getAvailabilities() == null || offer.getAvailabilities().isEmpty() || inputs == null) return cleaned;
         java.util.Map<Long, OfferAvailability> existing = new java.util.HashMap<>();

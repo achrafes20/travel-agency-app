@@ -32,7 +32,7 @@ public class BookingTravelCriteria {
    String end=value(n,"endDate","end","hotelDeparture","flightReturn","returnDate","taxiReturn","dateTo");
    LocalDateTime from=date(start,value(n,"pickupTime","departureTime"));
    LocalDateTime until=end.isBlank()?from:date(end,value(n,"returnTime"));
-   int people=integer(n,1,"travelers","voyageurs","passengers","participants","hotelAdults","adults");
+   int people=integer(n,1,"taxiPassengers","travelers","voyageurs","passengers","participants","hotelAdults","adults");
    if(people<1||people>1000) throw invalid();
    if(offer instanceof Hotel) {
     if(end.isBlank()||!until.isAfter(from)) throw invalid();
@@ -66,9 +66,15 @@ public class BookingTravelCriteria {
      from=offer.getAvailabilities().stream().filter(a->a.getStartAt().toLocalDate().equals(day)).map(OfferAvailability::getStartAt).findFirst().orElse(from);
     }
     until=from.plusHours(e.getDurationHours()==null?1:e.getDurationHours());
-   } else if(offer instanceof TaxiTransfer) {
-    if(until.equals(from)) until=from.plusHours(1);
-    else until=until.plusHours(1);
+   } else if(offer instanceof TaxiTransfer taxi) {
+    // Aller simple : prise en charge → arrivée estimée ; aller-retour : jusqu'à l'arrivée du retour.
+    int trip=TaxiFleet.minutes(taxi);
+    String tripType=value(n,"taxiTrip","trip");
+    boolean round="round".equals(tripType)||(tripType.isBlank()&&!end.isBlank()&&until.isAfter(from));
+    if(round){
+     if(end.isBlank()||!until.isAfter(from.plusMinutes(trip)))throw invalid();
+     until=until.plusMinutes(trip);
+    } else until=from.plusMinutes(trip);
    }
    if(from.isBefore(now)||until.isBefore(from))throw invalid();
    return new Period(from,until,people);

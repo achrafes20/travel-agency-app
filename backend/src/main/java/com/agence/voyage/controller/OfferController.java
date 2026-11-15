@@ -68,10 +68,51 @@ public class OfferController {
                                       @RequestParam(required = false) Integer adults,
                                       @RequestParam(required = false) Integer children,
                                       @RequestParam(required = false) Integer rooms,
+                                      @RequestParam(required = false) String carCategory,
+                                      @RequestParam(required = false) String transmission,
+                                      @RequestParam(required = false) Integer driverAge,
+                                      @RequestParam(required = false) Integer passengers,
                                       @RequestParam(required = false) String sort,
                                       @RequestParam(defaultValue = "0") int page,
                                       @RequestParam(defaultValue = "20") int size) {
-        return offerService.search(cityId, types, maxPrice, payOnArrival, startAt, endAt, adults, children, rooms, sort, page, size);
+        OfferService.CarFilter cars = carCategory == null && transmission == null && driverAge == null ? null
+                : new OfferService.CarFilter(carCategory, transmission, driverAge);
+        return offerService.search(cityId, types, maxPrice, payOnArrival, startAt, endAt, adults, children, rooms, cars, passengers, sort, page, size);
+    }
+
+    @GetMapping("/{id}/taxi-quote")
+    @io.swagger.v3.oas.annotations.Operation(summary = "Devis d'un transfert", description = "Public : véhicules nécessaires pour les passagers, prix d'un trajet ou de l'aller-retour, véhicules libres à l'horaire.")
+    public OfferService.TaxiQuoteView taxiQuote(@PathVariable Long id,
+                                                @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime departureAt,
+                                                @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime returnAt,
+                                                @RequestParam(required = false) Integer passengers) {
+        return offerService.taxiQuote(id, departureAt, returnAt, passengers);
+    }
+
+    @GetMapping("/{id}/car-quote")
+    @io.swagger.v3.oas.annotations.Operation(summary = "Devis d'une location de voiture", description = "Public : jours facturés (toute journée de 24 h commencée), prix au jour, supplément de restitution, véhicules libres.")
+    public OfferService.CarQuoteView carQuote(@PathVariable Long id,
+                                              @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime pickupAt,
+                                              @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime returnAt,
+                                              @RequestParam(required = false) String pickup,
+                                              @RequestParam(required = false) String dropoff,
+                                              @RequestParam(required = false) Integer vehicles) {
+        return offerService.carQuote(id, pickupAt, returnAt, pickup, dropoff, vehicles);
+    }
+
+    @GetMapping("/{id}/fleet")
+    @io.swagger.v3.oas.annotations.Operation(summary = "Planning de flotte d'une location de voiture", description = "Loueur propriétaire, AGENT ou ADMIN : véhicules ouverts, loués, prix, départs et retours par jour.")
+    public com.agence.voyage.service.CarFleet.Grid fleet(@AuthenticationPrincipal AppUserDetails user, @PathVariable Long id,
+                                                         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) java.time.LocalDate from,
+                                                         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) java.time.LocalDate to) {
+        return offerService.fleet(id, from, to, user.getId());
+    }
+
+    @PutMapping("/{id}/fleet/days")
+    @io.swagger.v3.oas.annotations.Operation(summary = "Ouvrir / fermer des jours de location", description = "Loueur propriétaire : OPEN (véhicules, prix du jour) ou CLOSE.")
+    public com.agence.voyage.service.CarFleet.Grid fleetDays(@AuthenticationPrincipal AppUserDetails user, @PathVariable Long id,
+                                                             @RequestBody OfferService.FleetDaysRequest request) {
+        return offerService.updateFleetDays(id, request, user.getId());
     }
 
     @GetMapping("/{id}")

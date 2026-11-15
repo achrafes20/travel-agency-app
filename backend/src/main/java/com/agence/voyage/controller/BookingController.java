@@ -38,10 +38,10 @@ public class BookingController {
   @RequestParam(required=false) String client,@RequestParam(required=false) String clientEmail,
   @RequestParam(required=false) Long supplierId,@RequestParam(required=false) String search,
   @RequestParam(required=false) LocalDate arrivalFrom,@RequestParam(required=false) LocalDate arrivalTo,@RequestParam(required=false) Long roomTypeId,
-  @RequestParam(required=false) LocalDate departureFrom,@RequestParam(required=false) LocalDate departureTo,@RequestParam(required=false) Long offerId,
+  @RequestParam(required=false) LocalDate departureFrom,@RequestParam(required=false) LocalDate departureTo,@RequestParam(required=false) Long offerId,@RequestParam(required=false) LocalDate rideFrom,@RequestParam(required=false) LocalDate rideTo,
   @RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="20") int size,@RequestParam(required=false) String sort){
   String scope=request.getRequestURI().endsWith("/admin")?"admin":request.getRequestURI().endsWith("/supplier")?"supplier":"client";
-  return service.list(u.getId(),scope,new BookingService.Filters(status,paymentStatus,from,to,reference,client==null?clientEmail:client,supplierId,search,arrivalFrom,arrivalTo,roomTypeId,departureFrom,departureTo,offerId),page,size,sort);
+  return service.list(u.getId(),scope,new BookingService.Filters(status,paymentStatus,from,to,reference,client==null?clientEmail:client,supplierId,search,arrivalFrom,arrivalTo,roomTypeId,departureFrom,departureTo,offerId,rideFrom,rideTo),page,size,sort);
  }
  @GetMapping("/{id}") @Operation(summary="Consulter une réservation",description="Propriétaire, fournisseur concerné (vue filtrée), AGENT ou ADMIN.")
  public BookingResponse get(@AuthenticationPrincipal AppUserDetails u,@PathVariable Long id){return service.get(u.getId(),id);}
@@ -53,6 +53,8 @@ public class BookingController {
  public BookingResponse acceptScheduleChange(@AuthenticationPrincipal AppUserDetails u,@PathVariable Long id){return service.acceptScheduleChange(u.getId(),id);}
  @PostMapping("/{id}/check-in") @Operation(summary="Enregistrer l’arrivée du client",description="Établissement fournissant toute la réservation, AGENT ou ADMIN ; réservation confirmée, à partir du jour d’arrivée.")
  public BookingResponse checkIn(@AuthenticationPrincipal AppUserDetails u,@PathVariable Long id){return service.checkIn(u.getId(),id);}
+ @PostMapping("/{id}/vehicle-returned") @Operation(summary="Enregistrer la restitution du véhicule",description="Loueur fournissant toute la réservation, AGENT ou ADMIN ; après la remise du véhicule (check-in).")
+ public BookingResponse vehicleReturned(@AuthenticationPrincipal AppUserDetails u,@PathVariable Long id){return service.returnVehicle(u.getId(),id);}
  @PostMapping("/{id}/no-show") @Operation(summary="Déclarer le client non présenté",description="Établissement, AGENT ou ADMIN ; annule la réservation et remet les nuits en vente.")
  public BookingResponse noShow(@AuthenticationPrincipal AppUserDetails u,@PathVariable Long id){return service.noShow(u.getId(),id);}
  @GetMapping(value="/{id}/voucher",produces=MediaType.APPLICATION_PDF_VALUE)

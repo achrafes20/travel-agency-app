@@ -154,6 +154,25 @@ public class BookingVoucherService {
       for(String n:names)details.add("•  "+n);
       if(i.serviceStartAt()!=null)dates.add("Départ  "+STAMP.format(i.serviceStartAt()));
       if(i.serviceEndAt()!=null)dates.add("Arrivée "+STAMP.format(i.serviceEndAt()));
+     }else if("TAXI_TRANSFER".equals(i.offerType())){
+      // Transfert : trajet, passagers, véhicules, vol, horaires aller et retour
+      Map<String,String> c=transferFields(i.travelCriteria());
+      details.add(plural(Integer.valueOf(c.getOrDefault("passengers","1")),"passager")+" · "+plural(i.quantity(),"véhicule"));
+      if(c.containsKey("from")||c.containsKey("to"))details.add(c.getOrDefault("from","?")+" → "+c.getOrDefault("to","?"));
+      if(c.containsKey("flightNumber"))details.add("Vol : "+c.get("flightNumber"));
+      boolean round="round".equals(c.get("trip"));
+      if(i.serviceStartAt()!=null)dates.add("Aller   "+STAMP.format(i.serviceStartAt()));
+      if(round&&c.containsKey("return"))dates.add("Retour  "+c.get("return"));
+     }else if("CAR".equals(i.offerType())){
+      // Location : véhicules, conducteur, lieux et horaires de prise en charge / restitution, jours facturés
+      Map<String,String> c=rentalFields(i.travelCriteria());
+      details.add(plural(i.quantity(),"véhicule")+" · "+plural(CarFleet.days(i.serviceStartAt(),i.serviceEndAt()),"jour"));
+      if(c.containsKey("driverName"))details.add("Conducteur : "+c.get("driverName")+(c.containsKey("driverAge")?" ("+c.get("driverAge")+" ans)":""));
+      else if(c.containsKey("driverAge"))details.add("Conducteur : "+c.get("driverAge")+" ans");
+      if(c.containsKey("pickup"))details.add("Prise en charge : "+c.get("pickup"));
+      details.add("Restitution : "+c.getOrDefault("dropoff",c.getOrDefault("pickup","même lieu")));
+      if(i.serviceStartAt()!=null)dates.add("Prise   "+STAMP.format(i.serviceStartAt()));
+      if(i.serviceEndAt()!=null)dates.add("Retour  "+STAMP.format(i.serviceEndAt()));
      }else{
       details.add(("EXCURSION".equals(i.offerType())?"Participants : ":"Quantité : ")+i.quantity());
       if(i.serviceStartAt()!=null)dates.add("Du "+STAMP.format(i.serviceStartAt()));
@@ -274,6 +293,27 @@ public class BookingVoucherService {
  }
  private static String stamp(LocalDateTime t){return t==null?"-":STAMP.format(t.atZone(ZoneOffset.UTC).withZoneSameInstant(ZoneId.of("Africa/Casablanca")));}
  private static String method(PaymentMethod m){return m==null?"-":m==PaymentMethod.PAY_ON_ARRIVAL||m==PaymentMethod.CASH_ON_ARRIVAL?"paiement à l'arrivée":m==PaymentMethod.CARD?"carte bancaire":"paiement en ligne";}
+ /** Champs d’un transfert (trajet, passagers, vol, retour) lus dans les critères. */
+ private static Map<String,String> transferFields(String criteria){
+  Map<String,String> out=new java.util.HashMap<>();
+  try{com.fasterxml.jackson.databind.JsonNode n=new com.fasterxml.jackson.databind.ObjectMapper().readTree(criteria==null?"{}":criteria);
+   for(String[] k:new String[][]{{"taxiFrom","from"},{"taxiTo","to"},{"flightNumber","flightNumber"},{"taxiTrip","trip"},{"taxiPassengers","passengers"},{"passengers","passengers"}}){
+    String v=n.path(k[0]).asText("").trim();if(!v.isEmpty()&&!out.containsKey(k[1]))out.put(k[1],v);}
+   String back=n.path("taxiReturn").asText("").trim();
+   if(back.length()>=16)out.put("return",back.substring(8,10)+"/"+back.substring(5,7)+"/"+back.substring(0,4)+" "+back.substring(11,16));
+   if(out.containsKey("passengers")&&!out.get("passengers").matches("[0-9]{1,3}"))out.remove("passengers");
+  }catch(Exception ignored){}
+  return out;
+ }
+ /** Champs d’une location (lieux, conducteur) lus dans les critères. */
+ private static Map<String,String> rentalFields(String criteria){
+  Map<String,String> out=new java.util.HashMap<>();
+  try{com.fasterxml.jackson.databind.JsonNode n=new com.fasterxml.jackson.databind.ObjectMapper().readTree(criteria==null?"{}":criteria);
+   for(String[] k:new String[][]{{"pickup","pickup"},{"pickupLocation","pickup"},{"dropoff","dropoff"},{"dropoffLocation","dropoff"},{"driverName","driverName"},{"driverAge","driverAge"}}){
+    String v=n.path(k[0]).asText("").trim();if(!v.isEmpty()&&!out.containsKey(k[1])&&!"30-65".equals(v))out.put(k[1],v);}
+  }catch(Exception ignored){}
+  return out;
+ }
  /** Noms des passagers enregistrés dans les critères d’une ligne de vol. */
  private static List<String> passengerNames(String criteria){
   List<String> out=new ArrayList<>();

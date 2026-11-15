@@ -19,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.regex.Matcher;
@@ -44,6 +45,88 @@ public class CartService {
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     public void setHotelOccupancy(HotelOccupancy hotelOccupancy) { this.hotelOccupancy = hotelOccupancy; }
+
+    private CarFleet carFleet;
+    private BookingTravelCriteria travelCriteria;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setCarFleet(CarFleet carFleet) { this.carFleet = carFleet; }
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setTravelCriteria(BookingTravelCriteria travelCriteria) { this.travelCriteria = travelCriteria; }
+
+    private static Car carOf(Offer o) { return o != null && org.hibernate.Hibernate.unproxy(o) instanceof Car c ? c : null; }
+
+    /** Autres lignes du panier sur la même voiture, sous forme de locations (pour déduire leurs véhicules). */
+    private List<com.agence.voyage.entity.BookingItem> otherCarLines(Cart cart, CartItem self, Car car) {
+        List<com.agence.voyage.entity.BookingItem> out = new java.util.ArrayList<>();
+        for (CartItem other : cart.getItems()) {
+            if (other == self || other.getOffer() == null || !Objects.equals(other.getOffer().getId(), car.getId())) continue;
+            try {
+                BookingTravelCriteria.Period p = travelCriteria.parse(car, other.getTravelCriteria(), LocalDateTime.now(BookingPricing.CASABLANCA_ZONE));
+                com.agence.voyage.entity.BookingItem fake = new com.agence.voyage.entity.BookingItem();
+                fake.setServiceStartAt(p.start());
+                fake.setServiceEndAt(p.end());
+                fake.setQuantity(other.getQuantity());
+                out.add(fake);
+            } catch (BusinessException ignored) { /* ligne invalide : signalée sur sa propre ligne */ }
+        }
+        return out;
+    }
+
+    /** Devis d'une ligne de location (lève une erreur si les critères sont invalides). */
+    private CarFleet.Quote carQuote(CartItem item, Car car, int vehicles) {
+        BookingTravelCriteria.Period p = travelCriteria.parse(car, item.getTravelCriteria(), LocalDateTime.now(BookingPricing.CASABLANCA_ZONE));
+        return carFleet.quote(car, p.start(), p.end(), vehicles, carFleet.differentDropoff(item.getTravelCriteria()),
+                item.getCart() == null ? List.of() : otherCarLines(item.getCart(), item, car));
+    }
+
+    private TaxiFleet taxiFleet;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setTaxiFleet(TaxiFleet taxiFleet) { this.taxiFleet = taxiFleet; }
+    private static TaxiTransfer taxiOf(Offer o) { return o != null && org.hibernate.Hibernate.unproxy(o) instanceof TaxiTransfer t ? t : null; }
+
+    /** Autres lignes du panier sur le même transfert, sous forme de courses. */
+    private List<com.agence.voyage.entity.BookingItem> otherTaxiLines(Cart cart, CartItem self, TaxiTransfer t) {
+        List<com.agence.voyage.entity.BookingItem> out = new java.util.ArrayList<>();
+        for (CartItem other : cart.getItems()) {
+            if (other == self || other.getOffer() == null || !Objects.equals(other.getOffer().getId(), t.getId())) continue;
+            try {
+                BookingTravelCriteria.Period p = travelCriteria.parse(t, other.getTravelCriteria(), LocalDateTime.now(BookingPricing.CASABLANCA_ZONE));
+                com.agence.voyage.entity.BookingItem fake = new com.agence.voyage.entity.BookingItem();
+                fake.setServiceStartAt(p.start()); fake.setServiceEndAt(p.end()); fake.setQuantity(other.getQuantity());
+                out.add(fake);
+            } catch (BusinessException ignored) { /* signalée sur sa propre ligne */ }
+        }
+        return out;
+    }
+
+    /** Devis d'une ligne de transfert (lève une erreur si les critères sont invalides). */
+    private TaxiFleet.Quote taxiQuote(CartItem item, TaxiTransfer t) {
+        BookingTravelCriteria.Period p = travelCriteria.parse(t, item.getTravelCriteria(), LocalDateTime.now(BookingPricing.CASABLANCA_ZONE));
+        boolean round = TaxiFleet.roundTrip(t, p.start(), p.end());
+        return taxiFleet.quote(t, p.start(), round ? p.end().minusMinutes(TaxiFleet.minutes(t)) : null, p.people(),
+                item.getCart() == null ? List.of() : otherTaxiLines(item.getCart(), item, t));
+    }
+
+    private CartResponse.CarLine carLine(CartItem item) {
+        TaxiTransfer taxi = taxiOf(item.getOffer());
+        if (taxi != null && taxiFleet != null && travelCriteria != null) {
+            try {
+                TaxiFleet.Quote q = taxiQuote(item, taxi);
+                return new CartResponse.CarLine(q.perVehicle().doubleValue(), q.available(), q.problem(), 0);
+            } catch (BusinessException invalid) {
+                return new CartResponse.CarLine(taxi.getBasePrice() == null ? 0 : taxi.getBasePrice(), 0, "Horaires ou trajet à revoir pour ce transfert", 0);
+            }
+        }
+        Car car = carOf(item.getOffer());
+        if (car == null || carFleet == null || travelCriteria == null) return null;
+        try {
+            CarFleet.Quote q = carQuote(item, car, item.getQuantity());
+            return new CartResponse.CarLine(q.perVehicle().doubleValue(), q.available(), q.problem(), q.days());
+        } catch (BusinessException invalid) {
+            return new CartResponse.CarLine(car.getBasePrice() == null ? 0 : car.getBasePrice(), 0,
+                    "Dates, lieux ou âge du conducteur à revoir pour cette location", 1);
+        }
+    }
 
     public CartService(CartRepository cartRepository, UserRepository userRepository, OfferRepository offerRepository,
                        BundleRepository bundleRepository, PromoCodeService promoCodeService,
@@ -91,6 +174,8 @@ public class CartService {
         boolean flight = request.getOfferId() != null && offerRepository.findById(request.getOfferId())
                 .map(o -> org.hibernate.Hibernate.unproxy(o) instanceof Flight).orElse(false);
         if (flight) quantity = FlightFares.validate(FlightFares.party(request.getTravelCriteria())).seats();
+        TaxiTransfer taxiOffer = request.getOfferId() == null ? null : offerRepository.findById(request.getOfferId()).map(CartService::taxiOf).orElse(null);
+        if (taxiOffer != null) quantity = TaxiFleet.vehiclesFor(taxiOffer, Math.max(1, passengersOf(request.getTravelCriteria())));
         Cart cart = findOrCreate(clientId);
 
         CartItem item = cart.getItems().stream()
@@ -112,7 +197,7 @@ public class CartService {
             item.setQuantity(0);
             cart.getItems().add(item);
         }
-        int wanted = flight ? quantity : item.getQuantity() + quantity;
+        int wanted = flight || taxiOffer != null ? quantity : item.getQuantity() + quantity;
         if (request.getTravelCriteria() != null) item.setTravelCriteria(request.getTravelCriteria());
         assertAvailable(item, wanted);
         item.setQuantity(wanted);
@@ -313,6 +398,9 @@ public class CartService {
             item.setRooms(request.getQuantity());
             return save(cart);
         }
+        if (taxiOf(item.getOffer()) != null) {
+            throw new BusinessException("Le nombre de véhicules d'un transfert dépend du nombre de passagers : modifiez-le depuis la fiche du transfert");
+        }
         assertAvailable(item, request.getQuantity());
         if (item.getOffer() != null && org.hibernate.Hibernate.unproxy(item.getOffer()) instanceof Flight) {
             FlightFares.Party party = FlightFares.party(item.getTravelCriteria());
@@ -321,6 +409,18 @@ public class CartService {
         }
         item.setQuantity(request.getQuantity());
         return save(cart);
+    }
+
+    /** Passagers d'un transfert lus dans les critères (taxiPassengers, passengers ou travelers). */
+    private int passengersOf(String criteria) {
+        try {
+            JsonNode n = objectMapper.readTree(criteria == null ? "{}" : criteria);
+            for (String k : List.of("taxiPassengers", "passengers", "travelers")) {
+                String v = n.path(k).asText("").trim();
+                if (v.matches("[0-9]{1,3}")) return Integer.parseInt(v);
+            }
+        } catch (Exception ignored) { /* critères illisibles */ }
+        return 1;
     }
 
     /** Met à jour le nombre de passagers d'un vol dans ses critères quand la quantité change au panier. */
@@ -411,11 +511,23 @@ public class CartService {
                         + Character.toLowerCase(reason.charAt(0)) + reason.substring(1);
             }
         }
-        return CartResponse.from(cart, warning);
+        return CartResponse.from(cart, warning, this::carLine);
     }
 
     /** Contrôle l'offre (ou chaque offre du bundle) pour les dates demandées. */
-    private static void assertAvailable(CartItem item, int wanted) {
+    private void assertAvailable(CartItem item, int wanted) {
+        TaxiTransfer taxi = taxiOf(item.getOffer());
+        if (taxi != null && taxiFleet != null && travelCriteria != null) {
+            if (!Boolean.TRUE.equals(taxi.getActive())) throw new BusinessException(com.agence.voyage.exception.ErrorCode.OFFER_INACTIVE, "Cette offre n'est plus disponible");
+            TaxiFleet.require(taxiQuote(item, taxi));
+            return;
+        }
+        Car car = carOf(item.getOffer());
+        if (car != null && carFleet != null && travelCriteria != null) {
+            if (!Boolean.TRUE.equals(car.getActive())) throw new BusinessException(com.agence.voyage.exception.ErrorCode.OFFER_INACTIVE, "Cette offre n'est plus disponible");
+            CarFleet.require(carQuote(item, car, wanted));
+            return;
+        }
         LocalDateTime[] period = requestedPeriod(item.getTravelCriteria());
         if (item.getOffer() != null) {
             Offer offer = item.getOffer();

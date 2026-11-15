@@ -209,18 +209,22 @@ public class DataSeeder implements CommandLineRunner {
         duster.setBrand("Dacia"); duster.setModel("Duster"); duster.setTransmission("Automatique"); duster.setSeats(5);
         duster.setPickupLocation("Marrakech, aéroport ou gare"); duster.setDropoffLocations(List.of("Marrakech Menara (MA)", "Gare de Marrakech (MA)", "Médina de Marrakech (MA)"));
         duster.setAllowsDifferentDropoff(true); duster.setMinimumDriverAge(21); duster.setMaximumDriverAge(75);
+        carDetails(duster, 2, "SUV", "DIESEL", 5, 3, null, 5000d, "Assurance tous risques, franchise 8 000 MAD", 1, 150d);
         Car clio = base(new Car(), "Renault Clio économique", "Citadine économique avec kilométrage inclus.", 340d, essaouira, carSupplier,
                 List.of("http://localhost:5500/frontend/images/offers/renault-clio.jpg"), periods(today.plusDays(2), 4, 3));
         clio.setBrand("Renault"); clio.setModel("Clio"); clio.setTransmission("Manuelle"); clio.setSeats(5);
         clio.setPickupLocation("Essaouira, aéroport ou gare"); clio.setDropoffLocations(List.of("Essaouira (MA)"));
         clio.setAllowsDifferentDropoff(false); clio.setMinimumDriverAge(23); clio.setMaximumDriverAge(70);
+        carDetails(clio, 3, "CITADINE", "ESSENCE", 5, 2, null, 3000d, "Assurance au tiers et vol, franchise 5 000 MAD", 1, null);
 
         TaxiTransfer taxi1 = base(new TaxiTransfer(), "Transfert aéroport Marrakech", "Accueil à l'aéroport et transfert privé vers votre hébergement.", 280d, marrakech, transferSupplier,
                 List.of("http://localhost:5500/frontend/images/offers/taxi-marrakech-mercedes.jpg"), periods(today, 10, 4));
-        taxi1.setPickupLocation("Aéroport Marrakech-Menara"); taxi1.setDropoffLocation("Médina de Marrakech"); taxi1.setVehicleType("Berline climatisée");
+        taxi1.setPickupLocation("Aéroport Marrakech-Menara"); taxi1.setDropoffLocation("Médina de Marrakech"); taxi1.setVehicleType("Berline");
+        taxiDetails(taxi1, 4, 4, 3, 25, 60, 500d);
         TaxiTransfer taxi2 = base(new TaxiTransfer(), "Transfert Tanger vers Chefchaouen", "Transfert privé porte-à-porte avec chauffeur professionnel.", 650d, chefchaouen, transferSupplier,
                 List.of("http://localhost:5500/frontend/images/offers/taxi-tanger-bleu.jpg"), periods(today.plusDays(1), 6, 2));
-        taxi2.setPickupLocation("Aéroport Tanger Ibn Battouta"); taxi2.setDropoffLocation("Chefchaouen"); taxi2.setVehicleType("Minivan 7 places");
+        taxi2.setPickupLocation("Aéroport Tanger Ibn Battouta"); taxi2.setDropoffLocation("Chefchaouen"); taxi2.setVehicleType("Van");
+        taxiDetails(taxi2, 2, 7, 6, 120, 60, 1200d);
 
         Excursion desert = base(new Excursion(), "Journée désert et kasbah", "Découverte des paysages du Sud, kasbahs et déjeuner traditionnel.", 850d, marrakech, excursionSupplier,
                 List.of("http://localhost:5500/frontend/images/offers/kasbah-ouarzazate.jpg"), excursionPeriods(today.plusDays(5), 5, 12));
@@ -256,12 +260,25 @@ public class DataSeeder implements CommandLineRunner {
         suvAgadir.setBrand("Toyota"); suvAgadir.setModel("Land Cruiser Prado"); suvAgadir.setTransmission("Automatique"); suvAgadir.setSeats(7);
         suvAgadir.setPickupLocation("Aéroport Agadir Al Massira"); suvAgadir.setDropoffLocations(List.of("Agadir (MA)"));
         suvAgadir.setAllowsDifferentDropoff(false); suvAgadir.setMinimumDriverAge(25); suvAgadir.setMaximumDriverAge(75);
+        carDetails(suvAgadir, 3, "4X4", "DIESEL", 5, 4, 300, 10000d, "Assurance tous risques, franchise 15 000 MAD", 2, null);
 
         Excursion kasbahOuarzazate = base(new Excursion(), "Kasbahs et Studios de Cinéma Ouarzazate", "Visite des célèbres studios Atlas et de la Kasbah de Taourirt.", 480d, ouarzazate, excursionSupplier,
                 List.of("http://localhost:5500/frontend/images/offers/ouarzazate-cinema.jpg"), excursionPeriods(today.plusDays(3), 6, 8));
         kasbahOuarzazate.setDurationHours(5); kasbahOuarzazate.setIncludesGuide(true); kasbahOuarzazate.setIncludesTransport(true); kasbahOuarzazate.setItinerary("Ouarzazate — Kasbah Taourirt — Atlas Film Studios");
 
         saveOrUpdateOffers(List.of(hotelCasa, suvAgadir, kasbahOuarzazate));
+    }
+
+    private static void taxiDetails(TaxiTransfer t, int fleet, int passengers, int luggage, int minutes, int waiting, Double roundTrip) {
+        t.setFleetSize(fleet); t.setMaxPassengers(passengers); t.setMaxLuggage(luggage); t.setTripMinutes(minutes);
+        t.setWaitingMinutes(waiting); t.setRoundTripPrice(roundTrip);
+    }
+
+    private static void carDetails(Car c, int fleet, String category, String fuel, int doors, int luggage, Integer mileage,
+                                   Double deposit, String insurance, int minDays, Double oneWayFee) {
+        c.setFleetSize(fleet); c.setCategory(category); c.setFuelType(fuel); c.setAirConditioning(true);
+        c.setDoors(doors); c.setLuggage(luggage); c.setMileageLimitKm(mileage); c.setDepositAmount(deposit);
+        c.setInsurance(insurance); c.setMinimumRentalDays(minDays); c.setOneWayFee(oneWayFee);
     }
 
     private void saveOrUpdateOffers(List<Offer> offers) {
@@ -275,12 +292,33 @@ public class DataSeeder implements CommandLineRunner {
                     existing.setSupplier(desired.getSupplier());
                     changed = true;
                 }
+                if (existing instanceof TaxiTransfer current && desired instanceof TaxiTransfer template && current.getMaxLuggage() == null) {
+                    // Caractéristiques ajoutées après coup : complétées si le transporteur ne les a pas encore saisies.
+                    LocalDateTime nowSeed = LocalDateTime.now();
+                    int open = current.getAvailabilities().stream().filter(a -> a.getEndAt().isAfter(nowSeed)).mapToInt(OfferAvailability::getCapacity).max().orElse(1);
+                    current.setFleetSize(Math.max(open, template.getFleetSize()));
+                    current.setMaxPassengers(template.getMaxPassengers()); current.setMaxLuggage(template.getMaxLuggage());
+                    current.setTripMinutes(template.getTripMinutes()); current.setWaitingMinutes(template.getWaitingMinutes());
+                    current.setRoundTripPrice(template.getRoundTripPrice()); current.setVehicleType(template.getVehicleType());
+                    changed = true;
+                }
                 if (existing instanceof Car current && desired instanceof Car template) {
                     current.setPickupLocation(template.getPickupLocation());
                     current.setDropoffLocations(template.getDropoffLocations());
                     current.setAllowsDifferentDropoff(template.getAllowsDifferentDropoff());
                     current.setMinimumDriverAge(template.getMinimumDriverAge());
                     current.setMaximumDriverAge(template.getMaximumDriverAge());
+                    // Caractéristiques ajoutées après coup : complétées seulement si le loueur ne les a pas encore saisies.
+                    if (current.getCategory() == null) {
+                        current.setCategory(template.getCategory()); current.setFuelType(template.getFuelType());
+                        current.setDoors(template.getDoors()); current.setLuggage(template.getLuggage());
+                        current.setMileageLimitKm(template.getMileageLimitKm()); current.setDepositAmount(template.getDepositAmount());
+                        current.setInsurance(template.getInsurance()); current.setMinimumRentalDays(template.getMinimumRentalDays());
+                        current.setOneWayFee(template.getOneWayFee()); current.setAirConditioning(true);
+                        LocalDateTime nowSeed = LocalDateTime.now();
+                        int open = current.getAvailabilities().stream().filter(a -> a.getEndAt().isAfter(nowSeed)).mapToInt(OfferAvailability::getCapacity).max().orElse(1);
+                        current.setFleetSize(Math.max(open, current.getFleetSize() == null ? 1 : current.getFleetSize()));
+                    }
                     changed = true;
                 }
                 if (existing instanceof Hotel current && desired instanceof Hotel template) {

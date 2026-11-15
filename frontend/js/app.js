@@ -207,6 +207,22 @@ function normalizeOffer(offer) {
     allowsDifferentDropoff: Boolean(offer.allowsDifferentDropoff),
     minimumDriverAge: Number(offer.minimumDriverAge) || 21,
     maximumDriverAge: Number(offer.maximumDriverAge) || 75,
+    fleetSize: Number(offer.fleetSize) || 1,
+    category: offer.category || "",
+    fuelType: offer.fuelType || "",
+    airConditioning: offer.airConditioning !== false,
+    doors: Number(offer.doors) || 0,
+    luggage: offer.luggage == null ? null : Number(offer.luggage),
+    mileageLimitKm: offer.mileageLimitKm == null ? null : Number(offer.mileageLimitKm),
+    depositAmount: offer.depositAmount == null ? null : Number(offer.depositAmount),
+    insurance: offer.insurance || "",
+    minimumRentalDays: Number(offer.minimumRentalDays) || 1,
+    oneWayFee: offer.oneWayFee == null ? null : Number(offer.oneWayFee),
+    maxPassengers: Number(offer.maxPassengers) || 4,
+    maxLuggage: offer.maxLuggage == null ? null : Number(offer.maxLuggage),
+    roundTripPrice: offer.roundTripPrice == null ? null : Number(offer.roundTripPrice),
+    tripMinutes: Number(offer.tripMinutes) || 60,
+    waitingMinutes: offer.waitingMinutes == null ? null : Number(offer.waitingMinutes),
     vehicleType: offer.vehicleType || "",
     durationHours: Number(offer.durationHours) || 0,
     includesGuide: Boolean(offer.includesGuide),
@@ -249,8 +265,74 @@ function hotelRoomNames() {
     .filter(Boolean))].sort((a, b) => a.localeCompare(b, "fr"));
 }
 
+/* Location de voiture : voitures réellement libres (flotte, locations déduites) et devis pour la recherche en cours. */
+let carAvailability = null;
+const carQuotes = new Map();
+/** Dates de prise en charge / restitution de la recherche voiture (ISO local) ou null. */
+function carSearchRange(params) {
+  const a = params.get("pickupDate"), b = params.get("returnDate");
+  if (!a || !b) return null;
+  const from = `${a}T${params.get("pickupTime") || "10:00"}:00`, to = `${b}T${params.get("returnTime") || "10:00"}:00`;
+  return to > from ? { from, to } : null;
+}
+async function loadCarAvailability(params) {
+  carAvailability = null; carQuotes.clear();
+  const range = carSearchRange(params);
+  if (!range) return;
+  const query = new URLSearchParams({ types: "CAR", startAt: range.from, endAt: range.to, size: 100, page: 0 });
+  try {
+    const response = await fetch(`${apiBase()}/api/offers/search?${query}`, { headers: { Accept: "application/json" } });
+    if (!response.ok) return;
+    const ids = ((await response.json()).content || []).map((o) => String(o.id));
+    carAvailability = new Set(ids);
+    const dropoff = params.get("dropoff") || "", pickup = params.get("pickup") || "";
+    await Promise.all(ids.map(async (id) => {
+      const q = new URLSearchParams({ pickupAt: range.from, returnAt: range.to, pickup, dropoff });
+      try { const r = await fetch(`${apiBase()}/api/offers/${id}/car-quote?${q}`); if (r.ok) carQuotes.set(id, await r.json()); } catch { /* devis facultatif */ }
+    }));
+  } catch { carAvailability = null; }
+}
+/* Transferts : courses réellement possibles (flotte, horaires, passagers) et devis pour la recherche en cours. */
+let taxiAvailability = null;
+const taxiQuotes = new Map();
+function taxiSearchCriteria(params) {
+  const dep = params.get("taxiDeparture");
+  if (!dep) return null;
+  const round = params.get("taxiTrip") === "round" && params.get("taxiReturn");
+  return { departureAt: dep.length === 16 ? dep + ":00" : dep, returnAt: round ? (params.get("taxiReturn").length === 16 ? params.get("taxiReturn") + ":00" : params.get("taxiReturn")) : "", passengers: Math.max(1, Number(params.get("taxiPassengers")) || 1) };
+}
+async function loadTaxiAvailability(params) {
+  taxiAvailability = null; taxiQuotes.clear();
+  const c = taxiSearchCriteria(params);
+  if (!c) return;
+  const query = new URLSearchParams({ types: "TAXI_TRANSFER", startAt: c.departureAt, passengers: c.passengers, size: 100, page: 0 });
+  if (c.returnAt) query.set("endAt", c.returnAt);
+  try {
+    const response = await fetch(`${apiBase()}/api/offers/search?${query}`, { headers: { Accept: "application/json" } });
+    if (!response.ok) return;
+    const ids = ((await response.json()).content || []).map((o) => String(o.id));
+    taxiAvailability = new Set(ids);
+    await Promise.all(ids.map(async (id) => {
+      const q = new URLSearchParams({ departureAt: c.departureAt, passengers: c.passengers });
+      if (c.returnAt) q.set("returnAt", c.returnAt);
+      try { const r = await fetch(`${apiBase()}/api/offers/${id}/taxi-quote?${q}`); if (r.ok) taxiQuotes.set(id, await r.json()); } catch { /* devis facultatif */ }
+    }));
+  } catch { taxiAvailability = null; }
+}
+const durationLabel = (m) => (m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? " " + String(m % 60).padStart(2, "0") : ""}` : `${m} min`);
+
+const CAR_CATEGORIES = { CITADINE: "Citadine", COMPACTE: "Compacte", BERLINE: "Berline", SUV: "SUV", "4X4": "4x4", MONOSPACE: "Monospace", UTILITAIRE: "Utilitaire", LUXE: "Luxe" };
+const CAR_FUELS = { ESSENCE: "Essence", DIESEL: "Diesel", HYBRIDE: "Hybride", ELECTRIQUE: "Électrique" };
+/** Jours facturés d'une location : toute journée de 24 h commencée est due. */
+function rentalDays(from, to) {
+  const ms = new Date(to) - new Date(from);
+  return ms > 0 ? Math.max(1, Math.ceil(ms / 86400000)) : 0;
+}
+
 function availableFor(offer, start, end) {
   if (offer.type === "Hôtels & Riads" && hotelAvailability) return hotelAvailability.has(String(offer.id));
+  if (offer.type === "Location de voiture" && carAvailability) return carAvailability.has(String(offer.id));
+  if (offer.type === "Taxi/Transferts" && taxiAvailability) return taxiAvailability.has(String(offer.id));
   if (offer.type === "Hôtels & Riads") {
     const rts = (offer.roomTypes && offer.roomTypes.length) ? offer.roomTypes : [{ availabilities: offer.availabilities, active: true }];
     const activeRts = rts.filter(r => r.active !== false);
@@ -616,7 +698,7 @@ const VERTICALS = {
 };
 const ALL_SORTS = [["relevant", "Pertinence"], ["price", "Prix croissant"], ["price_desc", "Prix décroissant"], ["rating_desc", "Mieux notés"]];
 /** Unité de facturation : hôtel par nuit et chambre, vol par passager, excursion par personne, voiture et transfert par réservation. */
-const PRICE_UNIT = { "Hôtels & Riads": "/ nuit", "Vols": "par passager", "Location de voiture": "par location", "Taxi/Transferts": "par trajet", "Excursions": "par personne" };
+const PRICE_UNIT = { "Hôtels & Riads": "/ nuit", "Vols": "par passager", "Location de voiture": "par jour", "Taxi/Transferts": "par véhicule, trajet simple", "Excursions": "par personne" };
 const hhmm = (v) => (v && v.length >= 16 ? v.slice(11, 16) : "");
 const dayLabel = (v) => (v ? new Date(v.slice(0, 10) + "T00:00:00").toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" }) : "");
 function flightMinutes(d) {
@@ -633,10 +715,12 @@ function resultFacts(d) {
       <div class="facts-line">${[d.airline && chip(d.airline + (d.flightNumber ? " · " + d.flightNumber : ""), "plane"), durationText(flightMinutes(d)) && chip(durationText(flightMinutes(d)), "clock"), chip(d.stops ? d.stops + " escale" + (d.stops > 1 ? "s" : "") : "Direct"), chip(d.roundTrip ? "Aller-retour" : "Aller simple"), chip(({ ECONOMY: "Économique", PREMIUM_ECONOMY: "Économique premium", BUSINESS: "Affaires", FIRST: "Première" })[d.cabinClass] || d.cabinClass), /soute/i.test(d.baggageAllowance) && chip("Bagage en soute inclus", "suitcase"), d.availableCapacity > 0 && d.availableCapacity <= 9 && `<span class="fact fact--warn">Plus que ${d.availableCapacity} place${d.availableCapacity > 1 ? "s" : ""}</span>`].filter(Boolean).join("")}</div></div>`;
   }
   if (d.type === "Location de voiture") {
-    return `<div class="result-facts"><div class="facts-line">${[d.transmission && chip(({ AUTOMATIC: "Automatique", MANUAL: "Manuelle" })[d.transmission] || d.transmission, "settings"), d.seats && chip(d.seats + " places", "users"), d.pickupLocation && chip("Prise en charge : " + d.pickupLocation, "pin"), d.allowsDifferentDropoff && chip("Restitution dans une autre ville")].filter(Boolean).join("")}</div></div>`;
+    const q = carQuotes.get(String(d.id));
+    return `<div class="result-facts"><div class="facts-line">${[d.category && chip(CAR_CATEGORIES[d.category] || d.category, "car"), d.transmission && chip(({ AUTOMATIC: "Automatique", MANUAL: "Manuelle" })[d.transmission] || d.transmission, "settings"), d.seats && chip(d.seats + " places", "users"), d.luggage != null && chip(d.luggage + " valise" + (d.luggage > 1 ? "s" : ""), "suitcase"), d.fuelType && chip(CAR_FUELS[d.fuelType] || d.fuelType), d.airConditioning && chip("Climatisation"), chip(d.mileageLimitKm ? d.mileageLimitKm + " km / jour inclus" : "Kilométrage illimité")].filter(Boolean).join("")}</div><div class="facts-line">${[d.pickupLocation && chip("Prise en charge : " + d.pickupLocation, "pin"), d.allowsDifferentDropoff && chip("Restitution dans une autre ville"), chip("Conducteur " + d.minimumDriverAge + "–" + d.maximumDriverAge + " ans", "user"), q && q.available > 0 && q.available <= 2 && `<span class="fact fact--warn">Plus que ${q.available} véhicule${q.available > 1 ? "s" : ""}</span>`].filter(Boolean).join("")}</div></div>`;
   }
   if (d.type === "Taxi/Transferts") {
-    return `<div class="result-facts"><div class="facts-line">${[(d.pickupLocation || d.dropoffLocation) && chip((d.pickupLocation || "?") + " → " + (d.dropoffLocation || d.city), "route"), d.vehicleType && chip(d.vehicleType, "taxi")].filter(Boolean).join("")}</div></div>`;
+    const q = taxiQuotes.get(String(d.id));
+    return `<div class="result-facts"><div class="facts-line">${[(d.pickupLocation || d.dropoffLocation) && chip((d.pickupLocation || "?") + " → " + (d.dropoffLocation || d.city), "route"), d.vehicleType && chip(d.vehicleType, "taxi"), chip(d.maxPassengers + " passagers max", "users"), d.maxLuggage != null && chip(d.maxLuggage + " valise" + (d.maxLuggage > 1 ? "s" : ""), "suitcase"), chip("≈ " + durationLabel(d.tripMinutes), "clock"), d.waitingMinutes && chip(d.waitingMinutes + " min d’attente incluses")].filter(Boolean).join("")}</div>${q && q.vehicles > 1 ? `<div class="facts-line"><span class="fact fact--warn">${q.vehicles} véhicules nécessaires pour ${q.passengers} passagers</span></div>` : ""}</div>`;
   }
   if (d.type === "Excursions") {
     return `<div class="result-facts"><div class="facts-line">${[d.durationHours && chip(d.durationHours + " h", "clock"), d.includesGuide && chip("Guide inclus", "user"), d.includesTransport && chip("Transport inclus", "bus")].filter(Boolean).join("")}</div></div>`;
@@ -651,6 +735,16 @@ function resultFacts(d) {
 }
 /** Estimation du séjour quand des dates d'hôtel sont recherchées (prix « dès », hors saison). */
 function hotelStayEstimate(d) {
+  if (d.type === "Taxi/Transferts") {
+    const q = taxiQuotes.get(String(d.id));
+    if (!q || q.problem) return "";
+    return `<small class="stay-estimate">${q.roundTrip ? "Aller-retour" : "Aller simple"}${q.vehicles > 1 ? " · " + q.vehicles + " véhicules" : ""} : <strong>${money(q.total)}</strong></small>`;
+  }
+  if (d.type === "Location de voiture") {
+    const q = carQuotes.get(String(d.id));
+    if (!q || q.problem) return "";
+    return `<small class="stay-estimate">${q.days} jour${q.days > 1 ? "s" : ""} : <strong>${money(q.perVehicle)}</strong>${Number(q.oneWayFee) > 0 ? " (restitution incluse)" : ""}</small>`;
+  }
   if (d.type !== "Hôtels & Riads") return "";
   const q = new URLSearchParams(location.search), a = q.get("hotelArrival"), b = q.get("hotelDeparture");
   if (!a || !b || b <= a) return "";
@@ -693,9 +787,39 @@ function flightPassengersFrom(params) {
   const infants = Math.min(adults, Math.max(0, Number(params.get("infants")) || 0));
   return { adults, children, infants, cabin, total: adults + children };
 }
+const FLIGHT_CABINS = [["ECONOMY", "Économique"], ["PREMIUM_ECONOMY", "Économique premium"], ["BUSINESS", "Affaires"], ["FIRST", "Première"]];
+/** Résumé du bouton voyageurs : « 2 adultes, 1 bébé · Affaires ». */
+function flightPaxLabel(q) {
+  const part = (n, one, many) => (n ? `${n} ${n > 1 ? many : one}` : "");
+  const people = [part(q.adults, "adulte", "adultes"), part(q.children, "enfant", "enfants"), part(q.infants, "bébé", "bébés")].filter(Boolean).join(", ");
+  return `${people}, ${(FLIGHT_CABINS.find(([v]) => v === q.cabin) || FLIGHT_CABINS[0])[1]}`;
+}
 function flightSearchPanel(params) {
   const today = new Date().toISOString().slice(0, 10);
-  return `<section class="flight-search-hero"><div class="flight-search-copy"><span class="eyebrow">VOLS ATLAS VOYAGE</span><h1>Où voulez-vous partir ?</h1><p>Comparez les vols disponibles et trouvez le trajet qui vous convient.</p><form id="flight-search-form" action="${root}catalogue.html" method="GET"><input type="hidden" name="type" value="Vols"><input type="hidden" name="flightSearch" value="1"><div class="flight-trip-type"><label><input type="radio" name="trip" value="oneway" ${params.get("trip") !== "round" ? "checked" : ""}> Aller simple</label><label><input type="radio" name="trip" value="round" ${params.get("trip") === "round" ? "checked" : ""}> Aller-retour</label></div><div class="flight-search-row"><label class="flight-place"><span>Départ</span><input id="flight-from" name="from" value="${esc(params.get("from") || "")}" placeholder="Ville ou aéroport (ex. CMN)" required autocomplete="off"></label><button type="button" id="swap-flight-places" class="flight-swap" aria-label="Inverser le départ et la destination">⇄</button><label class="flight-place"><span>Destination</span><input id="flight-to" name="to" value="${esc(params.get("to") || "")}" placeholder="Où allez-vous ?" required autocomplete="off"></label><label><span>Aller</span><input id="flight-depart" name="flightDepart" type="date" min="${today}" value="${esc(params.get("flightDepart") || "")}" required></label><label id="flight-return-wrap"><span>Retour</span><input id="flight-return" name="flightReturn" type="date" min="${today}" value="${esc(params.get("flightReturn") || "")}"></label>${(() => { const q = flightPassengersFrom(params); const opts = (from, to, v, unit) => Array.from({ length: to - from + 1 }, (_, k) => from + k).map(n => `<option value="${n}" ${n === v ? "selected" : ""}>${n} ${unit}${n > 1 ? "s" : ""}</option>`).join(""); return `<label><span>Adultes</span><select name="adults">${opts(1, 9, q.adults, "adulte")}</select></label><label><span>Enfants</span><select name="children">${opts(0, 8, q.children, "enfant")}</select></label><label><span>Bébés</span><select name="infants">${opts(0, 9, q.infants, "bébé")}</select></label><label><span>Classe</span><select name="cabin">${[["ECONOMY", "Économique"], ["PREMIUM_ECONOMY", "Économique premium"], ["BUSINESS", "Affaires"], ["FIRST", "Première"]].map(([v, l]) => `<option value="${v}" ${v === q.cabin ? "selected" : ""}>${l}</option>`).join("")}</select></label>`; })()}<button class="btn btn-yellow" type="submit">${icon("search")} Rechercher</button></div></form></div><div class="flight-visual" aria-hidden="true"><div class="flight-photo flight-photo-main"></div><div class="flight-photo flight-photo-top"></div><div class="flight-photo flight-photo-bottom"></div></div></section>`;
+  const q = flightPassengersFrom(params);
+  const round = params.get("trip") === "round";
+  const counter = (key, label, hint, value, min, max) => `<div class="fs-pax-row"><span>${label} <small>${hint}</small></span><div class="fs-stepper"><button type="button" data-pax="${key}" data-step="-1" aria-label="Retirer : ${label}">−</button><output data-pax-value="${key}">${value}</output><button type="button" data-pax="${key}" data-step="1" aria-label="Ajouter : ${label}">+</button></div><input type="hidden" name="${key}" value="${value}" data-min="${min}" data-max="${max}"></div>`;
+  return `<section class="flight-search-hero"><div class="flight-search-copy"><span class="eyebrow">VOLS ATLAS VOYAGE</span><h1>Où voulez-vous partir ?</h1><p>Comparez les vols disponibles et trouvez le trajet qui vous convient.</p>
+  <form id="flight-search-form" class="fs-form" action="${root}catalogue.html" method="GET"><input type="hidden" name="type" value="Vols"><input type="hidden" name="flightSearch" value="1"><input type="hidden" name="trip" value="${round ? "round" : "oneway"}"><input type="hidden" name="cabin" value="${esc(q.cabin)}">
+    <div class="fs-trip"><button type="button" id="fs-trip-toggle" aria-haspopup="menu" aria-expanded="false"><span id="fs-trip-label">${round ? "Aller-retour" : "Aller simple"}</span>${icon("chevron-down")}</button><div class="fs-menu fs-trip-menu" id="fs-trip-menu" role="menu" hidden><button type="button" role="menuitemradio" data-trip="oneway">Aller simple</button><button type="button" role="menuitemradio" data-trip="round">Aller-retour</button></div></div>
+    <div class="fs-bar">
+      <label class="fs-field fs-place"><span class="sr-only">Départ</span>${icon("plane")}<input id="flight-from" name="from" value="${esc(params.get("from") || "")}" placeholder="De : ville ou aéroport" required autocomplete="off"></label>
+      <button type="button" id="swap-flight-places" class="fs-swap" aria-label="Inverser le départ et la destination">⇄</button>
+      <label class="fs-field fs-place"><span class="sr-only">Destination</span><input id="flight-to" name="to" value="${esc(params.get("to") || "")}" placeholder="À : ville ou aéroport" required autocomplete="off"></label>
+      <div class="fs-dates"><label class="fs-field"><span>Aller</span><input id="flight-depart" name="flightDepart" type="date" min="${today}" value="${esc(params.get("flightDepart") || "")}" required></label><span class="fs-dash" id="flight-return-dash">–</span><label class="fs-field" id="flight-return-wrap"><span>Retour</span><input id="flight-return" name="flightReturn" type="date" min="${today}" value="${esc(params.get("flightReturn") || "")}"></label></div>
+      <div class="fs-pax"><button type="button" id="fs-pax-toggle" class="fs-pax-toggle" aria-haspopup="dialog" aria-expanded="false">${icon("users")}<span id="fs-pax-label">${esc(flightPaxLabel(q))}</span></button>
+        <div class="fs-menu fs-pax-menu" id="fs-pax-menu" role="dialog" aria-label="Voyageurs et classe" hidden>
+          <h4>Voyageurs</h4>
+          ${counter("adults", "Adultes", "12 ans et +", q.adults, 1, 9)}
+          ${counter("children", "Enfants", "2 à 11 ans", q.children, 0, 8)}
+          ${counter("infants", "Bébés sur les genoux", "moins de 2 ans", q.infants, 0, 9)}
+          <p class="fs-pax-note" id="fs-pax-note">9 voyageurs au maximum (hors bébés) ; un bébé par adulte.</p>
+          <h4>Classe</h4>
+          <div class="fs-cabins">${FLIGHT_CABINS.map(([v, l]) => `<button type="button" data-cabin="${v}" class="${v === q.cabin ? "active" : ""}" aria-pressed="${v === q.cabin}">${l}</button>`).join("")}</div>
+          <div class="fs-pax-done"><button type="button" id="fs-pax-done">Terminé</button></div>
+        </div></div>
+      <button class="btn btn-yellow fs-submit" type="submit">${icon("search")} Rechercher</button>
+    </div></form></div><div class="flight-visual" aria-hidden="true"><div class="flight-photo flight-photo-main"></div><div class="flight-photo flight-photo-top"></div><div class="flight-photo flight-photo-bottom"></div></div></section>`;
 }
 
 function bindFlightSearch() {
@@ -707,16 +831,49 @@ function bindFlightSearch() {
   const depart = document.getElementById("flight-depart");
   const back = document.getElementById("flight-return");
   const backWrap = document.getElementById("flight-return-wrap");
-  document.getElementById("swap-flight-places").onclick = () => {
-    [from.value, to.value] = [to.value, from.value];
-  };
+  const dash = document.getElementById("flight-return-dash");
+  document.getElementById("swap-flight-places").onclick = () => { [from.value, to.value] = [to.value, from.value]; };
+  // Menus : un seul ouvert à la fois, fermeture au clic extérieur ou sur Échap.
+  const menus = [["fs-trip-toggle", "fs-trip-menu"], ["fs-pax-toggle", "fs-pax-menu"]].map(([b, m]) => [document.getElementById(b), document.getElementById(m)]);
+  const closeAll = () => menus.forEach(([b, m]) => { m.hidden = true; b.setAttribute("aria-expanded", "false"); });
+  menus.forEach(([b, m]) => b.addEventListener("click", (e) => { e.stopPropagation(); const open = m.hidden; closeAll(); m.hidden = !open; b.setAttribute("aria-expanded", String(open)); }));
+  menus.forEach(([, m]) => m.addEventListener("click", (e) => e.stopPropagation()));
+  document.addEventListener("click", closeAll);
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeAll(); });
+  // Type de trajet
   const updateTrip = () => {
     const oneWay = form.elements.trip.value === "oneway";
-    backWrap.hidden = oneWay;
+    backWrap.hidden = oneWay; dash.hidden = oneWay;
     back.required = !oneWay;
     if (oneWay) back.value = "";
+    document.getElementById("fs-trip-label").textContent = oneWay ? "Aller simple" : "Aller-retour";
+    form.querySelectorAll("[data-trip]").forEach((x) => x.setAttribute("aria-checked", String(x.dataset.trip === form.elements.trip.value)));
   };
-  form.querySelectorAll('[name="trip"]').forEach((radio) => radio.addEventListener("change", updateTrip));
+  form.querySelectorAll("[data-trip]").forEach((x) => x.addEventListener("click", () => { form.elements.trip.value = x.dataset.trip; updateTrip(); closeAll(); }));
+  // Voyageurs et classe (mêmes règles que la réservation : 9 sièges max, un bébé par adulte)
+  const val = (k) => Number(form.elements[k].value);
+  const paint = () => {
+    ["adults", "children", "infants"].forEach((k) => {
+      form.querySelector(`[data-pax-value="${k}"]`).textContent = val(k);
+      const input = form.elements[k];
+      form.querySelector(`[data-pax="${k}"][data-step="-1"]`).disabled = val(k) <= Number(input.dataset.min);
+      const seatsFull = val("adults") + val("children") >= 9;
+      form.querySelector(`[data-pax="${k}"][data-step="1"]`).disabled = k === "infants" ? val("infants") >= val("adults") : seatsFull;
+    });
+    document.getElementById("fs-pax-label").textContent = flightPaxLabel({ adults: val("adults"), children: val("children"), infants: val("infants"), cabin: form.elements.cabin.value });
+  };
+  form.querySelectorAll("[data-pax]").forEach((x) => x.addEventListener("click", () => {
+    const k = x.dataset.pax, input = form.elements[k];
+    input.value = Math.min(Number(input.dataset.max), Math.max(Number(input.dataset.min), val(k) + Number(x.dataset.step)));
+    if (val("infants") > val("adults")) form.elements.infants.value = val("adults");
+    paint();
+  }));
+  form.querySelectorAll("[data-cabin]").forEach((x) => x.addEventListener("click", () => {
+    form.elements.cabin.value = x.dataset.cabin;
+    form.querySelectorAll("[data-cabin]").forEach((y) => { y.classList.toggle("active", y === x); y.setAttribute("aria-pressed", String(y === x)); });
+    paint();
+  }));
+  document.getElementById("fs-pax-done").addEventListener("click", closeAll);
   depart.addEventListener("change", () => {
     back.min = depart.value || new Date().toISOString().slice(0, 10);
     if (back.value && back.value < depart.value) back.value = "";
@@ -727,12 +884,12 @@ function bindFlightSearch() {
       toast("La date de retour doit suivre la date de départ.");
     }
   });
-  updateTrip();
+  updateTrip(); paint();
 }
 
 function carSearchPanel(params) {
   const today = new Date().toISOString().slice(0, 10);
-  return `<section class="car-search-hero"><div class="car-search-inner"><span class="eyebrow">LOCATION DE VOITURE</span><h1>Une voiture pour chaque voyage</h1><p>Trouvez le véhicule adapté à votre trajet, au meilleur prix parmi nos partenaires.</p><form id="car-search-form" action="${root}catalogue.html" method="GET"><input type="hidden" name="type" value="Location de voiture"><input type="hidden" name="carSearch" value="1"><div class="car-search-row"><label class="car-place"><span>Lieu de prise en charge</span><input id="car-pickup" name="pickup" value="${esc(params.get("pickup") || "")}" placeholder="Aéroport, ville ou gare" required autocomplete="off"></label><label><span>Date de prise en charge</span><input id="car-pickup-date" name="pickupDate" type="date" min="${today}" value="${esc(params.get("pickupDate") || "")}" required></label><label><span>Heure</span><input name="pickupTime" type="time" value="${esc(params.get("pickupTime") || "10:00")}" required></label><label><span>Date de restitution</span><input id="car-return-date" name="returnDate" type="date" min="${today}" value="${esc(params.get("returnDate") || "")}" required></label><label><span>Heure</span><input name="returnTime" type="time" value="${esc(params.get("returnTime") || "10:00")}" required></label><button class="btn btn-yellow" type="submit">${icon("search")} Rechercher</button></div><div class="car-search-options"><label><input id="different-dropoff" name="differentDropoff" type="checkbox" value="1" ${params.has("differentDropoff") ? "checked" : ""}> Restituer la voiture à un autre endroit</label><label><input name="driverAge" type="checkbox" value="30-65" ${params.get("driverAge") !== "" ? "checked" : ""}> Le conducteur a entre 30 et 65 ans</label></div><label id="dropoff-wrap" class="car-dropoff" ${params.has("differentDropoff") ? "" : "hidden"}><span>Lieu de restitution</span><input name="dropoff" value="${esc(params.get("dropoff") || "")}" placeholder="Ville, aéroport ou gare"></label></form></div></section>`;
+  return `<section class="car-search-hero"><div class="car-search-inner"><span class="eyebrow">LOCATION DE VOITURE</span><h1>Une voiture pour chaque voyage</h1><p>Trouvez le véhicule adapté à votre trajet, au meilleur prix parmi nos partenaires.</p><form id="car-search-form" action="${root}catalogue.html" method="GET"><input type="hidden" name="type" value="Location de voiture"><input type="hidden" name="carSearch" value="1"><div class="car-search-row"><label class="car-place"><span>Lieu de prise en charge</span><input id="car-pickup" name="pickup" value="${esc(params.get("pickup") || "")}" placeholder="Aéroport, ville ou gare" required autocomplete="off"></label><label><span>Date de prise en charge</span><input id="car-pickup-date" name="pickupDate" type="date" min="${today}" value="${esc(params.get("pickupDate") || "")}" required></label><label><span>Heure</span><input name="pickupTime" type="time" value="${esc(params.get("pickupTime") || "10:00")}" required></label><label><span>Date de restitution</span><input id="car-return-date" name="returnDate" type="date" min="${today}" value="${esc(params.get("returnDate") || "")}" required></label><label><span>Heure</span><input name="returnTime" type="time" value="${esc(params.get("returnTime") || "10:00")}" required></label><button class="btn btn-yellow" type="submit">${icon("search")} Rechercher</button></div><div class="car-search-options"><label><input id="different-dropoff" name="differentDropoff" type="checkbox" value="1" ${params.has("differentDropoff") ? "checked" : ""}> Restituer la voiture à un autre endroit</label></div><label id="dropoff-wrap" class="car-dropoff" ${params.has("differentDropoff") ? "" : "hidden"}><span>Lieu de restitution</span><input name="dropoff" value="${esc(params.get("dropoff") || "")}" placeholder="Ville, aéroport ou gare"></label></form></div></section>`;
 }
 
 function bindCarSearch() {
@@ -763,7 +920,25 @@ function bindCarSearch() {
 function taxiSearchPanel(params) {
   const now = new Date();
   const localMin = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
-  return `<section class="taxi-search-hero"><div class="taxi-search-inner"><span class="eyebrow">TAXI & TRANSFERT AÉROPORT</span><h1>Réservez votre transfert aéroport</h1><p>Voyagez simplement entre l’aéroport, la gare et votre hébergement.</p><form id="taxi-search-form" action="${root}catalogue.html" method="GET"><input type="hidden" name="type" value="Taxi/Transferts"><input type="hidden" name="taxiSearch" value="1"><div class="taxi-trip-type"><label><input type="radio" name="taxiTrip" value="oneway" ${params.get("taxiTrip") !== "round" ? "checked" : ""}> Aller simple</label><label><input type="radio" name="taxiTrip" value="round" ${params.get("taxiTrip") === "round" ? "checked" : ""}> Aller-retour</label></div><div class="taxi-search-row"><label><span>Lieu de prise en charge</span><input id="taxi-from" name="taxiFrom" value="${esc(params.get("taxiFrom") || "")}" placeholder="Aéroport, gare ou adresse" required></label><button type="button" id="swap-taxi-places" class="taxi-swap" aria-label="Inverser les lieux">⇄</button><label><span>Destination</span><input id="taxi-to" name="taxiTo" value="${esc(params.get("taxiTo") || "")}" placeholder="Indiquez la destination" required></label><label><span>Date et heure de prise en charge</span><input id="taxi-departure" name="taxiDeparture" type="datetime-local" min="${localMin}" value="${esc(params.get("taxiDeparture") || "")}" required></label><label id="taxi-return-wrap"><span>Date et heure du retour</span><input id="taxi-return" name="taxiReturn" type="datetime-local" min="${localMin}" value="${esc(params.get("taxiReturn") || "")}"></label><label><span>Passagers</span><select name="taxiPassengers">${[1, 2, 3, 4, 5, 6, 7, 8].map((number) => `<option value="${number}" ${Number(params.get("taxiPassengers") || 2) === number ? "selected" : ""}>${number} passager${number > 1 ? "s" : ""}</option>`).join("")}</select></label><button class="btn btn-yellow" type="submit">${icon("search")} Rechercher</button></div></form><div class="taxi-benefits"><div>${icon("plane")}<span><strong>Suivi des vols</strong><small>Votre chauffeur adapte l’heure de prise en charge en cas de retard.</small></span></div><div>${icon("wallet")}<span><strong>Tarif clair</strong><small>Prix confirmé dès la réservation, sans frais cachés.</small></span></div><div>${icon("headset")}<span><strong>Chauffeurs approuvés</strong><small>Service professionnel et assistance locale 7j/7.</small></span></div></div></div></section>`;
+  const round = params.get("taxiTrip") === "round";
+  const pax = Math.min(16, Math.max(1, Number(params.get("taxiPassengers")) || 2));
+  return `<section class="taxi-search-hero"><div class="taxi-search-inner"><span class="eyebrow">TAXI & TRANSFERT AÉROPORT</span><h1>Réservez votre transfert aéroport</h1><p>Voyagez simplement entre l’aéroport, la gare et votre hébergement.</p>
+  <form id="taxi-search-form" class="fs-form" action="${root}catalogue.html" method="GET"><input type="hidden" name="type" value="Taxi/Transferts"><input type="hidden" name="taxiSearch" value="1"><input type="hidden" name="taxiTrip" value="${round ? "round" : "oneway"}"><input type="hidden" name="taxiPassengers" value="${pax}">
+    <div class="fs-trip"><button type="button" id="ts-trip-toggle" aria-haspopup="menu" aria-expanded="false"><span id="ts-trip-label">${round ? "Aller-retour" : "Aller simple"}</span>${icon("chevron-down")}</button><div class="fs-menu fs-trip-menu" id="ts-trip-menu" role="menu" hidden><button type="button" role="menuitemradio" data-taxi-trip="oneway">Aller simple</button><button type="button" role="menuitemradio" data-taxi-trip="round">Aller-retour</button></div></div>
+    <div class="fs-bar">
+      <label class="fs-field fs-place"><span class="sr-only">Lieu de prise en charge</span>${icon("pin")}<input id="taxi-from" name="taxiFrom" value="${esc(params.get("taxiFrom") || "")}" placeholder="Prise en charge : aéroport, gare, adresse" required autocomplete="off"></label>
+      <button type="button" id="swap-taxi-places" class="fs-swap" aria-label="Inverser les lieux">⇄</button>
+      <label class="fs-field fs-place"><span class="sr-only">Destination</span><input id="taxi-to" name="taxiTo" value="${esc(params.get("taxiTo") || "")}" placeholder="Destination" required autocomplete="off"></label>
+      <div class="fs-dates ts-dates"><label class="fs-field"><span>Prise en charge</span><input id="taxi-departure" name="taxiDeparture" type="datetime-local" min="${localMin}" value="${esc(params.get("taxiDeparture") || "")}" required></label><span class="fs-dash" id="taxi-return-dash">–</span><label class="fs-field" id="taxi-return-wrap"><span>Retour</span><input id="taxi-return" name="taxiReturn" type="datetime-local" min="${localMin}" value="${esc(params.get("taxiReturn") || "")}"></label></div>
+      <div class="fs-pax"><button type="button" id="ts-pax-toggle" class="fs-pax-toggle" aria-haspopup="dialog" aria-expanded="false">${icon("users")}<span id="ts-pax-label">${pax} passager${pax > 1 ? "s" : ""}</span></button>
+        <div class="fs-menu fs-pax-menu ts-pax-menu" id="ts-pax-menu" role="dialog" aria-label="Passagers" hidden>
+          <h4>Passagers</h4>
+          <div class="fs-pax-row"><span>Passagers <small>tous âges</small></span><div class="fs-stepper"><button type="button" data-ts-step="-1" aria-label="Retirer un passager">−</button><output id="ts-pax-value">${pax}</output><button type="button" data-ts-step="1" aria-label="Ajouter un passager">+</button></div></div>
+          <p class="fs-pax-note">Au-delà de la capacité d’un véhicule, un véhicule supplémentaire est réservé automatiquement.</p>
+          <div class="fs-pax-done"><button type="button" id="ts-pax-done">Terminé</button></div>
+        </div></div>
+      <button class="btn btn-yellow fs-submit" type="submit">${icon("search")} Rechercher</button>
+    </div></form><div class="taxi-benefits"><div>${icon("plane")}<span><strong>Suivi des vols</strong><small>Votre chauffeur adapte l’heure de prise en charge en cas de retard.</small></span></div><div>${icon("wallet")}<span><strong>Tarif clair</strong><small>Prix confirmé dès la réservation, sans frais cachés.</small></span></div><div>${icon("headset")}<span><strong>Chauffeurs approuvés</strong><small>Service professionnel et assistance locale 7j/7.</small></span></div></div></div></section>`;
 }
 
 function bindTaxiSearch() {
@@ -775,16 +950,35 @@ function bindTaxiSearch() {
   const departure = document.getElementById("taxi-departure");
   const back = document.getElementById("taxi-return");
   const backWrap = document.getElementById("taxi-return-wrap");
-  document.getElementById("swap-taxi-places").onclick = () => {
-    [from.value, to.value] = [to.value, from.value];
-  };
+  const dash = document.getElementById("taxi-return-dash");
+  document.getElementById("swap-taxi-places").onclick = () => { [from.value, to.value] = [to.value, from.value]; };
+  const menus = [["ts-trip-toggle", "ts-trip-menu"], ["ts-pax-toggle", "ts-pax-menu"]].map(([b, m]) => [document.getElementById(b), document.getElementById(m)]);
+  const closeAll = () => menus.forEach(([b, m]) => { m.hidden = true; b.setAttribute("aria-expanded", "false"); });
+  menus.forEach(([b, m]) => b.addEventListener("click", (e) => { e.stopPropagation(); const open = m.hidden; closeAll(); m.hidden = !open; b.setAttribute("aria-expanded", String(open)); }));
+  menus.forEach(([, m]) => m.addEventListener("click", (e) => e.stopPropagation()));
+  document.addEventListener("click", closeAll);
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeAll(); });
   const updateTrip = () => {
     const round = form.elements.taxiTrip.value === "round";
-    backWrap.hidden = !round;
+    backWrap.hidden = !round; dash.hidden = !round;
     back.required = round;
     if (!round) back.value = "";
+    document.getElementById("ts-trip-label").textContent = round ? "Aller-retour" : "Aller simple";
+    form.querySelectorAll("[data-taxi-trip]").forEach((x) => x.setAttribute("aria-checked", String(x.dataset.taxiTrip === form.elements.taxiTrip.value)));
   };
-  form.querySelectorAll('[name="taxiTrip"]').forEach((radio) => radio.addEventListener("change", updateTrip));
+  form.querySelectorAll("[data-taxi-trip]").forEach((x) => x.addEventListener("click", () => { form.elements.taxiTrip.value = x.dataset.taxiTrip; updateTrip(); closeAll(); }));
+  const paint = () => {
+    const n = Number(form.elements.taxiPassengers.value);
+    document.getElementById("ts-pax-value").textContent = n;
+    document.getElementById("ts-pax-label").textContent = `${n} passager${n > 1 ? "s" : ""}`;
+    form.querySelector('[data-ts-step="-1"]').disabled = n <= 1;
+    form.querySelector('[data-ts-step="1"]').disabled = n >= 16;
+  };
+  form.querySelectorAll("[data-ts-step]").forEach((x) => x.addEventListener("click", () => {
+    form.elements.taxiPassengers.value = Math.min(16, Math.max(1, Number(form.elements.taxiPassengers.value) + Number(x.dataset.tsStep)));
+    paint();
+  }));
+  document.getElementById("ts-pax-done").addEventListener("click", closeAll);
   departure.addEventListener("change", () => {
     back.min = departure.value;
     if (back.value && back.value <= departure.value) back.value = "";
@@ -795,7 +989,7 @@ function bindTaxiSearch() {
       toast("Le retour doit avoir lieu après la prise en charge.");
     }
   });
-  updateTrip();
+  updateTrip(); paint();
 }
 
 function hotelSearchPanel(params) {
@@ -901,7 +1095,10 @@ function catalogueFacets(activeType, selectedCity) {
     </div>
 
     <div class="filter-specific" data-filter-type="Location de voiture" hidden>
+      ${values("Location de voiture", "category").length ? `<div class="filter-block"><h4>Catégorie</h4>${checks("carCategory", values("Location de voiture", "category"), (value) => CAR_CATEGORIES[value] || value)}</div>` : ""}
       ${values("Location de voiture", "brand").length ? `<div class="filter-block"><h4>Marque</h4>${checks("carBrand", values("Location de voiture", "brand"))}</div>` : ""}
+      ${values("Location de voiture", "fuelType").length ? `<div class="filter-block"><h4>Carburant</h4>${checks("fuelType", values("Location de voiture", "fuelType"), (value) => CAR_FUELS[value] || value)}</div>` : ""}
+      <div class="filter-block"><h4>Kilométrage</h4><label><input type="checkbox" name="unlimitedMileage" value="1"> <span>Kilométrage illimité</span></label></div>
       ${values("Location de voiture", "transmission").length ? `<div class="filter-block"><h4>Transmission</h4>${checks("transmission", values("Location de voiture", "transmission"), (value) => ({ AUTOMATIC: "Automatique", MANUAL: "Manuelle" })[value] || value)}</div>` : ""}
       ${maxSeats ? `<div class="filter-block"><h4>Nombre de places</h4><select id="car-seats-filter" aria-label="Nombre minimum de places"><option value="">Toutes</option>${Array.from({ length: Math.max(0, maxSeats - 1) }, (_, index) => index + 2).map((count) => `<option value="${count}">${count} places ou plus</option>`).join("")}</select></div>` : ""}
       <div class="filter-block"><h4>Restitution</h4><label><input type="checkbox" name="differentDropoff" value="1"> <span>Restitution dans une autre ville</span></label></div>
@@ -1164,6 +1361,15 @@ function catalogue() {
         });
       }
     } else if (selectedType === "Location de voiture") {
+      [["carCategory", CAR_CATEGORIES], ["fuelType", CAR_FUELS]].forEach(([name, labels]) => checkedValues(name).forEach((value) => {
+        chips.push({
+          label: labels[value] || value,
+          action: () => {
+            const input = filters.querySelector(`input[name="${name}"][value="${value}"]`);
+            if (input) { input.checked = false; input.dispatchEvent(new Event("change", { bubbles: true })); }
+          },
+        });
+      }));
       checkedValues("carBrand").forEach((brand) => {
         chips.push({
           label: brand,
@@ -1307,10 +1513,16 @@ function catalogue() {
         (!checkedValues("flightSlot").length || checkedValues("flightSlot").includes((() => { const h = Number(hhmm(d.departureDateTime).slice(0, 2)); return h >= 5 && h < 12 ? "morning" : h >= 12 && h < 18 ? "afternoon" : "evening"; })())));
     } else if (selectedType === "Location de voiture") {
       const brands = checkedValues("carBrand");
+      const categories = checkedValues("carCategory");
+      const fuels = checkedValues("fuelType");
+      const unlimited = filters.querySelector('[name="unlimitedMileage"]')?.checked;
       const transmissions = checkedValues("transmission");
       const minSeats = Number(document.getElementById("car-seats-filter")?.value || 0);
       const differentDropoff = filters.querySelector('[name="differentDropoff"]')?.checked;
       list = list.filter((d) => (!brands.length || brands.includes(d.brand)) &&
+        (!categories.length || categories.includes(d.category)) &&
+        (!fuels.length || fuels.includes(d.fuelType)) &&
+        (!unlimited || !d.mileageLimitKm) &&
         (!transmissions.length || transmissions.includes(d.transmission)) &&
         (!minSeats || d.seats >= minSeats) &&
         (!differentDropoff || d.allowsDifferentDropoff));
@@ -1377,13 +1589,11 @@ function catalogue() {
       const pickup = (p.get("pickup") || "").trim().toLowerCase();
       const dropoff = (p.get("dropoff") || "").trim().toLowerCase();
       const needsDifferentDropoff = p.has("differentDropoff");
-      const driverInStandardRange = p.get("driverAge") === "30-65";
       list = list.filter((d) => {
         const pickupText = `${d.pickupLocation} ${d.city} ${d.title} ${d.brand} ${d.model}`.toLowerCase();
         const dropoffText = `${d.dropoffLocations.join(" ")} ${d.dropoffLocation} ${d.city} ${d.title}`.toLowerCase();
         return (!pickup || pickupText.includes(pickup)) &&
-          (!needsDifferentDropoff || (d.allowsDifferentDropoff && (!dropoff || dropoffText.includes(dropoff)))) &&
-          (!driverInStandardRange || (d.minimumDriverAge <= 30 && d.maximumDriverAge >= 65));
+          (!needsDifferentDropoff || (d.allowsDifferentDropoff && (!dropoff || dropoffText.includes(dropoff))));
       });
     }
     if (isTaxiSearch) {
@@ -1631,6 +1841,173 @@ function cancellationText(hours, moment = "service") {
   if (hours === 0) return `Annulation gratuite jusqu’au ${moment}.`;
   return hours % 24 === 0 ? `Annulation gratuite jusqu’à ${hours / 24} jour${hours / 24 > 1 ? "s" : ""} avant le ${moment}.` : `Annulation gratuite jusqu’à ${hours} h avant le ${moment}.`;
 }
+/** Fiche transfert : trajet, véhicule, conditions, formulaire (aller simple / aller-retour, horaires, passagers, vol) et devis. */
+function taxiDetailSetup(d, params) {
+  const box = document.querySelector(".booking-box");
+  const copy = document.querySelector(".detail-copy");
+  if (!box || !copy) return;
+  const spec = (label, value) => value == null || value === "" ? "" : `<div class="car-spec"><span>${esc(label)}</span><strong>${esc(String(value))}</strong></div>`;
+  copy.querySelector("h2")?.insertAdjacentHTML("beforebegin", `<div class="taxi-route"><span>${icon("pin")}<strong>${esc(d.pickupLocation || d.city)}</strong></span><i aria-hidden="true">→</i><span>${icon("pin")}<strong>${esc(d.dropoffLocation || d.city)}</strong></span><small>≈ ${durationLabel(d.tripMinutes)}</small></div>
+    <div class="car-specs">${[spec("Véhicule", d.vehicleType || "Privé"), spec("Passagers max", d.maxPassengers + " par véhicule"), spec("Bagages max", d.maxLuggage != null ? d.maxLuggage + " valise" + (d.maxLuggage > 1 ? "s" : "") : null), spec("Durée estimée", durationLabel(d.tripMinutes)), spec("Attente incluse", d.waitingMinutes ? d.waitingMinutes + " min" : null), spec("Véhicules", d.fleetSize)].join("")}</div>`);
+  copy.querySelector(".amenities")?.insertAdjacentHTML("afterend", `<h2>Conditions du transfert</h2><ul class="car-conditions">
+    <li>${icon("user")} Transfert privé : le véhicule n’est pas partagé avec d’autres clients.</li>
+    <li>${icon("users")} Jusqu’à ${d.maxPassengers} passagers par véhicule ; au-delà, un véhicule supplémentaire est réservé automatiquement.</li>
+    <li>${icon("wallet")} Prix par véhicule : ${money(d.price)} le trajet${d.roundTripPrice ? `, ${money(d.roundTripPrice)} l’aller-retour` : ", deux trajets pour un aller-retour"}.</li>
+    ${d.waitingMinutes ? `<li>${icon("clock")} ${d.waitingMinutes} minutes d’attente incluses à la prise en charge ; indiquez votre numéro de vol pour que le chauffeur suive l’arrivée.</li>` : ""}
+    <li>${icon("check")} ${esc(cancellationText(d.freeCancellationHours, "transfert"))}</li></ul>`);
+
+  const priceLabel = box.querySelector("p");
+  if (priceLabel) priceLabel.textContent = "Prix par véhicule, trajet simple";
+  // Remplace les champs génériques par le formulaire du transfert
+  ["start-date", "end-date", "booking-travelers"].forEach((id) => { const el = document.getElementById(id); box.querySelector(`label[for="${id}"]`)?.remove(); el.hidden = true; });
+  const now = new Date(Date.now() + 2 * 3600000), localMin = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+  const round = params.get("taxiTrip") === "round";
+  document.getElementById("add-cart").insertAdjacentHTML("beforebegin", `<div class="taxi-form">
+    <div class="taxi-trip-switch" role="radiogroup" aria-label="Type de trajet"><label><input type="radio" name="taxi-trip" value="oneway" ${round ? "" : "checked"}> Aller simple</label><label><input type="radio" name="taxi-trip" value="round" ${round ? "checked" : ""}> Aller-retour</label></div>
+    <label for="taxi-dep">Prise en charge (date et heure)</label><input id="taxi-dep" type="datetime-local" min="${localMin}" value="${esc((params.get("taxiDeparture") || "").slice(0, 16))}">
+    <div id="taxi-back-wrap" ${round ? "" : "hidden"}><label for="taxi-back">Retour (date et heure)</label><input id="taxi-back" type="datetime-local" min="${localMin}" value="${esc((params.get("taxiReturn") || "").slice(0, 16))}"></div>
+    <label for="taxi-pax">Passagers</label><input id="taxi-pax" type="number" min="1" max="${d.maxPassengers * d.fleetSize}" value="${Math.max(1, Number(params.get("taxiPassengers")) || 1)}">
+    <label for="taxi-flight">Numéro de vol <small>(facultatif)</small></label><input id="taxi-flight" maxlength="12" placeholder="Ex. AT 401" autocomplete="off">
+  </div>`);
+  document.getElementById("box-total-price").insertAdjacentHTML("afterend", `<div id="taxi-quote" class="car-quote" aria-live="polite"></div>`);
+  const dep = document.getElementById("taxi-dep"), back = document.getElementById("taxi-back"), pax = document.getElementById("taxi-pax"), flight = document.getElementById("taxi-flight");
+  const isRound = () => box.querySelector('input[name="taxi-trip"]:checked').value === "round";
+  let timer = null, lastProblem = null;
+  async function refresh() {
+    const out = document.getElementById("taxi-quote");
+    document.getElementById("taxi-back-wrap").hidden = !isRound();
+    // Champs génériques masqués, gardés à jour pour les contrôles communs de la fiche.
+    document.getElementById("start-date").value = dep.value.slice(0, 10); document.getElementById("end-date").value = "";
+    if (!dep.value) { out.innerHTML = "<small>Choisissez la date et l’heure de prise en charge pour voir le prix.</small>"; lastProblem = "Choisissez la date et l’heure de prise en charge."; return; }
+    if (isRound() && !back.value) { out.innerHTML = "<small>Indiquez la date et l’heure du retour.</small>"; lastProblem = "Indiquez la date et l’heure du retour."; return; }
+    const q = new URLSearchParams({ departureAt: dep.value + ":00", passengers: Math.max(1, Number(pax.value) || 1) });
+    if (isRound()) q.set("returnAt", back.value + ":00");
+    try {
+      const res = await fetch(`${apiBase()}/api/offers/${d.id}/taxi-quote?${q}`);
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message || "Devis indisponible");
+      lastProblem = data.problem || null;
+      out.innerHTML = `<div class="car-quote__line"><span>${data.roundTrip ? "Aller-retour" : "Aller simple"} × ${data.vehicles} véhicule${data.vehicles > 1 ? "s" : ""}</span><strong>${money(data.perVehicle)} / véh.</strong></div><div class="car-quote__total"><span>Total</span><strong>${money(data.total)}</strong></div>${data.vehicles > 1 ? `<p class="car-quote__hint">${data.passengers} passagers : ${data.vehicles} véhicules de ${d.maxPassengers} places.</p>` : ""}${data.problem ? `<p class="car-quote__problem">${esc(data.problem)}</p>` : ""}`;
+    } catch (e) { out.innerHTML = `<p class="car-quote__problem">${esc(e.message)}</p>`; lastProblem = e.message; }
+    document.getElementById("add-cart").disabled = !!lastProblem;
+    document.getElementById("book-now").disabled = !!lastProblem;
+  }
+  const schedule = () => { clearTimeout(timer); timer = setTimeout(refresh, 250); };
+  [dep, back, pax].forEach((el) => { el.addEventListener("change", schedule); el.addEventListener("input", schedule); });
+  box.querySelectorAll('input[name="taxi-trip"]').forEach((r) => r.addEventListener("change", schedule));
+  dep.addEventListener("change", () => { back.min = dep.value || localMin; });
+  refresh();
+  window.__taxiRide = () => {
+    if (!dep.value) return { error: "Choisissez la date et l’heure de prise en charge." };
+    if (isRound() && (!back.value || back.value <= dep.value)) return { error: "Le retour doit avoir lieu après la prise en charge." };
+    const passengers = Number(pax.value);
+    if (!Number.isInteger(passengers) || passengers < 1) return { error: "Indiquez le nombre de passagers." };
+    const flightNumber = flight.value.trim().toUpperCase();
+    if (flightNumber && !/^[A-Z0-9]{2}\s?[0-9]{1,5}[A-Z]?$/.test(flightNumber)) return { error: "Numéro de vol invalide (ex. AT 401)." };
+    if (lastProblem) return { error: lastProblem };
+    const vehicles = Math.max(1, Math.ceil(passengers / d.maxPassengers));
+    const criteria = { taxiTrip: isRound() ? "round" : "oneway", taxiDeparture: dep.value, taxiPassengers: String(passengers), passengers,
+      taxiFrom: d.pickupLocation, taxiTo: d.dropoffLocation };
+    if (isRound()) criteria.taxiReturn = back.value; else delete criteria.taxiReturn;
+    if (flightNumber) criteria.flightNumber = flightNumber;
+    return { vehicles, criteria };
+  };
+}
+
+/** Fiche voiture : caractéristiques, conditions, formulaire de location (heures, véhicules, conducteur) et devis au jour. */
+function carDetailSetup(d, params) {
+  const box = document.querySelector(".booking-box");
+  const copy = document.querySelector(".detail-copy");
+  if (!box || !copy) return;
+  const yes = (v) => v;
+  const spec = (label, value) => value == null || value === "" ? "" : `<div class="car-spec"><span>${esc(label)}</span><strong>${esc(String(value))}</strong></div>`;
+  copy.querySelector("h2")?.insertAdjacentHTML("beforebegin", `<div class="car-specs">${[
+    spec("Catégorie", CAR_CATEGORIES[d.category] || d.category),
+    spec("Boîte de vitesses", ({ AUTOMATIC: "Automatique", MANUAL: "Manuelle" })[d.transmission] || d.transmission),
+    spec("Places", d.seats || null), spec("Portes", d.doors || null),
+    spec("Valises", d.luggage), spec("Carburant", CAR_FUELS[d.fuelType] || d.fuelType),
+    spec("Climatisation", d.airConditioning ? "Oui" : "Non"),
+    spec("Kilométrage", d.mileageLimitKm ? d.mileageLimitKm + " km / jour inclus" : "Illimité")].filter(yes).join("")}</div>`);
+  const amen = copy.querySelector(".amenities");
+  amen?.insertAdjacentHTML("afterend", `<h2>Conditions de location</h2><ul class="car-conditions">
+    <li>${icon("user")} Conducteur de ${d.minimumDriverAge} à ${d.maximumDriverAge} ans, permis valide exigé à la prise en charge.</li>
+    <li>${icon("clock")} Facturation au jour : chaque période de 24 h commencée est due${d.minimumRentalDays > 1 ? ` ; location de ${d.minimumRentalDays} jours minimum` : ""}.</li>
+    ${d.depositAmount ? `<li>${icon("wallet")} Caution de ${money(d.depositAmount)} bloquée à la prise en charge, restituée au retour du véhicule.</li>` : ""}
+    ${d.insurance ? `<li>${icon("shield")} ${esc(d.insurance)}</li>` : ""}
+    <li>${icon("pin")} Prise en charge : ${esc(d.pickupLocation || d.city)}${d.allowsDifferentDropoff ? ` · restitution possible à ${esc(d.dropoffLocations.join(", "))}${d.oneWayFee ? ` (supplément ${money(d.oneWayFee)})` : ""}` : " · restitution au même endroit"}.</li>
+    <li>${icon("check")} ${esc(cancellationText(d.freeCancellationHours, "début de la location"))}</li></ul>`);
+
+  // Formulaire : dates + heures, véhicules, conducteur
+  const priceLabel = box.querySelector("p");
+  if (priceLabel) priceLabel.textContent = "Prix par jour";
+  const start = document.getElementById("start-date"), end = document.getElementById("end-date");
+  const today = new Date().toISOString().slice(0, 10);
+  start.min = today; end.min = today;
+  box.querySelector('label[for="start-date"]').textContent = "Prise en charge";
+  box.querySelector('label[for="end-date"]').textContent = "Restitution";
+  start.insertAdjacentHTML("afterend", `<input id="car-pickup-time" type="time" value="${esc(params.get("pickupTime") || "10:00")}" aria-label="Heure de prise en charge">`);
+  end.insertAdjacentHTML("afterend", `<input id="car-return-time" type="time" value="${esc(params.get("returnTime") || "10:00")}" aria-label="Heure de restitution">`);
+  [start, end].forEach((el) => el.parentElement.classList?.add("car-when"));
+  const travelers = document.getElementById("booking-travelers");
+  box.querySelector('label[for="booking-travelers"]').textContent = "Nombre de véhicules";
+  travelers.max = String(d.fleetSize || 1); travelers.value = "1";
+  const age = document.getElementById("booking-driver-age");
+  const ageParam = params.get("driverAge") || "";
+  age.value = /^[0-9]{2}$/.test(ageParam) ? ageParam : "";
+  age.placeholder = `${d.minimumDriverAge} à ${d.maximumDriverAge} ans`;
+  box.querySelector('label[for="booking-driver-age"]').insertAdjacentHTML("beforebegin", `<label for="car-driver-name">Nom du conducteur principal</label><input id="car-driver-name" autocomplete="name" placeholder="Tel qu’il figure sur le permis" value="${esc(loggedUser()?.fullName || "")}">`);
+  const dropoff = document.getElementById("booking-dropoff");
+  if (d.oneWayFee) [...dropoff.options].forEach((o) => { if (o.value) o.textContent += ` (+ ${money(d.oneWayFee)})`; });
+  if (params.get("dropoff")) { const opt = [...dropoff.options].find((o) => o.value.toLowerCase() === params.get("dropoff").toLowerCase()); if (opt) dropoff.value = opt.value; }
+  document.getElementById("box-total-price").insertAdjacentHTML("afterend", `<div id="car-quote" class="car-quote" aria-live="polite"></div>`);
+
+  const range = () => {
+    if (!start.value || !end.value) return null;
+    return { from: `${start.value}T${document.getElementById("car-pickup-time").value || "10:00"}:00`, to: `${end.value}T${document.getElementById("car-return-time").value || "10:00"}:00` };
+  };
+  let timer = null, lastProblem = null;
+  async function refresh() {
+    const out = document.getElementById("car-quote");
+    const r = range(), vehicles = Math.max(1, Number(travelers.value) || 1);
+    if (!r) { out.innerHTML = `<small>Choisissez les dates et heures pour voir le prix total.</small>`; lastProblem = null; return; }
+    if (r.to <= r.from) { out.innerHTML = `<p class="car-quote__problem">La restitution doit suivre la prise en charge.</p>`; lastProblem = "La restitution doit suivre la prise en charge."; return; }
+    const q = new URLSearchParams({ pickupAt: r.from, returnAt: r.to, pickup: d.pickupLocation, dropoff: dropoff.value || "", vehicles });
+    try {
+      const res = await fetch(`${apiBase()}/api/offers/${d.id}/car-quote?${q}`);
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message || "Devis indisponible");
+      lastProblem = data.problem || null;
+      out.innerHTML = `<div class="car-quote__line"><span>${data.days} jour${data.days > 1 ? "s" : ""} × ${money(data.averageDaily)}${vehicles > 1 ? ` × ${vehicles} véhicules` : ""}</span><strong>${money(Number(data.rental) * vehicles)}</strong></div>${Number(data.oneWayFee) > 0 ? `<div class="car-quote__line"><span>Restitution dans un autre lieu</span><strong>${money(Number(data.oneWayFee) * vehicles)}</strong></div>` : ""}<div class="car-quote__total"><span>Total</span><strong>${money(data.total)}</strong></div>${data.problem ? `<p class="car-quote__problem">${esc(data.problem)}</p>` : data.available <= 2 ? `<p class="car-quote__hint">Plus que ${data.available} véhicule${data.available > 1 ? "s" : ""} sur ces dates.</p>` : ""}`;
+    } catch (e) { out.innerHTML = `<p class="car-quote__problem">${esc(e.message)}</p>`; lastProblem = e.message; }
+    document.getElementById("add-cart").disabled = !!lastProblem;
+    document.getElementById("book-now").disabled = !!lastProblem;
+  }
+  const schedule = () => { clearTimeout(timer); timer = setTimeout(refresh, 250); };
+  start.addEventListener("change", () => { end.min = start.value || today; if (end.value && end.value < start.value) end.value = ""; schedule(); });
+  [end, travelers, dropoff, document.getElementById("car-pickup-time"), document.getElementById("car-return-time")].forEach((el) => { el.addEventListener("change", schedule); el.addEventListener("input", schedule); });
+  refresh();
+
+  window.__carRental = () => {
+    const r = range();
+    if (!r) return { error: "Choisissez les dates et heures de prise en charge et de restitution." };
+    if (r.to <= r.from) return { error: "La restitution doit suivre la prise en charge." };
+    const days = rentalDays(r.from, r.to);
+    if (days < d.minimumRentalDays) return { error: `Durée minimale de location : ${d.minimumRentalDays} jours.` };
+    const vehicles = Number(travelers.value);
+    if (!Number.isInteger(vehicles) || vehicles < 1 || vehicles > (d.fleetSize || 1)) return { error: `Indiquez entre 1 et ${d.fleetSize || 1} véhicule(s).` };
+    const driverName = document.getElementById("car-driver-name").value.trim();
+    if (driverName.length < 3) return { error: "Indiquez le nom du conducteur principal." };
+    const driverAge = Number(age.value);
+    if (!Number.isInteger(driverAge) || driverAge < d.minimumDriverAge || driverAge > d.maximumDriverAge) return { error: `Le conducteur doit avoir entre ${d.minimumDriverAge} et ${d.maximumDriverAge} ans pour ce véhicule.` };
+    if (lastProblem) return { error: lastProblem };
+    const pickup = d.pickupLocation || d.city;
+    return { vehicles, criteria: { pickupDate: start.value, pickupTime: document.getElementById("car-pickup-time").value || "10:00",
+      returnDate: end.value, returnTime: document.getElementById("car-return-time").value || "10:00",
+      startDate: r.from.slice(0, 16), endDate: r.to.slice(0, 16), pickup, dropoff: dropoff.value || pickup,
+      driverName, driverAge: String(driverAge), vehicles } };
+  };
+}
+
 function flightDetailSetup(d) {
   const cabin = { ECONOMY: "Économique", PREMIUM_ECONOMY: "Économique premium", BUSINESS: "Affaires", FIRST: "Première" }[d.cabinClass] || d.cabinClass;
   const stopsLabel = !d.stops ? "Vol direct" : `${d.stops} escale${d.stops > 1 ? "s" : ""}`;
@@ -1774,7 +2151,7 @@ function detail() {
   document.title = d.title + " | Atlas Voyage";
   document.getElementById("app").innerHTML =
     header(d.type) +
-    `<main id="main-content"><div class="container"><div class="page-intro"><div class="breadcrumb"><a href="${root}accueil.html">Accueil</a> / <a href="${root}catalogue.html">Offres</a> / ${esc(d.city)}</div><h1>${esc(d.title)}</h1><p>${icon("pin")} ${esc(d.city)}${d.district ? `, ${esc(d.district)}` : ""}${d.stars ? ` · ${"★".repeat(d.stars)}` : ""}</p>${detailFavButton(d.id)}</div><div class="detail-grid"><div>${(() => { const imgs = (d.images && d.images.length ? d.images : [d.img]).slice(0, 3); return `<div class="gallery gallery--${imgs.length}" id="offer-gallery">${imgs.map((src, i) => `<img src="${esc(src)}" alt="${esc(d.title)}${i ? " — photo " + (i + 1) : ""}" class="gallery-thumb">`).join("")}</div>`; })()}<div class="detail-copy"><h2>${isHotel ? "Votre séjour, notre attention" : "À propos de cette offre"}</h2><p>${esc(d.desc)}</p><div class="amenities"><span>✓ Disponibilités vérifiées selon vos dates</span><span>✓ Assistance locale</span>${d.allowsPayOnArrival ? "<span>✓ Paiement à l’arrivée</span>" : ""}<span>✓ Fournisseur : ${esc(d.supplierName)}</span></div>${hotelRoomsMarkup}<h2>Localisation</h2><p>${d.district ? `${esc(d.district)}, ` : ""}${esc(d.city)}, Maroc.</p><div id="offer-map-container" class="av-map-container" style="margin-top:16px;"><div id="offer-map" class="av-map"></div></div></div></div><aside class="panel booking-box">${d.allowsPayOnArrival ? '<span class="badge">✓ Paiement à l’arrivée disponible</span>' : ""}<p style="margin:21px 0 4px;color:var(--muted)">À partir de</p><div class="result-price" id="box-total-price">${money(d.price)}${isHotel ? " / nuit" : ""}</div><p class="price-note">${d.nextAvailabilityStart ? `Prochaine disponibilité : ${new Date(d.nextAvailabilityStart).toLocaleDateString("fr-MA")} au ${new Date(d.nextAvailabilityEnd).toLocaleDateString("fr-MA")}` : "Aucune période disponible"}</p>${isHotel && hotelRoomTypes.length ? `<label for="hotel-room-select">Type de chambre</label><select id="hotel-room-select">${hotelRoomTypes.map(rt => `<option value="${rt.id}">${esc(rt.name)} (${money(rt.pricePerNight)} / nuit)</option>`).join("")}</select><label for="booking-rooms">Nombre de chambres</label><input id="booking-rooms" type="number" min="1" max="10" value="1">` : ""}<label for="start-date">${isHotel ? "Date d’arrivée" : "Date de début"}</label><input id="start-date" type="date"><label for="end-date">${isHotel ? "Date de départ" : "Date de fin"}</label><input id="end-date" type="date"><label for="booking-travelers">${isHotel ? "Adultes" : "Voyageurs / participants"}</label><input id="booking-travelers" type="number" min="1" max="100" value="1">${isHotel ? `<label for="booking-children">Enfants</label><input id="booking-children" type="number" min="0" max="20" value="0"><div id="children-ages-container" style="display:none;margin-top:8px;"></div>` : ""}${d.type === "Location de voiture" ? `<label for="booking-driver-age">Âge du conducteur</label><input id="booking-driver-age" type="number" min="${d.minimumDriverAge}" max="${d.maximumDriverAge}" value="35"><label>Prise en charge<input id="booking-pickup" value="${esc(d.pickupLocation)}" readonly></label><label>Restitution<select id="booking-dropoff"><option value="">Même lieu</option>${d.allowsDifferentDropoff ? d.dropoffLocations.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join("") : ""}</select></label>` : ""}<button class="btn btn-outline" id="add-cart">${icon("cart")} Ajouter au panier</button><button class="btn btn-yellow" id="book-now">Réserver maintenant ${icon("arrow")}</button></aside></div><div id="offer-reviews-section" style="margin-top:48px;"></div></div></main>` +
+    `<main id="main-content"><div class="container"><div class="page-intro"><div class="breadcrumb"><a href="${root}accueil.html">Accueil</a> / <a href="${root}catalogue.html">Offres</a> / ${esc(d.city)}</div><h1>${esc(d.title)}</h1><p>${icon("pin")} ${esc(d.city)}${d.district ? `, ${esc(d.district)}` : ""}${d.stars ? ` · ${"★".repeat(d.stars)}` : ""}</p>${detailFavButton(d.id)}</div><div class="detail-grid"><div>${(() => { const imgs = (d.images && d.images.length ? d.images : [d.img]).slice(0, 3); return `<div class="gallery gallery--${imgs.length}" id="offer-gallery">${imgs.map((src, i) => `<img src="${esc(src)}" alt="${esc(d.title)}${i ? " — photo " + (i + 1) : ""}" class="gallery-thumb">`).join("")}</div>`; })()}<div class="detail-copy"><h2>${isHotel ? "Votre séjour, notre attention" : "À propos de cette offre"}</h2><p>${esc(d.desc)}</p><div class="amenities"><span>✓ Disponibilités vérifiées selon vos dates</span><span>✓ Assistance locale</span>${d.allowsPayOnArrival ? "<span>✓ Paiement à l’arrivée</span>" : ""}<span>✓ Fournisseur : ${esc(d.supplierName)}</span></div>${hotelRoomsMarkup}<h2>Localisation</h2><p>${d.district ? `${esc(d.district)}, ` : ""}${esc(d.city)}, Maroc.</p><div id="offer-map-container" class="av-map-container" style="margin-top:16px;"><div id="offer-map" class="av-map"></div></div></div></div><aside class="panel booking-box">${d.allowsPayOnArrival ? '<span class="badge">✓ Paiement à l’arrivée disponible</span>' : ""}<p style="margin:21px 0 4px;color:var(--muted)">À partir de</p><div class="result-price" id="box-total-price">${money(d.price)}${isHotel ? " / nuit" : ""}</div><p class="price-note">${d.nextAvailabilityStart ? `Prochaine disponibilité : ${new Date(d.nextAvailabilityStart).toLocaleDateString("fr-MA")} au ${new Date(d.nextAvailabilityEnd).toLocaleDateString("fr-MA")}` : "Aucune période disponible"}</p>${isHotel && hotelRoomTypes.length ? `<label for="hotel-room-select">Type de chambre</label><select id="hotel-room-select">${hotelRoomTypes.map(rt => `<option value="${rt.id}">${esc(rt.name)} (${money(rt.pricePerNight)} / nuit)</option>`).join("")}</select><label for="booking-rooms">Nombre de chambres</label><input id="booking-rooms" type="number" min="1" max="10" value="1">` : ""}<label for="start-date">${isHotel ? "Date d’arrivée" : "Date de début"}</label><input id="start-date" type="date"><label for="end-date">${isHotel ? "Date de départ" : "Date de fin"}</label><input id="end-date" type="date"><label for="booking-travelers">${isHotel ? "Adultes" : "Voyageurs / participants"}</label><input id="booking-travelers" type="number" min="1" max="100" value="1">${isHotel ? `<label for="booking-children">Enfants</label><input id="booking-children" type="number" min="0" max="20" value="0"><div id="children-ages-container" style="display:none;margin-top:8px;"></div>` : ""}${d.type === "Location de voiture" ? `<label for="booking-driver-age">Âge du conducteur</label><input id="booking-driver-age" type="number" min="${d.minimumDriverAge}" max="${d.maximumDriverAge}" value="35"><label>Lieu de prise en charge<input id="booking-pickup" value="${esc(d.pickupLocation)}" readonly></label><label>Lieu de restitution<select id="booking-dropoff"><option value="">Même lieu</option>${d.allowsDifferentDropoff ? d.dropoffLocations.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join("") : ""}</select></label>` : ""}<button class="btn btn-outline" id="add-cart">${icon("cart")} Ajouter au panier</button><button class="btn btn-yellow" id="book-now">Réserver maintenant ${icon("arrow")}</button></aside></div><div id="offer-reviews-section" style="margin-top:48px;"></div></div></main>` +
     footer();
   const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
   const in3Days = new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10);
@@ -1832,12 +2209,23 @@ function detail() {
       delete criteria.id;
       if (!start || (["Hôtels & Riads", "Location de voiture"].includes(d.type) && !end)) { toast("Choisissez les dates du service avant de réserver."); return; }
       let startDate = start, endDate = end;
+      if (d.type === "Taxi/Transferts") {
+        const ride = window.__taxiRide ? window.__taxiRide() : { error: "Formulaire du transfert indisponible." };
+        if (ride.error) { toast(ride.error); return; }
+        Object.assign(criteria, ride.criteria);
+        ["start", "end", "travelers", "startDate", "endDate"].forEach((k) => delete criteria[k]);
+        await addItem(d, criteria, { quantity: ride.vehicles });
+        if (go) location.href = cartUrl();
+        return;
+      }
       if (d.type === "Location de voiture") {
-        startDate += "T" + (criteria.pickupTime || "10:00");
-        if (endDate) endDate += "T" + (criteria.returnTime || "10:00");
-        criteria.driverAge = document.getElementById("booking-driver-age").value;
-        criteria.pickup = document.getElementById("booking-pickup").value;
-        criteria.dropoff = document.getElementById("booking-dropoff").value || criteria.pickup;
+        const rent = window.__carRental ? window.__carRental() : { error: "Formulaire de location indisponible." };
+        if (rent.error) { toast(rent.error); return; }
+        Object.assign(criteria, rent.criteria);
+        delete criteria.start; delete criteria.end; delete criteria.travelers;
+        await addItem(d, criteria, { quantity: rent.vehicles });
+        if (go) location.href = cartUrl();
+        return;
       }
       if (d.type === "Taxi/Transferts") {
         startDate += "T" + (criteria.taxiDeparture?.slice(11,16) || "12:00");
@@ -1888,7 +2276,9 @@ function detail() {
     }
   }
   if (d.type === "Vols") flightDetailSetup(d);
-  else if (!isHotel) document.querySelector(".booking-box .price-note")?.insertAdjacentHTML("beforeend", `<br>${esc(cancellationText(d.freeCancellationHours))}`);
+  else if (d.type === "Location de voiture") carDetailSetup(d, detailParams);
+  else if (d.type === "Taxi/Transferts") taxiDetailSetup(d, detailParams);
+  if (d.type !== "Vols" && !isHotel) document.querySelector(".booking-box .price-note")?.insertAdjacentHTML("beforeend", `<br>${esc(cancellationText(d.freeCancellationHours))}`);
   document.getElementById("add-cart").onclick = () => add(false);
   document.getElementById("book-now").onclick = () => add(true);
 
@@ -2220,7 +2610,7 @@ async function renderActiveView() {
     await loadPublicOffers();
   }
   if (page === "home") home();
-  if (page === "catalogue") { await loadHotelAvailability(new URLSearchParams(location.search)); catalogue(); }
+  if (page === "catalogue") { const sp = new URLSearchParams(location.search); await Promise.all([loadHotelAvailability(sp), loadCarAvailability(sp), loadTaxiAvailability(sp)]); catalogue(); }
   if (page === "detail") detail();
   if (page === "checkout") checkout();
   await refreshCart();

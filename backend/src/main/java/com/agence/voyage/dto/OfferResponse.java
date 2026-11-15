@@ -208,6 +208,56 @@ public class OfferResponse {
 
     private Integer seats;
 
+    private Integer maxPassengers;
+    private Integer maxLuggage;
+    private Double roundTripPrice;
+    private Integer tripMinutes;
+    private Integer waitingMinutes;
+    public Integer getMaxPassengers() { return maxPassengers; }
+    public void setMaxPassengers(Integer v) { this.maxPassengers = v; }
+    public Integer getMaxLuggage() { return maxLuggage; }
+    public void setMaxLuggage(Integer v) { this.maxLuggage = v; }
+    public Double getRoundTripPrice() { return roundTripPrice; }
+    public void setRoundTripPrice(Double v) { this.roundTripPrice = v; }
+    public Integer getTripMinutes() { return tripMinutes; }
+    public void setTripMinutes(Integer v) { this.tripMinutes = v; }
+    public Integer getWaitingMinutes() { return waitingMinutes; }
+    public void setWaitingMinutes(Integer v) { this.waitingMinutes = v; }
+
+    private Integer fleetSize;
+    private String category;
+    private String fuelType;
+    private Boolean airConditioning;
+    private Integer doors;
+    private Integer luggage;
+    private Integer mileageLimitKm;
+    private Double depositAmount;
+    private String insurance;
+    private Integer minimumRentalDays;
+    private Double oneWayFee;
+    public Integer getFleetSize() { return fleetSize; }
+    public void setFleetSize(Integer v) { this.fleetSize = v; }
+    public String getCategory() { return category; }
+    public void setCategory(String v) { this.category = v; }
+    public String getFuelType() { return fuelType; }
+    public void setFuelType(String v) { this.fuelType = v; }
+    public Boolean getAirConditioning() { return airConditioning; }
+    public void setAirConditioning(Boolean v) { this.airConditioning = v; }
+    public Integer getDoors() { return doors; }
+    public void setDoors(Integer v) { this.doors = v; }
+    public Integer getLuggage() { return luggage; }
+    public void setLuggage(Integer v) { this.luggage = v; }
+    public Integer getMileageLimitKm() { return mileageLimitKm; }
+    public void setMileageLimitKm(Integer v) { this.mileageLimitKm = v; }
+    public Double getDepositAmount() { return depositAmount; }
+    public void setDepositAmount(Double v) { this.depositAmount = v; }
+    public String getInsurance() { return insurance; }
+    public void setInsurance(String v) { this.insurance = v; }
+    public Integer getMinimumRentalDays() { return minimumRentalDays; }
+    public void setMinimumRentalDays(Integer v) { this.minimumRentalDays = v; }
+    public Double getOneWayFee() { return oneWayFee; }
+    public void setOneWayFee(Double v) { this.oneWayFee = v; }
+
     private Boolean allowsDifferentDropoff;
 
     private Integer minimumDriverAge;
@@ -313,11 +363,28 @@ public class OfferResponse {
             r.allowsDifferentDropoff = c.getAllowsDifferentDropoff();
             r.minimumDriverAge = c.getMinimumDriverAge();
             r.maximumDriverAge = c.getMaximumDriverAge();
+            r.fleetSize = c.getFleetSize();
+            r.category = c.getCategory();
+            r.fuelType = c.getFuelType();
+            r.airConditioning = c.getAirConditioning();
+            r.doors = c.getDoors();
+            r.luggage = c.getLuggage();
+            r.mileageLimitKm = c.getMileageLimitKm();
+            r.depositAmount = c.getDepositAmount();
+            r.insurance = c.getInsurance();
+            r.minimumRentalDays = c.getMinimumRentalDays();
+            r.oneWayFee = c.getOneWayFee();
         } else if (offer instanceof TaxiTransfer t) {
             r.type = OfferType.TAXI_TRANSFER;
             r.pickupLocation = t.getPickupLocation();
             r.dropoffLocation = t.getDropoffLocation();
             r.vehicleType = t.getVehicleType();
+            r.fleetSize = t.getFleetSize();
+            r.maxPassengers = t.getMaxPassengers();
+            r.maxLuggage = t.getMaxLuggage();
+            r.roundTripPrice = t.getRoundTripPrice();
+            r.tripMinutes = t.getTripMinutes();
+            r.waitingMinutes = t.getWaitingMinutes();
         } else if (offer instanceof Excursion e) {
             r.type = OfferType.EXCURSION;
             r.durationHours = e.getDurationHours();

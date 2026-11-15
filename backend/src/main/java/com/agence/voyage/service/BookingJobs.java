@@ -21,7 +21,7 @@ public class BookingJobs {
  }
  @Scheduled(fixedDelayString="${booking.jobs.completion-delay-ms:3600000}",initialDelayString="${booking.jobs.completion-delay-ms:3600000}")
  public void complete(){
-  for(Booking b:repository.findByStatusAndServiceEndAtBefore(BookingStatus.CONFIRMED,LocalDateTime.now(clock),PageRequest.of(0,properties.jobs().batchSize())))
+  for(Booking b:repository.findByStatusAndServiceEndAtBefore(BookingStatus.CONFIRMED,LocalDateTime.now(clock.withZone(BookingPricing.CASABLANCA_ZONE)),PageRequest.of(0,properties.jobs().batchSize())))
    try{service.complete(b.getId());}catch(Exception e){log.error("booking_completion_failed bookingId={}",b.getId(),e);}
  }
 }

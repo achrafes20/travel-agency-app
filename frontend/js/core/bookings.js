@@ -26,6 +26,17 @@ const BookingsUI = (() => {
   const isFlightSupplier = role => role === "SUPPLIER" && ((window.AtlasSupplierCategory || window.Auth?.getUser?.()?.supplierCategory) === "FLIGHT");
   /** Réservation de vol (libellés « passagers enregistrés » au lieu de « client arrivé »). */
   const isFlightBooking = b => (b.items || []).some(i => i.offerType === "FLIGHT") || (b.offerTypes || []).includes("FLIGHT");
+  const isTaxiSupplier = role => role === "SUPPLIER" && ((window.AtlasSupplierCategory || window.Auth?.getUser?.()?.supplierCategory) === "TAXI_TRANSFER");
+  const isTaxiBooking = b => (b.items || []).some(i => i.offerType === "TAXI_TRANSFER") || (b.offerTypes || []).includes("TAXI_TRANSFER");
+  /** Critères d'une ligne de transfert : trajet, aller-retour, passagers, vol. */
+  const transferOf = i => { try { const c = JSON.parse(i.travelCriteria || "{}"); return { from: c.taxiFrom || "", to: c.taxiTo || "", round: c.taxiTrip === "round", back: c.taxiReturn || "", passengers: Number(c.taxiPassengers || c.passengers) || 1, flight: c.flightNumber || "" }; } catch { return {}; } };
+  const isCarSupplier = role => role === "SUPPLIER" && ((window.AtlasSupplierCategory || window.Auth?.getUser?.()?.supplierCategory) === "CAR");
+  const isCarBooking = b => (b.items || []).some(i => i.offerType === "CAR") || (b.offerTypes || []).includes("CAR");
+  /** Critères d'une ligne de location : lieux et conducteur. */
+  const rentalOf = i => { try { const c = JSON.parse(i.travelCriteria || "{}"); return { pickup: c.pickup || c.pickupLocation || "", dropoff: c.dropoff || c.dropoffLocation || "", driverName: c.driverName || "", driverAge: /^[0-9]{2}$/.test(String(c.driverAge || "")) ? c.driverAge : "" }; } catch { return {}; } };
+  const rentalDaysOf = (a, b) => { const ms = new Date(b) - new Date(a); return ms > 0 ? Math.max(1, Math.ceil(ms / 86400000)) : 1; };
+  /** Location remise, non restituée, heure de retour dépassée. */
+  const isLateReturn = (checkedInAt, returnedAt, returnAt, status) => !!checkedInAt && !returnedAt && !!returnAt && new Date(returnAt) < new Date() && !["CANCELLED", "EXPIRED"].includes(status);
   const isHotelSupplier = role => role === "SUPPLIER" && ((window.AtlasSupplierCategory || window.Auth?.getUser?.()?.supplierCategory) === "HOTEL");
   const isoDay = (offset = 0) => { const d = new Date(); d.setDate(d.getDate() + offset); return d.toISOString().slice(0, 10); };
   const loading = root => { root.innerHTML = '<div class="bk-loading" role="status" aria-live="polite"><div></div><div></div><p>Chargement des réservations…</p></div>'; };
@@ -47,7 +58,7 @@ const BookingsUI = (() => {
   }
   /* Fiche de réservation fournisseur : document A4 autonome (bandeau Atlas Voyage, établissement, client, séjour, montants, signatures). */
   const ASSET_ROOT = new URL("../../", document.currentScript ? document.currentScript.src : location.href);
-  const SHEET_CSS = '@page{size:A4;margin:0}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}html{color-scheme:light;background:#fff}'
+  const SHEET_CSS = 'table.state td{height:30px;border:1px solid #d6dce8}table.state td:first-child{width:70px}@page{size:A4;margin:0}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}html{color-scheme:light;background:#fff}'
     + 'body{background:#fff;font:11.5px/1.5 "Segoe UI",Arial,sans-serif;color:#0f1b3d;margin:0}.page{min-height:297mm;display:flex;flex-direction:column}'
     + '.band{background:#0b2e6b;color:#fff;padding:22px 34px 20px;display:flex;justify-content:space-between;align-items:center;gap:24px;border-bottom:4px solid #ffbd00}'
     + '.band img{height:62px;display:block;margin-left:-8px}.band .doc{text-align:right}.band h2{margin:0;font-size:19px;letter-spacing:1.5px}.band .ref{color:#ffbd00;font-size:15px;font-weight:700;margin-top:2px}.band .muted{color:#c7d4ec}'
@@ -72,7 +83,22 @@ const BookingsUI = (() => {
     const legal = [profile.legalForm, profile.registrationNumber && "RC " + profile.registrationNumber, profile.ice && "ICE " + profile.ice, profile.taxId && "IF " + profile.taxId].filter(Boolean).join(" · ");
     const address = [profile.address, profile.city?.name].filter(Boolean).join(", ");
     const hotel = b.items.some(i => i.checkInDate);
+    const car = isCarBooking(b), transfer = isTaxiBooking(b) && !car;
     const rows = b.items.map(i => {
+      if (i.offerType === "TAXI_TRANSFER") {
+        const t = transferOf(i);
+        return "<tr><td><strong>" + esc(i.title) + "</strong><div class='muted small'>" + esc(t.from || "?") + " → " + esc(t.to || "?") + "</div><div class='small'>" + plural(t.passengers, "passager") + " · " + plural(i.quantity, "véhicule") + (t.flight ? " · Vol " + esc(t.flight) : "") + "</div></td>"
+          + "<td><div><span class='muted small'>" + (t.round ? "Aller" : "Prise en charge") + "</span> " + date(i.serviceStartAt) + "</div>" + (t.round && t.back ? "<div><span class='muted small'>Retour</span> " + date(t.back) + "</div>" : "") + "</td>"
+          + "<td class='r'>" + money(i.unitPrice) + "<div class='muted small'>/ véhicule" + (t.round ? " (aller-retour)" : "") + "</div></td><td class='r'><strong>" + money(i.lineTotal) + "</strong></td></tr>";
+      }
+      if (i.offerType === "CAR") {
+        const r = rentalOf(i), days = rentalDaysOf(i.serviceStartAt, i.serviceEndAt);
+        return "<tr><td><strong>" + esc(i.title) + "</strong><div class='muted small'>" + plural(i.quantity, "véhicule") + " · " + plural(days, "jour") + "</div>"
+          + (r.driverName ? "<div class='small'>Conducteur : " + esc(r.driverName) + (r.driverAge ? " (" + r.driverAge + " ans)" : "") + "</div>" : "") + "</td>"
+          + "<td><div><span class='muted small'>Prise en charge</span> " + date(i.serviceStartAt) + "</div>" + (r.pickup ? "<div class='muted small'>" + esc(r.pickup) + "</div>" : "")
+          + "<div><span class='muted small'>Restitution</span> " + date(i.serviceEndAt) + "</div>" + (r.dropoff ? "<div class='muted small'>" + esc(r.dropoff) + "</div>" : "") + "</td>"
+          + "<td class='r'>" + money(Number(i.lineTotal) / Math.max(1, days * (i.quantity || 1))) + "<div class='muted small'>/ véhicule / jour</div></td><td class='r'><strong>" + money(i.lineTotal) + "</strong></td></tr>";
+      }
       const perNight = i.checkInDate && i.nights && i.rooms ? Number(i.lineTotal) / (i.nights * i.rooms) : null;
       const what = i.checkInDate
         ? "<strong>" + esc(i.title) + "</strong><div class='muted small'>" + plural(i.rooms, "chambre") + " · " + guests(i.adults, i.children) + "</div>"
@@ -87,22 +113,23 @@ const BookingsUI = (() => {
     const active = !["CANCELLED", "EXPIRED"].includes(b.status);
     const unpaid = active && !["PAID", "REFUNDED", "PARTIALLY_REFUNDED"].includes(b.paymentStatus);
     const supplierLogo = profile.logoUrl ? "<img src='" + esc(absolute(profile.logoUrl)) + "' alt=''>" : "";
-    const html = "<!doctype html><html lang='fr'><head><meta charset='utf-8'><title>" + (hotel ? "Bon de séjour " : "Bon de réservation ") + esc(b.reference) + "</title><style>" + SHEET_CSS + "</style></head><body><div class='page'>"
+    const html = "<!doctype html><html lang='fr'><head><meta charset='utf-8'><title>" + (transfer ? "Bon de transfert " : car ? "Contrat de location " : hotel ? "Bon de séjour " : "Bon de réservation ") + esc(b.reference) + "</title><style>" + SHEET_CSS + "</style></head><body><div class='page'>"
       + "<div class='band'><img src='" + esc(new URL("images/logo.png", ASSET_ROOT).href) + "' alt='Atlas Voyage'>"
-      + "<div class='doc'><h2>" + (hotel ? "BON DE SÉJOUR" : "BON DE RÉSERVATION") + "</h2><div class='ref'>" + esc(b.reference) + "</div><div class='muted small'>Réservée le " + clockDate(b.createdAt) + "</div><span class='pill " + esc(b.status) + "'>" + esc(labels[b.status] || b.status) + "</span></div></div>"
+      + "<div class='doc'><h2>" + (transfer ? "BON DE TRANSFERT" : car ? "CONTRAT DE LOCATION" : hotel ? "BON DE SÉJOUR" : "BON DE RÉSERVATION") + "</h2><div class='ref'>" + esc(b.reference) + "</div><div class='muted small'>Réservée le " + clockDate(b.createdAt) + "</div><span class='pill " + esc(b.status) + "'>" + esc(labels[b.status] || b.status) + "</span></div></div>"
       + "<div class='body'><div class='parties'>"
-      + "<div class='box'><h3>Établissement</h3><div class='est'>" + supplierLogo + "<div><strong>" + esc(company) + "</strong>"
+      + "<div class='box'><h3>" + (car ? "Loueur" : transfer ? "Transporteur" : "Établissement") + "</h3><div class='est'>" + supplierLogo + "<div><strong>" + esc(company) + "</strong>"
       + (address ? "<div>" + esc(address) + "</div>" : "") + (profile.contactPhone || user.phone ? "<div>Tél. " + esc(profile.contactPhone || user.phone) + "</div>" : "") + (user.email ? "<div>" + esc(user.email) + "</div>" : "")
       + (legal ? "<div class='muted small'>" + esc(legal) + "</div>" : "") + "</div></div></div>"
       + "<div class='box'><h3>Client</h3><strong>" + esc(b.clientName) + "</strong>" + (b.clientEmail ? "<div>" + esc(b.clientEmail) + "</div>" : "") + (b.contactPhone ? "<div>Tél. " + esc(b.contactPhone) + "</div>" : "") + "</div>"
       + "<div class='box'><h3>Règlement</h3><strong>" + esc(PAY_METHOD[b.paymentMethod] || b.paymentMethod || "—") + "</strong><div>" + esc(PAY_LABELS[b.paymentStatus] || labels[b.paymentStatus] || b.paymentStatus || "—") + "</div>" + (b.confirmedAt ? "<div class='muted small'>Confirmée le " + clockDate(b.confirmedAt) + "</div>" : "") + "</div></div>"
-      + "<h4>" + (hotel ? "Détail du séjour" : "Détail de la réservation") + "</h4>"
-      + "<table><thead><tr><th>" + (hotel ? "Hébergement" : "Prestation") + "</th><th>" + (hotel ? "Séjour" : "Dates") + "</th><th class='r'>Tarif</th><th class='r'>Montant TTC</th></tr></thead><tbody>" + rows + "</tbody></table>"
-      + "<div class='sum'><div>" + (unpaid && b.paymentMethod === "PAY_ON_ARRIVAL" ? "<div class='due'>Montant à encaisser à l’arrivée : " + money(b.total) + "</div>" : "")
+      + "<h4>" + (transfer ? "Détail du transfert" : car ? "Détail de la location" : hotel ? "Détail du séjour" : "Détail de la réservation") + "</h4>"
+      + "<table><thead><tr><th>" + (transfer ? "Trajet" : car ? "Véhicule" : hotel ? "Hébergement" : "Prestation") + "</th><th>" + (transfer ? "Horaires" : car ? "Prise en charge · restitution" : hotel ? "Séjour" : "Dates") + "</th><th class='r'>Tarif</th><th class='r'>Montant TTC</th></tr></thead><tbody>" + rows + "</tbody></table>"
+      + "<div class='sum'><div>" + (unpaid && b.paymentMethod === "PAY_ON_ARRIVAL" ? "<div class='due'>Montant à encaisser " + (car || transfer ? "à la prise en charge" : "à l’arrivée") + " : " + money(b.total) + "</div>" : "")
       + (b.notes ? "<div class='note'><strong>Demande du client :</strong> " + esc(b.notes) + "</div>" : "")
       + (b.cancellationReason ? "<div class='note'><strong>Motif d’annulation :</strong> " + esc(b.cancellationReason) + "</div>" : "") + "</div>"
       + "<div class='totals'><p><span>Sous-total TTC</span><span>" + money(b.subtotal) + "</span></p>" + (Number(b.discount) > 0 ? "<p><span>Remise " + esc(b.promoCode || "") + "</span><span>− " + money(b.discount) + "</span></p>" : "") + "<p class='grand'><span>Total TTC</span><span>" + money(b.total) + "</span></p></div></div>"
-      + "<div class='sign'><div>Visa du client</div><div>Cachet et signature de l’établissement</div></div></div>"
+      + (car ? "<h4>État du véhicule</h4><table class='state'><thead><tr><th></th><th>Kilométrage</th><th>Carburant</th><th>Observations (rayures, dégâts…)</th></tr></thead><tbody><tr><td><strong>Départ</strong></td><td></td><td></td><td></td></tr><tr><td><strong>Retour</strong></td><td></td><td></td><td></td></tr></tbody></table>" : "")
+      + "<div class='sign'><div>" + (car ? "Signature du conducteur" : "Visa du client") + "</div><div>" + (transfer ? "Nom et signature du chauffeur" : "Cachet et signature " + (car ? "du loueur" : "de l’établissement")) + "</div></div></div>"
       + "<footer><span>Atlas Voyage · document émis pour " + esc(company) + " · montants en MAD, TTC.</span><span>Édité le " + new Date().toLocaleString("fr-FR", { dateStyle: "medium", timeStyle: "short" }) + "</span></footer></div></body></html>";
     const frame = document.createElement("iframe"); frame.style.cssText = "position:fixed;width:0;height:0;border:0;right:0;bottom:0"; document.body.append(frame);
     frame.contentDocument.open(); frame.contentDocument.write(html); frame.contentDocument.close();
@@ -112,7 +139,9 @@ const BookingsUI = (() => {
     if (images.length) { let left = images.length; images.forEach(img => img.onload = img.onerror = () => { if (--left === 0) go(); }); setTimeout(go, 3000); } else setTimeout(go, 150);
   }
   function actions(booking, role) {
-    return `${booking.canCheckIn ? `<button class="bk-button" data-bk-action="check-in">${window.AtlasIcons ? AtlasIcons.html("circle-check") : ""}${isFlightBooking(booking) ? "Passagers enregistrés" : "Client arrivé"}</button>` : ""}
+    const car = isCarBooking(booking);
+    return `${booking.canCheckIn ? `<button class="bk-button" data-bk-action="check-in">${window.AtlasIcons ? AtlasIcons.html(car ? "car" : "circle-check") : ""}${car ? "Véhicule remis" : isTaxiBooking(booking) ? "Client pris en charge" : isFlightBooking(booking) ? "Passagers enregistrés" : "Client arrivé"}</button>` : ""}
+      ${booking.canReturn ? `<button class="bk-button bk-success" data-bk-action="vehicle-returned">${window.AtlasIcons ? AtlasIcons.html("rotate-ccw") : ""}${car ? "Véhicule restitué" : "Retour effectué"}</button>` : ""}
       ${booking.canCollect ? `<button class="bk-button bk-success" data-bk-action="collect">${window.AtlasIcons ? AtlasIcons.html("banknote") : ""}Encaisser ${money(booking.total)}</button>` : ""}
       ${booking.canMarkNoShow ? `<button class="bk-button bk-danger" data-bk-action="no-show">${window.AtlasIcons ? AtlasIcons.html("user-x") : ""}${isFlightBooking(booking) ? "Passagers non présentés" : "Non présenté"}</button>` : ""}
       ${booking.voucherAvailable ? '<button class="bk-button" data-bk-action="voucher">Télécharger le voucher PDF</button>' : ""}
@@ -122,12 +151,14 @@ const BookingsUI = (() => {
   }
   function detailHtml(b, role) {
     return `<article class="bk-detail"><header><div><small>RÉSERVATION</small><h2>${esc(b.reference)}</h2><p>${esc(b.clientName)}${b.clientEmail && !lean(role) ? " · " + esc(b.clientEmail) : ""}</p></div>${badge(b.status)}</header>
-${b.checkedInAt ? `<p class="bk-arrival bk-arrival--in">${window.AtlasIcons ? AtlasIcons.html("circle-check") : ""}${isFlightBooking(b) ? "Passagers enregistrés" : "Client arrivé"} le ${clockDate(b.checkedInAt)}</p>` : ""}${b.noShowAt ? `<p class="bk-arrival bk-arrival--noshow">${window.AtlasIcons ? AtlasIcons.html("user-x") : ""}${isFlightBooking(b) ? "Passagers non présentés" : "Client non présenté"}, déclaré le ${clockDate(b.noShowAt)} : ${isFlightBooking(b) ? "les sièges ont été remis en vente" : "les nuits ont été remises en vente"}.</p>` : ""}
+${b.checkedInAt ? `<p class="bk-arrival bk-arrival--in">${window.AtlasIcons ? AtlasIcons.html("circle-check") : ""}${isCarBooking(b) ? "Véhicule remis" : isTaxiBooking(b) ? "Client pris en charge" : isFlightBooking(b) ? "Passagers enregistrés" : "Client arrivé"} le ${clockDate(b.checkedInAt)}</p>` : ""}${isCarBooking(b) && isLateReturn(b.checkedInAt, b.returnedAt, b.serviceEndAt, b.status) ? `<p class="bk-arrival bk-arrival--noshow">${window.AtlasIcons ? AtlasIcons.html("clock") : ""}Retour en retard : le véhicule devait être restitué le ${clockDate(b.serviceEndAt)}.</p>` : ""}${b.returnedAt ? `<p class="bk-arrival bk-arrival--in">${window.AtlasIcons ? AtlasIcons.html("rotate-ccw") : ""}${isCarBooking(b) ? "Véhicule restitué" : "Trajet retour effectué"} le ${clockDate(b.returnedAt)}</p>` : ""}${b.noShowAt ? `<p class="bk-arrival bk-arrival--noshow">${window.AtlasIcons ? AtlasIcons.html("user-x") : ""}${isFlightBooking(b) ? "Passagers non présentés" : "Client non présenté"}, déclaré le ${clockDate(b.noShowAt)} : ${isFlightBooking(b) ? "les sièges ont été remis en vente" : isCarBooking(b) ? "les jours de location ont été remis en vente" : isTaxiBooking(b) ? "le véhicule a été libéré" : "les nuits ont été remises en vente"}.</p>` : ""}
 ${role === "CLIENT" && b.scheduleChangedAt && ["PENDING", "CONFIRMED"].includes(b.status) ? `<div class="bk-schedule-change" role="alert"><strong>${window.AtlasIcons ? AtlasIcons.html("clock") : ""}Votre vol a changé d’horaire</strong><p>Nouveau départ : <strong>${date(b.serviceStartAt)}</strong>. Acceptez ce nouvel horaire ou annulez sans frais.</p><div class="bk-actions"><button class="bk-button" data-bk-action="accept-change">Accepter le nouvel horaire</button><button class="bk-button bk-danger" data-bk-action="cancel">Annuler sans frais</button></div></div>` : ""}
-      <ol class="bk-timeline"><li>Créée<small>${clockDate(b.createdAt)}</small></li>${b.confirmedAt ? `<li>Confirmée<small>${clockDate(b.confirmedAt)}</small></li>` : ""}${b.checkedInAt ? `<li>Arrivée<small>${clockDate(b.checkedInAt)}</small></li>` : ""}${["CANCELLED", "EXPIRED", "COMPLETED"].includes(b.status) ? `<li>${esc(labels[b.status])}<small>${b.cancelledAt ? clockDate(b.cancelledAt) : b.status === "EXPIRED" ? clockDate(b.expiresAt) : date(b.serviceEndAt)}</small></li>` : ""}</ol>
+      <ol class="bk-timeline"><li>Créée<small>${clockDate(b.createdAt)}</small></li>${b.confirmedAt ? `<li>Confirmée<small>${clockDate(b.confirmedAt)}</small></li>` : ""}${b.checkedInAt ? `<li>${isCarBooking(b) ? "Véhicule remis" : isTaxiBooking(b) ? "Prise en charge" : "Arrivée"}<small>${clockDate(b.checkedInAt)}</small></li>` : ""}${b.returnedAt ? `<li>${isCarBooking(b) ? "Véhicule restitué" : "Retour effectué"}<small>${clockDate(b.returnedAt)}</small></li>` : ""}${["CANCELLED", "EXPIRED", "COMPLETED"].includes(b.status) ? `<li>${esc(labels[b.status])}<small>${b.cancelledAt ? clockDate(b.cancelledAt) : b.status === "EXPIRED" ? clockDate(b.expiresAt) : date(b.serviceEndAt)}</small></li>` : ""}</ol>
       ${(b.contactPhone || b.notes) && role !== "CLIENT" ? `<div class="bk-contact">${b.contactPhone ? `<p><span>Téléphone du client</span><a href="tel:${esc(b.contactPhone)}">${esc(b.contactPhone)}</a></p>` : ""}${b.notes ? `<p><span>Note du client</span><q>${esc(b.notes)}</q></p>` : ""}</div>` : ""}
       <div class="bk-items">${b.items.map(i => `<section class="bk-item ${i.parentItemId ? "bk-child" : ""}"><div>${role !== "SUPPLIER" && i.offerType ? typeChip(i.offerType) : ""}<h3>${esc(i.title)}</h3>${i.checkInDate
         ? `<p class="bk-stay"><span>Arrivée <strong>${day(i.checkInDate)}</strong></span><span>Départ <strong>${day(i.checkOutDate)}</strong></span></p><small>${plural(i.nights, "nuit")} · ${plural(i.rooms, "chambre")} · ${guests(i.adults, i.children)}${i.roomTypeName && !String(i.title || "").includes(i.roomTypeName) ? " · " + esc(i.roomTypeName) : ""}</small>`
+        : i.offerType === "TAXI_TRANSFER" ? (() => { const t = transferOf(i); return `<p class="bk-stay"><span>${t.round ? "Aller" : "Prise en charge"} <strong>${date(i.serviceStartAt)}</strong></span>${t.round && t.back ? `<span>Retour <strong>${date(t.back)}</strong></span>` : ""}</p><small>${t.from || t.to ? esc(t.from || "?") + " → " + esc(t.to || "?") + " · " : ""}${plural(t.passengers, "passager")} · ${plural(i.quantity, "véhicule")}${t.flight ? " · Vol " + esc(t.flight) : ""}${i.parentItemId ? " · Prestation incluse dans le bundle" : ""}</small>`; })()
+        : i.offerType === "CAR" ? (() => { const r = rentalOf(i); return `<p class="bk-stay"><span>Prise en charge <strong>${date(i.serviceStartAt)}</strong>${r.pickup ? ` · ${esc(r.pickup)}` : ""}</span><span>Restitution <strong>${date(i.serviceEndAt)}</strong>${r.dropoff ? ` · ${esc(r.dropoff)}` : ""}</span></p><small>${plural(i.quantity, "véhicule")} · ${plural(rentalDaysOf(i.serviceStartAt, i.serviceEndAt), "jour")}${r.driverName ? " · Conducteur : " + esc(r.driverName) : ""}${r.driverAge ? " (" + r.driverAge + " ans)" : ""}${i.parentItemId ? " · Prestation incluse dans le bundle" : ""}</small>`; })()
         : `<p>${date(i.serviceStartAt)} → ${date(i.serviceEndAt)}</p><small>${i.offerType === "FLIGHT" ? plural(i.quantity, "passager") : i.offerType === "EXCURSION" ? plural(i.quantity, "participant") : "Quantité : " + i.quantity}${i.parentItemId ? " · Prestation incluse dans le bundle" : ""}</small>${passengerNames(i).length ? `<p class="bk-passengers"><span>Passagers</span>${passengerNames(i).map(n => esc(n)).join(" · ")}</p>` : ""}`}</div><strong>${money(i.lineTotal)}</strong></section>`).join("")}</div>
       <div class="bk-totals"><p><span>Sous-total TTC</span><strong>${money(b.subtotal)}</strong></p>${Number(b.discount) > 0 ? `<p><span>Remise ${esc(b.promoCode || "")}</span><strong>− ${money(b.discount)}</strong></p>` : ""}<p class="bk-total"><span>Total TTC</span><strong>${money(b.total)}</strong></p></div>
       ${role === "CLIENT" && ["PENDING", "CONFIRMED"].includes(b.status) ? `<p class="bk-note">${b.scheduleChangedAt ? "Annulation sans frais possible jusqu’au départ (changement d’horaire)." : b.cancellationHours < 0 ? "Réservation non annulable (conditions de l’offre)." : `Annulation gratuite jusqu’à ${b.cancellationHours} h avant le début du service.`}</p>` : ""}
@@ -162,6 +193,30 @@ ${role === "CLIENT" && b.scheduleChangedAt && ["PENDING", "CONFIRMED"].includes(
   }
   /** Actions de l’établissement sur une réservation (avec confirmation) ; réutilisées par la page Réception. */
   async function arrivalAction(b, action, reload) {
+    if (action === "check-in" && isCarBooking(b)) {
+      if (await confirmAction({ title: "Remettre le véhicule ?", text: `Le véhicule de la réservation <strong>${esc(b.reference)}</strong> est remis à ${esc(b.clientName)}. Vérifiez le permis du conducteur et l’état du véhicule.`, confirm: "Confirmer la remise" })) {
+        await api.post("/api/bookings/" + b.id + "/check-in", {}); notify("Remise du véhicule enregistrée"); reload();
+      }
+      return;
+    }
+    if (action === "check-in" && isTaxiBooking(b)) {
+      if (await confirmAction({ title: "Client pris en charge ?", text: `Le chauffeur a pris en charge ${esc(b.clientName)} pour la réservation <strong>${esc(b.reference)}</strong>.`, confirm: "Confirmer la prise en charge" })) {
+        await api.post("/api/bookings/" + b.id + "/check-in", {}); notify("Prise en charge enregistrée"); reload();
+      }
+      return;
+    }
+    if (action === "vehicle-returned" && isTaxiBooking(b) && !isCarBooking(b)) {
+      if (await confirmAction({ title: "Trajet retour effectué ?", text: `Le trajet retour de la réservation <strong>${esc(b.reference)}</strong> a été assuré pour ${esc(b.clientName)}.`, confirm: "Confirmer le retour" })) {
+        await api.post("/api/bookings/" + b.id + "/vehicle-returned", {}); notify("Trajet retour enregistré"); reload();
+      }
+      return;
+    }
+    if (action === "vehicle-returned") {
+      if (await confirmAction({ title: "Enregistrer la restitution ?", text: `Le véhicule de la réservation <strong>${esc(b.reference)}</strong> a été rendu par ${esc(b.clientName)}.`, confirm: "Confirmer la restitution" })) {
+        await api.post("/api/bookings/" + b.id + "/vehicle-returned", {}); notify("Restitution du véhicule enregistrée"); reload();
+      }
+      return;
+    }
     if (action === "check-in") {
       const flight = isFlightBooking(b);
       if (await confirmAction(flight
@@ -172,8 +227,8 @@ ${role === "CLIENT" && b.scheduleChangedAt && ["PENDING", "CONFIRMED"].includes(
     }
     if (action === "no-show") {
       const flightNoShow = isFlightBooking(b);
-      if (await confirmAction({ title: flightNoShow ? "Déclarer les passagers non présentés ?" : "Déclarer le client non présenté ?", text: `La réservation <strong>${esc(b.reference)}</strong> sera annulée et ${flightNoShow ? "ses sièges remis en vente" : "ses nuits remises en vente"}. Cette action est définitive.`, confirm: "Déclarer non présenté", danger: true })) {
-        await api.post("/api/bookings/" + b.id + "/no-show", {}); notify(flightNoShow ? "Passagers déclarés non présentés, sièges remis en vente" : "Client déclaré non présenté, nuits remises en vente"); reload();
+      if (await confirmAction({ title: flightNoShow ? "Déclarer les passagers non présentés ?" : "Déclarer le client non présenté ?", text: `La réservation <strong>${esc(b.reference)}</strong> sera annulée et ${flightNoShow ? "ses sièges remis en vente" : isCarBooking(b) ? "le véhicule remis en location" : isTaxiBooking(b) ? "le véhicule libéré" : "ses nuits remises en vente"}. Cette action est définitive.`, confirm: "Déclarer non présenté", danger: true })) {
+        await api.post("/api/bookings/" + b.id + "/no-show", {}); notify(flightNoShow ? "Passagers déclarés non présentés, sièges remis en vente" : isCarBooking(b) ? "Client déclaré non présenté, véhicule remis en location" : "Client déclaré non présenté, nuits remises en vente"); reload();
       }
     }
     if (action === "collect") {
@@ -194,7 +249,7 @@ ${role === "CLIENT" && b.scheduleChangedAt && ["PENDING", "CONFIRMED"].includes(
         if (action === "voucher") await download(b.id, b.reference);
         if (action === "confirm") { await api.post("/api/bookings/" + b.id + "/confirm", {}); notify("Réservation confirmée"); reload(); }
         if (action === "print") await printSheet(b);
-        if (["check-in", "no-show", "collect"].includes(action)) await arrivalAction(b, action, reload);
+        if (["check-in", "no-show", "collect", "vehicle-returned"].includes(action)) await arrivalAction(b, action, reload);
         if (action === "accept-change") { await api.post("/api/bookings/" + b.id + "/accept-schedule-change", {}); notify("Nouvel horaire accepté"); reload(); }
       } catch (err) { feedback.textContent = err.message; }
       finally { button.disabled = false; }
@@ -227,10 +282,15 @@ ${role === "CLIENT" && b.scheduleChangedAt && ["PENDING", "CONFIRMED"].includes(
         ? '<label>Arrivée du<input type="date" name="arrivalFrom"></label><label>au<input type="date" name="arrivalTo"></label><label>Chambre<select name="roomTypeId"><option value="">Toutes</option></select></label>'
         : isFlightSupplier(role)
         ? '<label>Départ du<input type="date" name="arrivalFrom"></label><label>au<input type="date" name="arrivalTo"></label><label>Vol<select name="offerId"><option value="">Tous les vols</option></select></label>'
+        : isTaxiSupplier(role)
+        ? '<label>Courses du<input type="date" name="rideFrom"></label><label>au<input type="date" name="rideTo"></label><label>Transfert<select name="offerId"><option value="">Tous les transferts</option></select></label>'
+        : isCarSupplier(role)
+        ? '<label>Prise en charge du<input type="date" name="arrivalFrom"></label><label>au<input type="date" name="arrivalTo"></label><label>Retour du<input type="date" name="departureFrom"></label><label>au<input type="date" name="departureTo"></label><label>Véhicule<select name="offerId"><option value="">Tous les véhicules</option></select></label>'
         : '<label>Réservée du<input type="date" name="from"></label><label>au<input type="date" name="to"></label>'}
       ${staff ? '<label>Paiement<select name="paymentStatus"><option value="">Tous</option><option value="PENDING">En attente</option><option value="PAID">Payé</option><option value="FAILED">Échec</option><option value="PROCESSING">En cours</option><option value="CANCELLED">Paiement annulé</option><option value="PARTIALLY_REFUNDED">Partiellement remboursé</option><option value="REFUNDED">Remboursé</option></select></label>' + (role === "AGENT" || role === "ADMIN" ? "" : '<label>Client (nom ou email)<input name="client"></label>') + '<label>Fournisseur<select name="supplierId"><option value="">Tous</option></select></label>' : ""}
       ${lean(role) ? "" : '<label>Tri<select name="sort"><option value="createdAt,desc">Plus récentes</option><option value="createdAt,asc">Plus anciennes</option><option value="serviceStartAt,asc">Date du service</option><option value="reference,asc">Référence</option></select></label>'}<div class="bk-filter-actions"><button class="bk-button">${window.AtlasIcons ? AtlasIcons.html("search") : ""}Rechercher</button><button type="reset" class="bk-button bk-secondary">${window.AtlasIcons ? AtlasIcons.html("rotate-ccw") : ""}Réinitialiser</button></div></form>
-      ${isHotelSupplier(role) || isFlightSupplier(role) ? '<div class="bk-quick" role="group" aria-label="Départs"><span>' + (isFlightSupplier(role) ? "Départs" : "Arrivées") + ' :</span><button type="button" data-bk-arrivals="0">Aujourd’hui</button><button type="button" data-bk-arrivals="1">Demain</button><button type="button" data-bk-arrivals="7">7 prochains jours</button></div>' : ""}
+      ${isTaxiSupplier(role) ? '<div class="bk-quick" role="group" aria-label="Courses"><span>Courses (aller ou retour) :</span><button type="button" data-bk-rides="0">Aujourd’hui</button><button type="button" data-bk-rides="1">Demain</button><button type="button" data-bk-rides="7">7 prochains jours</button></div>' : ""}
+      ${isHotelSupplier(role) || isFlightSupplier(role) || isCarSupplier(role) ? '<div class="bk-quick" role="group" aria-label="Départs"><span>' + (isFlightSupplier(role) ? "Départs" : isCarSupplier(role) || isTaxiSupplier(role) ? "Prises en charge" : "Arrivées") + ' :</span><button type="button" data-bk-arrivals="0">Aujourd’hui</button><button type="button" data-bk-arrivals="1">Demain</button><button type="button" data-bk-arrivals="7">7 prochains jours</button>' + (isCarSupplier(role) ? '<span>Retours :</span><button type="button" data-bk-returns="0">Aujourd’hui</button><button type="button" data-bk-returns="1">Demain</button>' : "") + '</div>' : ""}
       <div class="bk-results" aria-live="polite"></div>`;
     const form = root.querySelector("form"), results = root.querySelector(".bk-results");
     async function load() {
@@ -242,19 +302,29 @@ ${role === "CLIENT" && b.scheduleChangedAt && ["PENDING", "CONFIRMED"].includes(
         if (!page.content.length) { const spec = role === "SUPPLIER" && window.AtlasProfile ? AtlasProfile.SPECIALTIES[window.AtlasSupplierCategory || Auth.getUser()?.supplierCategory] : null;
           const filtered = [...new FormData(form)].some(([k, v]) => v && k !== "sort");
           results.innerHTML = `<div class="bk-empty"><span aria-hidden="true">${window.AtlasIcons ? AtlasIcons.html(spec?.icon || "calendar") : ""}</span><h3>Aucune réservation</h3><p>${filtered ? "Aucune réservation ne correspond à ces critères." : role === "SUPPLIER" ? "Les réservations de vos clients apparaîtront ici." : "Aucune réservation pour le moment."}</p></div>`; return; }
-        const hotel = isHotelSupplier(role), flight = isFlightSupplier(role), showType = role !== "SUPPLIER";
+        const hotel = isHotelSupplier(role), flight = isFlightSupplier(role), car = isCarSupplier(role), taxi = isTaxiSupplier(role), showType = role !== "SUPPLIER";
         const when = v => v ? new Date(v).toLocaleString("fr-FR", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "—";
-        const head = flight
+        const head = taxi
+          ? "<th>Référence</th><th>Client</th><th>Trajet</th><th>Prise en charge</th><th>Passagers</th><th>Total TTC</th><th>Statut · paiement</th><th>Détail</th>"
+          : car
+          ? "<th>Référence</th><th>Client</th><th>Véhicule</th><th>Prise en charge</th><th>Restitution</th><th>Total TTC</th><th>Statut · paiement</th><th>Détail</th>"
+          : flight
           ? "<th>Référence</th><th>Client</th><th>Vol</th><th>Départ</th><th>Passagers</th><th>Total TTC</th><th>Statut · paiement</th><th>Détail</th>"
           : hotel
           ? "<th>Référence</th><th>Client</th><th>Chambre</th><th>Séjour</th><th>Total TTC</th><th>Statut · paiement</th><th>Détail</th>"
           : `<th>Référence</th>${role === "CLIENT" ? "" : "<th>Client</th>"}${showType ? "<th>Prestation</th>" : ""}<th>Service</th><th>Total TTC</th><th>Statut · paiement</th><th>Détail</th>`;
-        const middle = b => flight
+        const middle = b => taxi
+          ? (() => { const t = b.transfer; if (!t) return `<td>—</td><td>${date(b.serviceStartAt)}</td><td>—</td>`;
+              return `<td class="bk-wrap-cell"><strong>${esc(t.from || "?")} → ${esc(t.to || "?")}</strong><small>${t.roundTrip ? "Aller-retour" : "Aller simple"} · ${esc(t.title)}</small></td><td class="whitespace-nowrap"><strong>${when(t.pickupAt)}</strong>${t.returnAt ? `<small>Retour ${when(t.returnAt)}</small>` : ""}</td><td><strong>${plural(t.passengers, "passager")}</strong><small>${plural(t.vehicles, "véhicule")}${t.flightNumber ? " · Vol " + esc(t.flightNumber) : ""}</small></td>`; })()
+          : car
+          ? (() => { const r = b.rental; if (!r) return `<td>—</td><td>${date(b.serviceStartAt)}</td><td>${date(b.serviceEndAt)}</td>`;
+              return `<td class="bk-wrap-cell"><strong>${esc(r.title)}</strong><small>${plural(r.vehicles, "véhicule")} · ${plural(r.days, "jour")}${r.driverName ? " · " + esc(r.driverName) : ""}${r.driverAge ? " (" + r.driverAge + " ans)" : ""}</small></td><td class="whitespace-nowrap"><strong>${when(r.pickupAt)}</strong><small>${esc(r.pickup || "")}</small></td><td class="whitespace-nowrap"><strong>${when(r.returnAt)}</strong><small>${esc(r.dropoff || "")}</small></td>`; })()
+          : flight
           ? `<td>${b.flight ? `<strong>${esc(b.flight.title)}</strong>` : "—"}</td><td class="whitespace-nowrap">${b.flight ? `<strong>${when(b.flight.departureAt)}</strong>` : date(b.serviceStartAt)}</td><td class="bk-wrap-cell">${b.flight ? `<strong>${plural(b.flight.passengers || 1, "passager")}</strong><small>${(b.flight.passengerNames || []).map(n => esc(n)).join(", ")}</small>` : "—"}</td>`
           : hotel
           ? `<td>${b.stay ? `<strong>${esc(b.stay.roomTypeName || "—")}</strong><small>${plural(b.stay.rooms, "chambre")} · ${guests(b.stay.adults, b.stay.children)}</small>` : "—"}</td><td class="whitespace-nowrap">${b.stay ? `<strong>${dayShort(b.stay.checkInDate)} → ${dayShort(b.stay.checkOutDate)}</strong><small>${plural(b.stay.nights, "nuit")}</small>` : date(b.serviceStartAt)}</td>`
           : `${role === "CLIENT" ? "" : `<td>${esc(b.clientName)}</td>`}${showType ? `<td>${typesCell(b.offerTypes)}</td>` : ""}<td>${b.stay ? `${dayShort(b.stay.checkInDate)} → ${dayShort(b.stay.checkOutDate)}<small>${plural(b.stay.nights, "nuit")}</small>` : date(b.serviceStartAt)}</td>`;
-        results.innerHTML = `<div class="bk-table-wrap"><table><thead><tr>${head}</tr></thead><tbody>${page.content.map(b => `<tr><td><strong>${esc(b.reference)}</strong><small>${clockDate(b.createdAt)}</small></td>${hotel || flight ? `<td>${esc(b.clientName)}</td>` : ""}${middle(b)}<td>${money(b.total)}</td><td><div class="bk-stack">${badge(b.status)}${b.checkedInAt ? `<span class="bk-badge bk-ARRIVED">${b.flight ? "Enregistrés" : "Arrivé"}</span>` : ""}${b.noShowAt ? '<span class="bk-badge bk-NOSHOW">Non présenté</span>' : ""}${payBadge(b)}</div></td><td><button class="bk-button bk-secondary" data-bk-id="${b.id}">Voir</button>${b.canPay && role === "CLIENT" ? `<a class="bk-button" href="${url("payment", b.id)}">Payer maintenant</a>` : ""}</td></tr>`).join("")}</tbody></table></div>
+        results.innerHTML = `<div class="bk-table-wrap"><table><thead><tr>${head}</tr></thead><tbody>${page.content.map(b => `<tr><td><strong>${esc(b.reference)}</strong><small>${clockDate(b.createdAt)}</small></td>${hotel || flight || car || taxi ? `<td>${esc(b.clientName)}</td>` : ""}${middle(b)}<td>${money(b.total)}</td><td><div class="bk-stack">${badge(b.status)}${b.checkedInAt ? `<span class="bk-badge bk-ARRIVED">${b.flight ? "Enregistrés" : b.rental ? (b.rental.returnedAt ? "Restitué" : "Remis") : b.transfer ? (b.transfer.returnedAt ? "Retour effectué" : "Pris en charge") : "Arrivé"}</span>` : ""}${b.rental && isLateReturn(b.checkedInAt, b.rental.returnedAt, b.rental.returnAt, b.status) ? '<span class="bk-badge bk-NOSHOW">En retard</span>' : ""}${b.noShowAt ? '<span class="bk-badge bk-NOSHOW">Non présenté</span>' : ""}${payBadge(b)}</div></td><td><button class="bk-button bk-secondary" data-bk-id="${b.id}">Voir</button>${b.canPay && role === "CLIENT" ? `<a class="bk-button" href="${url("payment", b.id)}">Payer maintenant</a>` : ""}</td></tr>`).join("")}</tbody></table></div>
           ${AtlasTablePagination.render(page)}`;
         results.querySelectorAll("[data-bk-id]").forEach(button => button.onclick = () => drawer(button.dataset.bkId, role, load));
         AtlasTablePagination.bind(results, {
@@ -264,14 +334,36 @@ ${role === "CLIENT" && b.scheduleChangedAt && ["PENDING", "CONFIRMED"].includes(
       } catch (err) { if (root.isConnected && requestRevision === revision) error(results, err, load); }
     }
     form.onsubmit = event => { event.preventDefault(); currentPage = 0; load(); };
-    form.onreset = () => setTimeout(() => { currentPage = 0; form.elements.status.value = ""; root.querySelectorAll("[data-bk-arrivals]").forEach(b => b.classList.remove("active")); root.querySelectorAll("[data-bk-status]").forEach(b => b.classList.toggle("active", !b.dataset.bkStatus)); load(); }, 0);
+    form.onreset = () => setTimeout(() => { currentPage = 0; form.elements.status.value = ""; root.querySelectorAll("[data-bk-arrivals], [data-bk-returns], [data-bk-rides]").forEach(b => b.classList.remove("active")); root.querySelectorAll("[data-bk-status]").forEach(b => b.classList.toggle("active", !b.dataset.bkStatus)); load(); }, 0);
     root.querySelectorAll("[data-bk-arrivals]").forEach(button => button.onclick = () => {
       const span = Number(button.dataset.bkArrivals);
       form.elements.arrivalFrom.value = span === 1 ? isoDay(1) : isoDay(0);
       form.elements.arrivalTo.value = span === 7 ? isoDay(7) : span === 1 ? isoDay(1) : isoDay(0);
-      root.querySelectorAll("[data-bk-arrivals]").forEach(b => b.classList.toggle("active", b === button));
+      if (form.elements.departureFrom) { form.elements.departureFrom.value = ""; form.elements.departureTo.value = ""; }
+      root.querySelectorAll("[data-bk-arrivals], [data-bk-returns]").forEach(b => b.classList.toggle("active", b === button));
       currentPage = 0; load();
     });
+    root.querySelectorAll("[data-bk-rides]").forEach(button => button.onclick = () => {
+      const span = Number(button.dataset.bkRides);
+      form.elements.rideFrom.value = span === 1 ? isoDay(1) : isoDay(0);
+      form.elements.rideTo.value = span === 7 ? isoDay(7) : span === 1 ? isoDay(1) : isoDay(0);
+      root.querySelectorAll("[data-bk-rides]").forEach(b => b.classList.toggle("active", b === button));
+      currentPage = 0; load();
+    });
+    root.querySelectorAll("[data-bk-returns]").forEach(button => button.onclick = () => {
+      const day = isoDay(Number(button.dataset.bkReturns));
+      form.elements.departureFrom.value = day; form.elements.departureTo.value = day;
+      form.elements.arrivalFrom.value = ""; form.elements.arrivalTo.value = "";
+      root.querySelectorAll("[data-bk-arrivals], [data-bk-returns]").forEach(b => b.classList.toggle("active", b === button));
+      currentPage = 0; load();
+    });
+    if ((isCarSupplier(role) || isTaxiSupplier(role)) && form.elements.offerId) {
+      api.get("/api/offers?supplierId=" + Auth.getUser().id).then(offers => {
+        (Array.isArray(offers) ? offers : offers.content || []).filter(o => o.type === (isTaxiSupplier(role) ? "TAXI_TRANSFER" : "CAR")).forEach(o => {
+          const option = document.createElement("option"); option.value = o.id; option.textContent = o.title; form.elements.offerId.append(option);
+        });
+      }).catch(() => {});
+    }
     if (isFlightSupplier(role) && form.elements.offerId) {
       api.get("/api/offers?supplierId=" + Auth.getUser().id).then(offers => {
         (Array.isArray(offers) ? offers : offers.content || []).filter(o => o.type === "FLIGHT").forEach(o => {
