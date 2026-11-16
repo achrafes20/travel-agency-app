@@ -771,3 +771,6 @@ table.rc-table td:last-child { @apply text-right; }
   .bk-filters--staff .bk-filter-actions { justify-content: stretch; }
   .bk-filters--staff .bk-filter-actions .bk-button { flex: 1; }
 }
+
+/* Fiche réservation (client) : délai d’annulation gratuite dépassé */
+.bk-note.bk-note--warn { padding: 10px 12px; border-radius: 8px; background: #fff7e6; color: #8a5a00; font-size: 13px; }

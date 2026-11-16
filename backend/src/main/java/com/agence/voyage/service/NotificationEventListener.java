@@ -14,6 +14,20 @@ public class NotificationEventListener {
  public NotificationEventListener(NotificationService notifications,UserRepository users){this.notifications=notifications;this.users=users;}
  private String cut(String value,int max){return value==null?"":value.length()>max?value.substring(0,max-1)+"…":value;}
  private String root(User u){return "/frontend/"+u.getRole().name().toLowerCase(Locale.ROOT)+"/index.html";}
+ /** Montant affiché comme dans l'application : 4.338,00 MAD. */
+ private static String mad(BigDecimal amount){
+  var symbols=new java.text.DecimalFormatSymbols(java.util.Locale.FRANCE);symbols.setGroupingSeparator('.');symbols.setDecimalSeparator(',');
+  return new java.text.DecimalFormat("#,##0.00",symbols).format(amount==null?BigDecimal.ZERO:amount)+" MAD";
+ }
+ /** Date affichée aux utilisateurs : 22/11/2026 à 07:00. */
+ private static String when(java.time.LocalDateTime at){
+  return at==null?"—":at.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy 'à' HH:mm"));
+ }
+ /** Termine une phrase par un seul point. */
+ private static String sentence(String text){
+  String t=text==null?"":text.strip();
+  return t.isEmpty()||t.endsWith(".")||t.endsWith("!")||t.endsWith("?")?t:t+".";
+ }
  private void deliver(Long id,NotificationType type,String title,String message,String query,String referenceType,Long referenceId,String key){
   if(id==null)return;
   try{
@@ -31,11 +45,11 @@ public class NotificationEventListener {
    var lines=supplier?b.lines().stream().filter(l->id.equals(l.supplierId())).toList():b.lines();
    if(supplier&&lines.isEmpty())continue;
    BigDecimal amount=supplier?lines.stream().map(BookingNotice.Line::total).reduce(BigDecimal.ZERO,BigDecimal::add):b.total();
-   String titles=lines.stream().map(l->l.title()+" × "+l.quantity()+" ("+l.startAt()+" → "+l.endAt()+")").reduce((a,c)->a+" ; "+c).orElse("");
+   String titles=lines.stream().map(l->l.title()+" × "+l.quantity()+" ("+when(l.startAt())+" → "+when(l.endAt())+")").reduce((a,c)->a+" ; "+c).orElse("");
    String query=switch(recipient.getRole()){
     case CLIENT -> "?page=reservation&id="+b.bookingId();case AGENT -> "?page=booking&id="+b.bookingId();default -> "?page=bookings";
    };
-   deliver(id,type,heading+" "+b.reference(),b.reference()+" — "+titles+"\nMontant "+(supplier?"de vos prestations":"total")+" : "+amount+" MAD."+suffix,
+   deliver(id,type,heading+" "+b.reference(),b.reference()+" — "+titles+"\nMontant "+(supplier?"de vos prestations":"total")+" : "+mad(amount)+"."+suffix,
     query,"BOOKING",b.bookingId(),key);
   }
  }
@@ -54,11 +68,11 @@ public class NotificationEventListener {
   "\nAuteur : "+cut(e.cancelledBy(),80)+". Motif : "+cut(e.reason(),250)+". Un remboursement éventuel est traité séparément et consultable dans le paiement.",true));}
  @TransactionalEventListener(phase=TransactionPhase.AFTER_COMMIT)
  public void received(PaymentReceivedEvent e){safe(()->booking(e.eventId(),e.booking(),NotificationType.PAYMENT_RECEIVED,"Paiement reçu",
-  "\nMéthode : "+(e.method().equals("CARD")?"carte":"paiement à l'arrivée")+". Reçu le "+e.paidAt()+".",false));}
+  "\nMéthode : "+(e.method().equals("CARD")?"carte":"paiement à l'arrivée")+". Reçu le "+when(e.paidAt()==null?null:e.paidAt().atZone(java.time.ZoneOffset.UTC).withZoneSameInstant(java.time.ZoneId.of("Africa/Casablanca")).toLocalDateTime())+".",false));}
  @TransactionalEventListener(phase=TransactionPhase.AFTER_COMMIT)
  public void failed(PaymentFailedEvent e){
   deliver(e.booking().clientId(),NotificationType.PAYMENT_FAILED,"Le paiement n'a pas abouti",
-   e.booking().reference()+" — "+cut(e.failureMessage(),400)+". Vous pouvez réessayer avant expiration.",
+   e.booking().reference()+" — "+sentence(cut(e.failureMessage(),400))+" Vous pouvez réessayer avant expiration.",
    "?page=payment&id="+e.booking().bookingId(),"PAYMENT",e.paymentId(),e.eventId());
  }
  @TransactionalEventListener(phase=TransactionPhase.AFTER_COMMIT)
