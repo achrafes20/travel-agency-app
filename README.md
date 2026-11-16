@@ -181,7 +181,7 @@ Le serveur statique écoute sur **`http://127.0.0.1:5500`**.
 Seul **Docker Desktop** est requis (ni JDK, ni MySQL/XAMPP, ni Node). Depuis la racine du dépôt :
 
 ```bash
-docker compose up -d --build        # MariaDB + Mailpit + Backend + Frontend
+docker compose up -d --build        # MariaDB + phpMyAdmin + Mailpit + Backend + Frontend
 docker compose logs -f backend      # suivre le démarrage (~30 s, migrations + données de démo)
 ```
 
@@ -191,6 +191,7 @@ docker compose logs -f backend      # suivre le démarrage (~30 s, migrations + 
 | API / Swagger | [http://localhost:8080/api/status](http://localhost:8080/api/status) · [/swagger-ui.html](http://localhost:8080/swagger-ui.html) |
 | Mailpit (e-mails envoyés) | [http://localhost:8025](http://localhost:8025) |
 | MariaDB | `localhost:3307`, utilisateur `root` / mot de passe `root` |
+| phpMyAdmin (base de données) | [http://localhost:8081](http://localhost:8081) — connexion automatique, base `travel_agency_db` |
 
 Autres commandes :
 
@@ -249,18 +250,35 @@ Le fichier [`.env.example`](.env.example) liste l'intégralité des variables de
 
 ## 7. Comptes de Démonstration (Développement Local)
 
-En profil `dev`, le `DataSeeder` insère automatiquement un jeu de données initial complet avec les comptes suivants :
+En profil `dev`, les seeders du backend créent au démarrage les comptes, les villes, 18 offres (hôtels, vols, voitures, transferts, excursions) avec des disponibilités sur les prochains mois, et un an d'historique de réservations pour les statistiques. Tous les comptes utilisent le mot de passe `password123`.
 
-| Rôle | Nom & Spécialité | Adresse Email | Mot de passe (Dev) |
+| Rôle | Nom & spécialité | Adresse e-mail | Ce qu'il permet de montrer |
 |---|---|---|---|
-| **ADMIN** | Omar Tazi (Superviseur Plateforme) | `omar.tazi@atlasvoyage.ma` | `password123` |
-| **SUPPLIER** | Karim Riads (**Hôtels & Riads**) | `karim.idrissi@atlasvoyage.ma` | `password123` |
-| **SUPPLIER** | Royal Air Atlas (**Vols**) | `vols@atlasvoyage.ma` | `password123` |
-| **SUPPLIER** | Atlas Auto Drive (**Locations**) | `voitures@atlasvoyage.ma` | `password123` |
-| **SUPPLIER** | Marrakech Shuttle (**Taxis/Transferts**) | `transferts@atlasvoyage.ma` | `password123` |
-| **SUPPLIER** | Sahara Aventure (**Excursions**) | `excursions@atlasvoyage.ma` | `password123` |
-| **AGENT** | Nadia El Fassi (Gestionnaire Guichet & Packs) | `nadia.elfassi@atlasvoyage.ma` | `password123` |
-| **CLIENT** | Sarah Benali (Voyageuse Individuelle) | `sarah.benali@example.com` | `password123` |
+| **ADMIN** | Omar Tazi | `omar.tazi@atlasvoyage.ma` | Tableau de bord, packs, offres, paiements (onglet « À rembourser »), audit |
+| **AGENT** | Nadia El Fassi | `nadia.elfassi@atlasvoyage.ma` | Guichet, packs, paiements à l'arrivée, tickets |
+| **AGENT** | Hicham Amrani | `hicham.amrani@atlasvoyage.ma` | Second agent (assignation des tickets) |
+| **SUPPLIER** | Karim Riads (**Hôtels & riads**) | `karim.idrissi@atlasvoyage.ma` | Arrivée du jour, chambres, avis et réponses |
+| **SUPPLIER** | Yassine Aviation (**Vols**) | `vols@atlasvoyage.ma` | Passagers, places restantes |
+| **SUPPLIER** | Salma Auto (**Location de voiture**) | `voitures@atlasvoyage.ma` | Flotte, retraits et retours |
+| **SUPPLIER** | Hamza Transferts (**Taxis & transferts**) | `transferts@atlasvoyage.ma` | Courses, numéros de vol |
+| **SUPPLIER** | Leila Expériences (**Excursions**) | `excursions@atlasvoyage.ma` | Départs et participants |
+| **CLIENT** | Sarah Benali | `sarah.benali@example.com` | Historique complet, vol avec enfant, favoris, avis |
+| **CLIENT** | Youssef Alaoui | `youssef.alaoui@example.com` | Séjour avec code promo, réservation au guichet, ticket traité |
+| **CLIENT** | Inès Martin | `ines.martin@example.com` | Pack vol + excursion, ticket en attente |
+| **CLIENT** | Mehdi Bennani | `mehdi.bennani@example.com` | Voiture payée à l'agence, annulation remboursée automatiquement |
+| **CLIENT** | Claire Dubois | `claire.dubois@example.com` | Transfert aéroport et excursion payés |
+| **CLIENT** | Yasmine Amrani | `yasmine.amrani@example.com` | Arrivée aujourd'hui au riad (paiement à l'arrivée) |
+
+### Préparer la base pour une présentation
+
+```bash
+docker compose down                       # arrêter la pile
+docker volume rm atlas-voyage_db-data     # supprimer uniquement la base (les fichiers téléversés sont conservés)
+docker compose up -d --build              # le backend recrée la base et les données de départ (~30 s)
+npm run demo:seed                         # ajoute l'activité de démonstration par l'API
+```
+
+`npm run demo:seed` (`scripts/demo/peupler-demo.mjs`) passe par l'API, donc par toutes les règles métier : il crée le pack « Pack Marrakech vol + désert », le code promo `ETE2027`, une réservation de chaque type et de chaque état (payée en ligne, à l'arrivée, au guichet, annulée puis remboursée, arrivée du jour), des avis avec réponse du fournisseur, des favoris et des tickets. Il ne fait rien si la démonstration est déjà en place. Les dates sont calculées à partir du jour du lancement : refaites la préparation la veille ou le jour de la présentation. Évitez ensuite de lancer la recette E2E (`e2e/recette`), qui ajoute ses propres offres de test.
 
 ---
 

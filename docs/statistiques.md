@@ -104,7 +104,7 @@ V9 ajoute dates utilisateur et index ; [procédure Flyway](migrations.md).
 
 StatsDemoSeeder est exécuté après DataSeeder, uniquement en dev avec
 `app.seed.enabled=true`. Cinq réservations par mois sur les douze derniers mois
-(jusqu'à 60 au premier lancement selon la capacité) : références `DEMO-STATS-YYYYMM-i`, notes uniques
+(jusqu'à 60 au premier lancement selon la capacité) : références `BK-AAAAMM-YYYYMM-i`, notes uniques
 `demo:stats:YYYY-MM:i`. Aucun doublon au redémarrage ; un nouveau mois ajoute ses
 cinq exemples sans effacer l'historique. Deux promos DEMO sont ajoutées.
 Un second client `client.stats.demo@atlasvoyage.test` utilise le mot de passe

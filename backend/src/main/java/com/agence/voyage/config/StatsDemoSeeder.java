@@ -27,10 +27,10 @@ public class StatsDemoSeeder implements CommandLineRunner {
  }
  @Override @Transactional public void run(String...args){
   User sarah=users.findByEmailIgnoreCase("sarah.benali@example.com").orElseThrow();
-  User second=users.findByEmailIgnoreCase("client.stats.demo@atlasvoyage.test").orElseGet(()->{
-   User u=new User("Yasmine Démo","client.stats.demo@atlasvoyage.test",passwords.encode(properties.seed().password()),Role.CLIENT);
+  User second=users.findByEmailIgnoreCase("yasmine.amrani@example.com").orElseGet(()->{
+   User u=new User("Yasmine Amrani","yasmine.amrani@example.com",passwords.encode(properties.seed().password()),Role.CLIENT);
    u.setEmailVerified(true);
-   u.setCountry("MA");u.setPhone("+212612345678");
+   u.setCountry("MA");u.setPhone("+212664567893");
    u.setCreatedAt(StatsPeriod.utc(LocalDate.now(clock.withZone(StatsPeriod.ZONE)).withDayOfMonth(1).minusMonths(11)));
    return users.save(u);
   });
@@ -38,8 +38,8 @@ public class StatsDemoSeeder implements CommandLineRunner {
   List<Offer> services=offers.findAll().stream().filter(o->Boolean.TRUE.equals(o.getActive())&&!o.getSupplier().isArchived())
    .sorted(Comparator.comparing(Offer::getId)).toList();
   if(services.isEmpty())return;
-  PromoCode discount=promo("DEMO_STATS10",true,DiscountType.PERCENTAGE,"10");
-  PromoCode inactive=promo("DEMO_STATS_ARCHIVE",false,DiscountType.FIXED,"50");
+  PromoCode discount=promo("BIENVENUE10",true,DiscountType.PERCENTAGE,"10");
+  PromoCode inactive=promo("PRINTEMPS50",false,DiscountType.FIXED,"50");
   YearMonth current=YearMonth.from(LocalDate.now(clock.withZone(StatsPeriod.ZONE)));int inserted=0;
   for(int month=11;month>=0;month--)for(int index=0;index<5;index++){
    YearMonth cohort=current.minusMonths(month);String marker="demo:stats:"+cohort+":"+index;
@@ -54,7 +54,7 @@ public class StatsDemoSeeder implements CommandLineRunner {
  private PromoCode promo(String code,boolean active,DiscountType type,String value){
   return promos.findByCodeIgnoreCase(code).orElseGet(()->{
    PromoCode p=new PromoCode();p.setCode(code);p.setDiscountType(type);p.setValue(new BigDecimal(value));p.setActive(active);
-   p.setExpiryDate(LocalDate.now(clock.withZone(StatsPeriod.ZONE)).plusDays(5));return promos.save(p);
+   p.setExpiryDate(LocalDate.now(clock.withZone(StatsPeriod.ZONE)).plusDays(active?60:5));return promos.save(p);
   });
  }
  private boolean create(int month,int index,YearMonth cohort,String marker,User client,Offer offer,User agent,PromoCode promo){
@@ -104,7 +104,7 @@ public class StatsDemoSeeder implements CommandLineRunner {
   int quantity=month==0?1:1+(index%2);
   boolean restored=status==BookingStatus.CANCELLED||status==BookingStatus.EXPIRED;
   if(!restored&&period.getCapacity()<quantity)return false;
-  Booking b=new Booking();b.setClient(client);b.setReference("DEMO-STATS-"+cohort.toString().replace("-","")+"-"+index);
+  Booking b=new Booking();b.setClient(client);b.setReference("BK-"+cohort.toString().replace("-","")+"-"+String.format("%02d",index+1));
   b.setNotes(marker);b.setStatus(status);b.setCreatedAt(created);b.setServiceStartAt(start);b.setServiceEndAt(end);
   b.setPaymentMethod(month==0&&index==1&&Boolean.TRUE.equals(offer.getAllowsPayOnArrival())?PaymentMethod.PAY_ON_ARRIVAL:PaymentMethod.ONLINE);
   BigDecimal price=hotelRoom != null ? hotelRoom.getPricePerNight() : BookingPricing.offer(offer);
@@ -117,7 +117,7 @@ public class StatsDemoSeeder implements CommandLineRunner {
   b.setPaymentStatus(paymentStatus);
   if(status==BookingStatus.PENDING||status==BookingStatus.EXPIRED)b.setExpiresAt(created.plusMinutes(30));
   if(status==BookingStatus.CONFIRMED||status==BookingStatus.COMPLETED)b.setConfirmedAt(created.plusMinutes(1));
-  if(status==BookingStatus.CANCELLED){b.setCancelledAt(created.plusMinutes(30));b.setCancelledBy(agent.getId());b.setCancellationReason("Démonstration statistique : annulation avec remboursement sandbox");}
+  if(status==BookingStatus.CANCELLED){b.setCancelledAt(created.plusMinutes(30));b.setCancelledBy(agent.getId());b.setCancellationReason("Annulation à la demande du client, remboursement effectué");}
   BookingItem item=new BookingItem();item.setBooking(b);item.setOffer(offer);item.setSupplier(offer.getSupplier());item.setTitleSnapshot(offer.getTitle());
   item.setQuantity(quantity);item.setUnitPrice(price);item.setLineTotal(subtotal);item.setServiceStartAt(start);item.setServiceEndAt(end);
   if(isHotel){

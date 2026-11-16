@@ -19,7 +19,8 @@
     "docker:down": "docker compose down",
     "docker:logs": "docker compose logs -f backend",
     "docker:test": "docker compose --profile tests run --rm tests",
-    "docker:reset": "docker compose down -v"
+    "docker:reset": "docker compose down -v",
+    "demo:seed": "node scripts/demo/peupler-demo.mjs"
   },
   "devDependencies": {
     "@fortawesome/fontawesome-free": "^6.7.2",

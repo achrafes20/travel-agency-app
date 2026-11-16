@@ -244,7 +244,7 @@ class StatsIntegrationTest {
   var capacity=jdbc.queryForList("SELECT id,capacity FROM offer_availabilities ORDER BY id");
   tx(()->{seed.run();return null;});
   assertEquals(60,bookings.count());assertEquals(capacity,jdbc.queryForList("SELECT id,capacity FROM offer_availabilities ORDER BY id"));
-  assertEquals(12,jdbc.queryForObject("SELECT COUNT(DISTINCT SUBSTRING(reference,12,6)) FROM bookings WHERE reference LIKE 'DEMO-STATS-%'",Long.class));
+  assertEquals(12,jdbc.queryForObject("SELECT COUNT(DISTINCT SUBSTRING(reference,4,6)) FROM bookings WHERE reference LIKE 'BK-______-__'",Long.class));
   assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM bookings b JOIN payments p ON p.booking_id=b.id WHERE b.total<>p.amount OR b.total<>b.subtotal-b.discount",Long.class));
   assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM booking_allocations a JOIN booking_items i ON i.id=a.booking_item_id JOIN bookings b ON b.id=i.booking_id WHERE a.restored<>(b.status IN ('CANCELLED','EXPIRED'))",Long.class));
   assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM offer_availabilities a JOIN offer_availabilities b ON a.offer_id=b.offer_id AND a.id<b.id AND a.available_from<b.available_until AND b.available_from<a.available_until",Long.class));
