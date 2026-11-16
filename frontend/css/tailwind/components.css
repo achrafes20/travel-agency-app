@@ -774,3 +774,10 @@ table.rc-table td:last-child { @apply text-right; }
 
 /* Fiche réservation (client) : délai d’annulation gratuite dépassé */
 .bk-note.bk-note--warn { padding: 10px 12px; border-radius: 8px; background: #fff7e6; color: #8a5a00; font-size: 13px; }
+
+.bk-info.bk-info--ok { background: #e9f7ef; color: #05603a; }
+.pm-refund-count { display: inline-grid; place-items: center; min-width: 20px; height: 20px; margin-left: 6px; padding: 0 6px; border-radius: 999px; background: #dc2626; color: #fff; font-size: 11px; font-weight: 800; }
+
+/* Choix aller / aller-retour : le bouton radio masqué reste dans son étiquette (évitait un débordement horizontal sur mobile) */
+.taxi-trip-switch label { position: relative; }
+.taxi-trip-switch input { width: 1px; height: 1px; inset: 0; margin: 0; }

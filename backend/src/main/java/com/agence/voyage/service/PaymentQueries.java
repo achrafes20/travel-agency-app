@@ -36,7 +36,9 @@ public class PaymentQueries {
   accessible(u,b);return payments.findByBookingIdOrderByIdAsc(bookingId).stream().map(PaymentResponse::from).toList();
  }
  public List<PaymentEventResponse> events(Long userId,Long id){get(userId,id);return events.findByPaymentIdOrderByIdAsc(id).stream().map(PaymentEventResponse::from).toList();}
- public record Filters(PaymentStatus status,PaymentMethod method,LocalDate from,LocalDate to,String search){}
+ public record Filters(PaymentStatus status,PaymentMethod method,LocalDate from,LocalDate to,String search,boolean toRefund){
+  public Filters(PaymentStatus status,PaymentMethod method,LocalDate from,LocalDate to,String search){this(status,method,from,to,search,false);}
+ }
  public PageResponse<PaymentResponse> list(Long userId,String scope,Filters filters,int page,int size,String order){
   User user=actor(userId);boolean staff=user.getRole()==Role.AGENT||user.getRole()==Role.ADMIN;
   if(scope.equals("mine")&&user.getRole()!=Role.CLIENT||!scope.equals("mine")&&!staff)throw new ForbiddenException("Cet espace de paiements ne vous est pas accessible");
@@ -53,6 +55,10 @@ public class PaymentQueries {
     }else{
      where.add(cb.isNotNull(root.get("collectedBy")));if(user.getRole()==Role.AGENT)where.add(cb.equal(root.get("collectedBy").get("id"),userId));
     }
+   }
+   if(filters.toRefund()){
+    where.add(root.get("status").in(PaymentStatus.PAID,PaymentStatus.PARTIALLY_REFUNDED));
+    where.add(root.get("booking").get("status").in(BookingStatus.CANCELLED,BookingStatus.EXPIRED));
    }
    if(filters.status()!=null)where.add(cb.equal(root.get("status"),filters.status()));
    if(filters.method()!=null)where.add(cb.equal(root.get("method"),filters.method()));

@@ -38,6 +38,20 @@ const Favorites = (() => {
     }
   };
 
+  const PENDING_KEY = "atlas.pendingFavorite";
+  /** Favori demandé avant la connexion : ajouté une seule fois, dès que le client est connecté. */
+  const applyPendingFavorite = async () => {
+    let pending = null;
+    try { pending = Number(sessionStorage.getItem(PENDING_KEY)); sessionStorage.removeItem(PENDING_KEY); } catch { return; }
+    if (!pending || favoriteIds.has(pending)) return;
+    try {
+      await api.post(`/api/favorites/${pending}`);
+      favoriteIds.add(pending);
+      emitChange({ offerId: pending, isFavorite: true });
+      if (typeof toast === "function") toast("Offre ajoutée à vos favoris");
+    } catch (err) { console.warn("Favori en attente non ajouté :", err); }
+  };
+
   const load = async () => {
     if (!isClient()) {
       favoriteIds.clear();
@@ -51,6 +65,7 @@ const Favorites = (() => {
       favoriteIds = new Set(ids.map(Number));
       initialized = true;
       emitChange();
+      await applyPendingFavorite();
       return Array.from(favoriteIds);
     } catch (err) {
       console.warn("Impossible de charger les favoris:", err);
@@ -67,7 +82,10 @@ const Favorites = (() => {
     if (!numId) return false;
 
     if (isGuest()) {
-      const currentUrl = window.location.pathname + window.location.search + window.location.hash;
+      // Même format que les autres liens (« offre.html?id=1 ») : la page de connexion n’accepte que ce format de retour.
+      // Le cœur cliqué par un visiteur est ajouté automatiquement après sa connexion.
+      try { sessionStorage.setItem(PENDING_KEY, String(numId)); } catch { /* stockage indisponible */ }
+      const currentUrl = window.location.pathname.split("/").pop() + window.location.search;
       const redirectParam = encodeURIComponent(currentUrl);
       const targetUrl = (typeof Auth !== "undefined" && Auth.loginUrl)
         ? Auth.loginUrl() + (Auth.loginUrl().includes("?") ? "&" : "?") + `redirect=${redirectParam}`

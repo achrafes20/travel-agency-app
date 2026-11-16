@@ -33,6 +33,16 @@ Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 - **Excursions** : recherche par jour de départ et places restantes (corrigée : elle ne trouvait aucun départ), « 10 h » n'apparaît plus comme un lieu ; tarif enfant (2 à 11 ans) ; informations pratiques (point de rendez-vous, inclus / non inclus, langues du guide, difficulté, minimum de participants) ; fiche avec itinéraire en étapes, choix du départ, adultes / enfants et total ; bandeau de recherche compact (participants 1 à 30). Classe `ExcursionFares`.
 - **Modifier une réservation au guichet** : bouton « Modifier » (agent) qui rouvre la fiche en mode guichet ; la nouvelle réservation remplace l'ancienne (annulée avec « remplacée par BK-… », places rendues, client prévenu), dans une seule transaction ; refusé si le service a commencé ou si la réservation est déjà payée en ligne. Champ `replacesBookingId` de `POST /api/bookings/for-client`.
 - **Statistiques** : revenus des fournisseurs et classements (destinations, offres) calculés sur le montant réel des lignes (tarifs enfant / bébé, nuits, jours de location, véhicules) au lieu de « prix unitaire × quantité ».
+- **Pages publiques** :
+  - Accueil : section Excursions dans « Offres disponibles » ; les 6 raccourcis (dont Packs) sur une seule ligne.
+  - Pied de page complet : présentation, catégories (Explorer), liens du compte (connexion ou mon espace, réservations, panier, assistance), engagements (prix TTC en MAD, annulation, paiement) et copyright.
+  - « Se connecter » ramène à la page consultée après connexion (`connexion.html?redirect=…`).
+  - Panier d'un visiteur : étape 1, invitation à se connecter qui ramène au panier, lien vers les offres.
+  - Offre introuvable : titre d'onglet, boutons « Voir toutes les offres » / « Retour à l'accueil » et offres suggérées.
+  - Titres d'onglet par catégorie (« Vols | Atlas Voyage »…), un seul titre principal (h1) par page, description pour les moteurs de recherche propre à chaque catégorie, offre et pack (et sur les pages de mot de passe et de vérification d'e-mail).
+  - Recherche sans résultat : bouton « Effacer la recherche » et offres disponibles de la même catégorie.
+  - Favori cliqué par un visiteur : retour sur l'offre après connexion (lien de retour au bon format) et ajout automatique aux favoris.
+  - Fiche d'un transfert : débordement horizontal sur mobile corrigé (bouton radio masqué du choix aller / aller-retour).
 - **Espace client** :
   - Bouton « Réserver un voyage » en tête du menu (catalogue public).
   - Fiche d'une réservation : bouton « Une question sur cette réservation ? » qui ouvre un ticket déjà lié (catégorie Réservation, sujet pré-rempli) ; règle d'annulation explicite (« Annulation gratuite jusqu'au … », ou délai dépassé avec renvoi vers le support).
@@ -41,6 +51,9 @@ Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
   - Notifications : montants au format de l'application (4.338,00 MAD), dates lisibles (« 22/11/2026 à 07:00 », heure de paiement à l'heure du Maroc), ponctuation corrigée.
   - **Correctif : Mes favoris** affichait chaque offre « Indisponible », avec une photo par défaut et « Maroc » (champs `primaryImage`, `active`, `cityName` mal lus) ; type en français et prix formaté.
   - Paiement : après un refus de carte, le titulaire et l'expiration restent saisis (seuls le numéro et le CVC sont effacés) ; dates de la prestation lisibles.
+  - **Remboursement automatique** : quand le client annule une réservation payée par carte dans le délai d'annulation gratuite, le paiement est remboursé intégralement (passerelle sandbox appelée hors transaction), le client est notifié (« Remboursement effectué ») et la fiche l'indique. Une annulation par le personnel reste remboursée par l'admin : nouvel onglet « À rembourser » (avec compteur) dans les paiements de l'admin (`toRefund=true`), et la fiche du client affiche « Remboursement en cours ». Tests `clientCancellationRefundsCardAutomatically`, `staffCancellationLeavesRefundToAdmin`.
+  - Tickets : fermeture et suppression confirmées dans une fenêtre au style du site, erreurs du formulaire affichées sous les champs (plus de `confirm()` / `alert()` du navigateur).
+  - Notification d'annulation : « Motif » affiché seulement s'il y en a un.
   - Montants au même format partout (panier compris) ; ligne « Remise » de la commande affichée seulement s'il y a une remise.
   - Ancien catalogue et ancienne fiche d'offre de l'espace client supprimés (code mort, environ 300 lignes) : les offres passent toutes par le site public.
 - **Espace admin complet** :

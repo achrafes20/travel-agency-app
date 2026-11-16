@@ -468,12 +468,25 @@ const ROLE_LABELS = { CLIENT: "Mon espace", SUPPLIER: "Espace fournisseur", AGEN
 const loggedUser = () => (typeof Auth !== "undefined" && Auth.isLoggedIn() ? Auth.getUser() : null);
 const cartUrl = () => `${root}client/index.html?page=panier`;
 
+/** Lien de connexion qui ramène ensuite à la page consultée (pages publiques uniquement). */
+function loginUrl() {
+  const here = location.pathname.split("/").pop() + location.search;
+  return /^[\w-]+\.html/.test(here) && !/^connexion\.html/.test(here) ? `${root}connexion.html?redirect=${encodeURIComponent(here)}` : `${root}connexion.html`;
+}
+/** Description de la page pour les moteurs de recherche et le partage. */
+function setMetaDescription(text) {
+  const clean = String(text || "").replace(/\s+/g, " ").trim();
+  if (!clean) return;
+  let meta = document.querySelector('meta[name="description"]');
+  if (!meta) { meta = document.createElement("meta"); meta.name = "description"; document.head.appendChild(meta); }
+  meta.content = clean.length > 158 ? clean.slice(0, 155).replace(/\s+\S*$/, "") + "…" : clean;
+}
 function accountLinks() {
   const user = loggedUser();
   const loginText = typeof I18n !== "undefined" ? I18n.t("nav.user.login") : "Se connecter";
   const logoutText = typeof I18n !== "undefined" ? I18n.t("nav.user.logout") : "Déconnexion";
   const mySpaceText = typeof I18n !== "undefined" ? I18n.t("nav.user.mySpace") : "Mon espace";
-  if (!user) return `<a class="client-link" href="${root}connexion.html">${loginText}</a>`;
+  if (!user) return `<a class="client-link" href="${loginUrl()}">${loginText}</a>`;
   const roleLabel = (ROLE_LABELS[user.role] && typeof I18n !== "undefined" && user.role === "CLIENT") ? mySpaceText : (ROLE_LABELS[user.role] || mySpaceText);
   return `<a class="client-link" href="${Auth.homeUrl(user.role)}">${roleLabel}</a><a href="#" id="logout-link">${logoutText}</a>`;
 }
@@ -481,7 +494,7 @@ function footerAccountLink() {
   const user = loggedUser();
   const loginText = typeof I18n !== "undefined" ? I18n.t("nav.user.login") : "Se connecter";
   const mySpaceText = typeof I18n !== "undefined" ? I18n.t("nav.user.mySpace") : "Mon espace";
-  return user ? `<a href="${Auth.homeUrl(user.role)}">${(ROLE_LABELS[user.role] && typeof I18n !== "undefined" && user.role === "CLIENT") ? mySpaceText : (ROLE_LABELS[user.role] || mySpaceText)}</a>` : `<a href="${root}connexion.html">${loginText}</a>`;
+  return user ? `<a href="${Auth.homeUrl(user.role)}">${(ROLE_LABELS[user.role] && typeof I18n !== "undefined" && user.role === "CLIENT") ? mySpaceText : (ROLE_LABELS[user.role] || mySpaceText)}</a>` : `<a href="${loginUrl()}">${loginText}</a>`;
 }
 
 function header(active = "") {
@@ -494,7 +507,18 @@ function header(active = "") {
   return `<header><div class="topbar"><div class="container"><a class="brand" href="${root}accueil.html"><img src="${root}images/logo.png" alt="Atlas Voyage" class="brand-logo"></a><div class="top-actions">${i18nControls}${cartLink}${accountLinks()}</div></div></div><nav class="main-nav"><div class="container">${allOffersLink(active)}${nav.map(([text, i]) => `<a class="${active === text ? "active" : ""}" href="${navUrl(text)}">${icon(i)}${text}</a>`).join("")}<a class="${active === "Packs" ? "active" : ""}" href="${packsUrl()}">${icon("gift")}Packs</a></div></nav></header>`;
 }
 function footer() {
-  return `<footer><div class="container"><div class="footer-row"><div><a class="brand" href="${root}accueil.html"><img src="${root}images/logo.png" alt="Atlas Voyage" class="brand-logo"></a></div><div class="foot-links">${footerAccountLink()}</div></div></div></footer>`;
+  const user = loggedUser();
+  const space = user ? Auth.homeUrl(user.role) : loginUrl();
+  const clientPage = (page) => { const u = new URL(space, location.href); u.searchParams.set("page", page); return u.href; };
+  const clientLinks = !user || user.role === "CLIENT"
+    ? `<li><a href="${user ? clientPage("reservations") : loginUrl()}">Mes réservations</a></li><li><a href="${root}panier.html">Mon panier</a></li><li><a href="${user ? clientPage("tickets") : loginUrl()}">Assistance et tickets</a></li>`
+    : "";
+  return `<footer><div class="container"><div class="footer-grid">
+    <div class="footer-about"><a class="brand" href="${root}accueil.html"><img src="${root}images/logo.png" alt="Atlas Voyage" class="brand-logo"></a><p>Hôtels et riads, vols, voitures, transferts et excursions : votre voyage au Maroc, réservé en quelques clics.</p></div>
+    <nav class="footer-col" aria-label="Explorer"><h2>Explorer</h2><ul>${nav.map(([t]) => `<li><a href="${navUrl(t)}">${t}</a></li>`).join("")}<li><a href="${packsUrl()}">Packs</a></li></ul></nav>
+    <nav class="footer-col" aria-label="Votre compte"><h2>Votre compte</h2><ul><li>${footerAccountLink()}</li>${clientLinks}</ul></nav>
+    <div class="footer-col"><h2>Réserver sereinement</h2><ul class="footer-facts"><li>Prix TTC en dirhams (MAD)</li><li>Annulation gratuite selon les conditions de chaque offre</li><li>Paiement en ligne sécurisé ou à l’arrivée quand l’offre le permet</li></ul></div>
+  </div><p class="copyright">© ${new Date().getFullYear()} Atlas Voyage — Le Maroc, à votre manière.</p></div></footer>`;
 }
 function searchBar() {
   const p = new URLSearchParams(location.search);
@@ -535,6 +559,7 @@ function homeOffersByCategory() {
     ["Vols", "plane", "Rejoignez votre prochaine destination"],
     ["Location de voiture", "car", "Voyagez librement à votre rythme"],
     ["Taxi/Transferts", "taxi", "Des trajets simples et confortables"],
+    ["Excursions", "compass", "Journées découverte avec guide local"],
   ];
   return `<div class="container"><div class="section-head home-offers-title"><div><h2>Offres disponibles</h2><p>Explorez nos offres par service.</p></div></div><div class="offer-category-list">${categories.map(([type, iconName, subtitle]) => {
     const offers = data.filter((offer) => offer.type === type).slice(0, 4);
@@ -576,6 +601,7 @@ async function loadHomePacks(after) {
 async function packsPage() {
   const p = new URLSearchParams(location.search);
   document.title = "Packs | Atlas Voyage";
+  setMetaDescription("Packs Atlas Voyage : vol et excursions réunis en une seule réservation, à prix réduit.");
   document.getElementById("app").innerHTML = header("Packs") + `<main id="main-content"><div class="container"><div class="page-intro"><div class="breadcrumb"><a href="${root}accueil.html">Accueil</a> / <a href="${root}catalogue.html">Offres</a> / Packs</div><h1>Packs Atlas Voyage</h1><p>Vol et excursions réunis en une seule réservation, à prix réduit. La remise est offerte par Atlas Voyage.</p></div>
     <div class="packs-toolbar"><div class="packs-cities" id="packs-cities" role="group" aria-label="Filtrer par ville"></div><select id="packs-sort" aria-label="Trier les packs"><option value="discount">Trier : meilleure remise</option><option value="price-asc">Prix croissant</option><option value="price-desc">Prix décroissant</option><option value="date">Départ le plus proche</option></select></div>
     <h2 id="packs-count" class="packs-count" role="status" aria-live="polite">Chargement des packs…</h2><div class="packs-grid" id="packs-list"></div>
@@ -615,6 +641,7 @@ async function packDetail(id) {
     return;
   }
   document.title = b.title + " | Atlas Voyage";
+  setMetaDescription(`${b.title} : ${(b.offers || []).map((o) => o.title).join(" + ")}. ${b.description || ""}`);
   const when = (iso) => iso ? new Date(iso).toLocaleString("fr-FR", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
   const cabin = { ECONOMY: "Économique", PREMIUM_ECONOMY: "Économique premium", BUSINESS: "Affaires", FIRST: "Première" };
   const parts = b.offers.map((o) => o.type === "FLIGHT"
@@ -1330,6 +1357,8 @@ function catalogue() {
   const hasSearch = p.has("search") || p.has("hotelSearch") || p.has("flightSearch") || p.has("carSearch") || p.has("taxiSearch") || p.has("excursionSearch") || !!dest || p.has("depart") || p.has("retour");
   const vertical = urlTypes.length <= 1 && VERTICALS[type] ? type : "";
   const page_ = vertical ? VERTICALS[vertical] : null;
+  document.title = `${page_ ? page_.title : "Toutes nos offres"}${dest ? " à " + dest : ""} | Atlas Voyage`;
+  setMetaDescription(page_ ? `${page_.title} au Maroc avec Atlas Voyage : ${page_.subtitle}` : "Toutes les offres Atlas Voyage au Maroc : hôtels et riads, vols, location de voiture, transferts et excursions.");
   const titleText = hasSearch
     ? `${page_ ? page_.title + " : résultats" : "Résultats de recherche"}${dest ? " à " + dest : ""}`
     : `${page_ ? page_.title : "Toutes nos offres"}${dest ? " à " + dest : ""}`;
@@ -1339,7 +1368,7 @@ function catalogue() {
   const facetMarkup = catalogueFacets(urlTypes.length ? urlTypes : type, dest);
   document.getElementById("app").innerHTML =
     header(type) +
-    `<main id="main-content"><div class="container"><div class="page-intro"><div class="breadcrumb"><a href="${root}accueil.html">Accueil</a> / ${vertical ? `<a href="${root}catalogue.html">Offres</a> / ${esc(vertical)}` : "Toutes les offres"}</div><h1>${esc(titleText)}</h1><p>${esc(subtitleText)}</p></div><div class="results-layout"><aside class="filter-panel">${facetMarkup}</aside><div><div class="result-top"><h2 id="result-count" role="status" aria-live="polite"></h2><div class="result-actions"><div class="view-switcher" role="group" aria-label="Mode d'affichage"><button type="button" class="view-btn view-btn-list ${currentView === "list" ? "active" : ""}" data-view="list" aria-label="Vue liste" title="Vue liste" ${currentView === "list" ? 'aria-pressed="true"' : 'aria-pressed="false"'}><i class="av-icon fa-solid fa-list" aria-hidden="true"></i></button><button type="button" class="view-btn view-btn-grid ${currentView === "grid" ? "active" : ""}" data-view="grid" aria-label="Vue grille" title="Vue grille" ${currentView === "grid" ? 'aria-pressed="true"' : 'aria-pressed="false"'}><i class="av-icon fa-solid fa-table-cells-large" aria-hidden="true"></i></button></div><select id="page-size" aria-label="Nombre d'offres par page"><option value="8" ${pageSize === 8 ? "selected" : ""}>8 par page</option><option value="12" ${pageSize === 12 ? "selected" : ""}>12 par page</option><option value="24" ${pageSize === 24 ? "selected" : ""}>24 par page</option></select><select id="sort" aria-label="Trier les résultats">${sortOptions.map(([v, l], i) => `<option value="${v}" ${v === initialSort ? "selected" : ""}>${i === 0 ? "Trier : " : ""}${l}</option>`).join("")}</select></div></div><div id="active-filters" class="active-filters" aria-label="Filtres actifs"></div><div class="result-list ${currentView === "grid" ? "view-grid" : ""}" id="result-list"></div><div class="pagination" id="pagination" aria-label="Pagination"></div></div></div></div></main>` +
+    `<main id="main-content"><div class="container"><div class="page-intro"><div class="breadcrumb"><a href="${root}accueil.html">Accueil</a> / ${vertical ? `<a href="${root}catalogue.html">Offres</a> / ${esc(vertical)}` : "Toutes les offres"}</div>${vertical ? `<h2 class="page-intro__title">${esc(titleText)}</h2>` : `<h1>${esc(titleText)}</h1>`}<p>${esc(subtitleText)}</p></div><div class="results-layout"><aside class="filter-panel">${facetMarkup}</aside><div><div class="result-top"><h2 id="result-count" role="status" aria-live="polite"></h2><div class="result-actions"><div class="view-switcher" role="group" aria-label="Mode d'affichage"><button type="button" class="view-btn view-btn-list ${currentView === "list" ? "active" : ""}" data-view="list" aria-label="Vue liste" title="Vue liste" ${currentView === "list" ? 'aria-pressed="true"' : 'aria-pressed="false"'}><i class="av-icon fa-solid fa-list" aria-hidden="true"></i></button><button type="button" class="view-btn view-btn-grid ${currentView === "grid" ? "active" : ""}" data-view="grid" aria-label="Vue grille" title="Vue grille" ${currentView === "grid" ? 'aria-pressed="true"' : 'aria-pressed="false"'}><i class="av-icon fa-solid fa-table-cells-large" aria-hidden="true"></i></button></div><select id="page-size" aria-label="Nombre d'offres par page"><option value="8" ${pageSize === 8 ? "selected" : ""}>8 par page</option><option value="12" ${pageSize === 12 ? "selected" : ""}>12 par page</option><option value="24" ${pageSize === 24 ? "selected" : ""}>24 par page</option></select><select id="sort" aria-label="Trier les résultats">${sortOptions.map(([v, l], i) => `<option value="${v}" ${v === initialSort ? "selected" : ""}>${i === 0 ? "Trier : " : ""}${l}</option>`).join("")}</select></div></div><div id="active-filters" class="active-filters" aria-label="Filtres actifs"></div><div class="result-list ${currentView === "grid" ? "view-grid" : ""}" id="result-list"></div><div class="pagination" id="pagination" aria-label="Pagination"></div></div></div></div></main>` +
     footer();
   if (isHotelSearch) {
     const main = document.querySelector("main");
@@ -1881,7 +1910,7 @@ function catalogue() {
           .slice((page - 1) * pageSize, page * pageSize)
           .map(resultCard)
           .join("")
-      : '<div class="empty-state"><h3>Aucune offre trouvée</h3><p>Essayez d’élargir vos critères de recherche.</p></div>';
+      : `<div class="empty-state"><h3>Aucune offre ne correspond à votre recherche</h3><p>${hasSearch ? "Essayez d’autres dates, une autre destination ou moins de filtres." : "Essayez d’élargir vos critères de recherche."}</p>${hasSearch || dest ? `<a class="btn btn-outline" href="${vertical ? navUrl(vertical) : root + "catalogue.html"}">Effacer la recherche</a>` : ""}</div>${(() => { const alt = data.filter((o) => !vertical || o.type === vertical).slice(0, 3); return (hasSearch || dest) && alt.length ? `<h3 class="empty-suggest-title">${vertical ? "Nos offres « " + esc(page_.title) + " » disponibles" : "Nos offres du moment"}</h3>${alt.map(resultCard).join("")}` : ""; })()}`;
     const paginationEl = document.getElementById("pagination");
     if (pages > 1) {
       const pageNumbers = (() => {
@@ -2415,9 +2444,10 @@ function detail() {
   let id = detailParams.get("id"),
     d = data.find((x) => String(x.id) === String(id));
   if (!d) {
+    document.title = "Offre introuvable | Atlas Voyage";
     document.getElementById("app").innerHTML =
       header() +
-      `<main><div class="container"><div class="empty-state"><h2>Offre introuvable</h2><p>${esc(offersLoadError || "Cette offre n’existe plus ou n’est plus disponible.")}</p><a class="btn btn-blue" href="${root}accueil.html">Retour à l’accueil</a></div></div></main>` +
+      `<main id="main-content"><div class="container"><div class="empty-state offer-missing"><h1>Offre introuvable</h1><p>${esc(offersLoadError || "Cette offre n’existe plus ou n’est plus disponible.")}</p><div class="offer-missing__actions"><a class="btn btn-blue" href="${root}catalogue.html">Voir toutes les offres</a><a class="btn btn-outline" href="${root}accueil.html">Retour à l’accueil</a></div></div>${data.length ? `<section class="section offer-missing__suggest"><h2>Ces offres pourraient vous plaire</h2><div class="dest-grid">${data.slice(0, 4).map(card).join("")}</div></section>` : ""}</div></main>` +
       footer();
     return;
   }
@@ -2456,6 +2486,7 @@ function detail() {
   }
 
   document.title = d.title + " | Atlas Voyage";
+  setMetaDescription(`${d.title} — ${d.city || "Maroc"}. ${d.description || ""}`);
   document.getElementById("app").innerHTML =
     header(d.type) +
     `<main id="main-content"><div class="container"><div class="page-intro"><div class="breadcrumb"><a href="${root}accueil.html">Accueil</a> / <a href="${root}catalogue.html">Offres</a> / ${esc(d.city)}</div><h1>${esc(d.title)}</h1><p>${icon("pin")} ${esc(d.city)}${d.district ? `, ${esc(d.district)}` : ""}${d.stars ? ` · ${"★".repeat(d.stars)}` : ""}</p>${detailFavButton(d.id)}</div><div class="detail-grid"><div>${(() => { const imgs = (d.images && d.images.length ? d.images : [d.img]).slice(0, 3); return `<div class="gallery gallery--${imgs.length}" id="offer-gallery">${imgs.map((src, i) => `<img src="${esc(src)}" alt="${esc(d.title)}${i ? " — photo " + (i + 1) : ""}" class="gallery-thumb">`).join("")}</div>`; })()}<div class="detail-copy"><h2>${isHotel ? "Votre séjour, notre attention" : "À propos de cette offre"}</h2><p>${esc(d.desc)}</p><div class="amenities"><span>✓ Disponibilités vérifiées selon vos dates</span><span>✓ Assistance locale</span>${d.allowsPayOnArrival ? "<span>✓ Paiement à l’arrivée</span>" : ""}<span>✓ Fournisseur : ${esc(d.supplierName)}</span></div>${hotelRoomsMarkup}<h2>Localisation</h2><p>${d.district ? `${esc(d.district)}, ` : ""}${esc(d.city)}, Maroc.</p><div id="offer-map-container" class="av-map-container" style="margin-top:16px;"><div id="offer-map" class="av-map"></div></div></div></div><aside class="panel booking-box">${d.allowsPayOnArrival ? '<span class="badge">✓ Paiement à l’arrivée disponible</span>' : ""}<p style="margin:21px 0 4px;color:var(--muted)">À partir de</p><div class="result-price" id="box-total-price">${money(d.price)}${isHotel ? " / nuit" : ""}</div><p class="price-note">${d.nextAvailabilityStart ? `Prochaine disponibilité : ${new Date(d.nextAvailabilityStart).toLocaleDateString("fr-MA")} au ${new Date(d.nextAvailabilityEnd).toLocaleDateString("fr-MA")}` : "Aucune période disponible"}</p>${isHotel && hotelRoomTypes.length ? `<label for="hotel-room-select">Type de chambre</label><select id="hotel-room-select">${hotelRoomTypes.map(rt => `<option value="${rt.id}">${esc(rt.name)} (${money(rt.pricePerNight)} / nuit)</option>`).join("")}</select><label for="booking-rooms">Nombre de chambres</label><input id="booking-rooms" type="number" min="1" max="10" value="1">` : ""}<label for="start-date">${isHotel ? "Date d’arrivée" : "Date de début"}</label><input id="start-date" type="date"><label for="end-date">${isHotel ? "Date de départ" : "Date de fin"}</label><input id="end-date" type="date"><label for="booking-travelers">${isHotel ? "Adultes" : "Voyageurs / participants"}</label><input id="booking-travelers" type="number" min="1" max="100" value="1">${isHotel ? `<label for="booking-children">Enfants</label><input id="booking-children" type="number" min="0" max="20" value="0"><div id="children-ages-container" style="display:none;margin-top:8px;"></div>` : ""}${d.type === "Location de voiture" ? `<label for="booking-driver-age">Âge du conducteur</label><input id="booking-driver-age" type="number" min="${d.minimumDriverAge}" max="${d.maximumDriverAge}" value="35"><label>Lieu de prise en charge<input id="booking-pickup" value="${esc(d.pickupLocation)}" readonly></label><label>Lieu de restitution<select id="booking-dropoff"><option value="">Même lieu</option>${d.allowsDifferentDropoff ? d.dropoffLocations.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join("") : ""}</select></label>` : ""}<button class="btn btn-outline" id="add-cart">${icon("cart")} Ajouter au panier</button><button class="btn btn-yellow" id="book-now">Réserver maintenant ${icon("arrow")}</button></aside></div><div id="offer-reviews-section" style="margin-top:48px;"></div></div></main>` +
@@ -2766,6 +2797,21 @@ function detail() {
   }
 }
 function checkout() {
+  if (!loggedUser()) {
+    document.title = "Mon panier | Atlas Voyage";
+    document.getElementById("app").innerHTML = header() + `<main id="main-content" class="container section">
+      <nav class="av-stepper" aria-label="Étapes de votre réservation" style="margin: 24px 0 32px 0;">
+        <div class="av-stepper-progress"><div class="av-stepper-progress-bar" style="width: 0%;"></div></div>
+        <div class="av-step is-active"><div class="av-step-number">1</div><div class="av-step-label">1. Panier</div></div>
+        <div class="av-step"><div class="av-step-number">2</div><div class="av-step-label">2. Coordonnées</div></div>
+        <div class="av-step"><div class="av-step-number">3</div><div class="av-step-label">3. Paiement</div></div>
+        <div class="av-step"><div class="av-step-number">4</div><div class="av-step-label">4. Confirmation</div></div>
+      </nav>
+      <div class="bk-empty"><h1>Mon panier</h1><p>Connectez-vous avec votre compte client pour retrouver votre panier et finaliser votre réservation.</p>
+        <div class="bk-actions" style="justify-content:center"><a class="bk-button" href="${root}connexion.html?redirect=panier.html">Se connecter</a><a class="bk-button bk-secondary" href="${root}catalogue.html">Découvrir les offres</a></div></div>
+    </main>` + footer();
+    return;
+  }
   document.getElementById("app").innerHTML =
     header() +
     `<main id="main-content" class="container section">

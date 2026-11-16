@@ -161,6 +161,13 @@ const BookingsUI = (() => {
       ${role === "CLIENT" ? `<a class="bk-button bk-secondary" href="?page=tickets&booking=${booking.id}">${window.AtlasIcons ? AtlasIcons.html("messages-square") : ""}Une question sur cette réservation ?</a>` : ""}
       ${role === "SUPPLIER" ? `<button class="bk-button bk-secondary" data-bk-action="print">${window.AtlasIcons ? AtlasIcons.html("printer") : ""}Imprimer / PDF</button>` : ""}`;
   }
+  /** Après une annulation : remboursement effectué, partiel ou en cours de traitement par l'équipe. */
+  function refundNote(b) {
+    if (b.paymentStatus === "REFUNDED") return `<p class="bk-info bk-info--ok">Remboursement effectué : ${money(b.total)} seront recrédités sur votre carte sous quelques jours.</p>`;
+    if (b.paymentStatus === "PARTIALLY_REFUNDED") return '<p class="bk-info">Remboursement partiel effectué. Pour toute question, contactez le support.</p>';
+    if (b.paymentStatus === "PAID") return '<p class="bk-info">Remboursement en cours : l’équipe Atlas Voyage traite le remboursement de votre paiement.</p>';
+    return "";
+  }
   /** Règle d'annulation lisible : date limite précise, ou délai dépassé avec renvoi vers le support. */
   function cancellationNote(b) {
     if (b.scheduleChangedAt) return "Annulation sans frais possible jusqu’au départ (changement d’horaire).";
@@ -186,6 +193,7 @@ ${role === "CLIENT" && b.scheduleChangedAt && ["PENDING", "CONFIRMED"].includes(
       <p class="bk-payline"><span>Méthode : ${b.paymentMethod === "PAY_ON_ARRIVAL" ? "Paiement à l’arrivée" : "Paiement en ligne"}</span><span>Paiement : ${payBadge(b)}</span></p>
       ${b.status === "PENDING" && b.expiresAt ? `<p class="bk-info">À confirmer avant le ${clockDate(b.expiresAt)}. La capacité sera libérée après ce délai.${role === "CLIENT" ? " Finalisez votre paiement sandbox avant cette échéance." : ""}</p>` : ""}
       ${b.cancellationReason ? `<p>Motif d’annulation : ${esc(b.cancellationReason)}</p>` : ""}
+      ${role === "CLIENT" && ["CANCELLED", "EXPIRED"].includes(b.status) ? refundNote(b) : ""}
       ${lean(role) ? "" : '<p class="bk-note">L’annulation client dépend du délai applicable avant le premier service ; les actions disponibles sont vérifiées par le serveur. Prix TTC en MAD.</p>'}
       <div class="bk-actions">${actions(b, role)}</div><p class="bk-feedback" role="status"></p></article>`;
   }
@@ -434,7 +442,7 @@ ${role === "CLIENT" && b.scheduleChangedAt && ["PENDING", "CONFIRMED"].includes(
   }
   async function checkout(root) {
     root.classList.add("bk-module"); loading(root);
-    if (Auth.getUser()?.role !== "CLIENT") { root.innerHTML = '<div class="bk-empty"><h2>Connectez-vous pour réserver</h2><p>Votre compte client est nécessaire pour créer une réservation.</p><a class="bk-button" href="./connexion.html">Se connecter</a></div>'; return; }
+    if (Auth.getUser()?.role !== "CLIENT") { root.innerHTML = '<div class="bk-empty"><h2>Connectez-vous pour réserver</h2><p>Votre compte client est nécessaire pour créer une réservation.</p><a class="bk-button" href="./connexion.html?redirect=panier.html">Se connecter</a></div>'; return; }
     try {
       const cart = await api.get("/api/cart"); if (!root.isConnected) return;
       if (!cart.items.length) { root.innerHTML = '<div class="bk-empty"><h2>Votre panier est vide</h2><p>Choisissez une offre dans le catalogue pour préparer votre voyage.</p><a class="bk-button" href="' + (location.pathname.includes("/client/") ? "../" : "./") + 'accueil.html">Découvrir les offres</a></div>'; return; }

@@ -44,9 +44,10 @@ public class PaymentController {
  public PageResponse<PaymentResponse> list(@AuthenticationPrincipal AppUserDetails u,jakarta.servlet.http.HttpServletRequest request,
   @RequestParam(required=false)PaymentStatus status,@RequestParam(required=false)PaymentMethod method,
   @RequestParam(required=false)LocalDate from,@RequestParam(required=false)LocalDate to,@RequestParam(required=false)String search,
+  @RequestParam(defaultValue="false")boolean toRefund,
   @RequestParam(defaultValue="0")int page,@RequestParam(defaultValue="20")int size,@RequestParam(required=false)String sort){
   String path=request.getRequestURI();String scope=path.substring(path.lastIndexOf('/')+1);
-  return queries.list(u.getId(),scope,new PaymentQueries.Filters(status,method,from,to,search),page,size,sort);
+  return queries.list(u.getId(),scope,new PaymentQueries.Filters(status,method,from,to,search,toRefund),page,size,sort);
  }
 }
 

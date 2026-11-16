@@ -65,7 +65,8 @@ public class NotificationEventListener {
  public void confirmed(BookingConfirmedEvent e){safe(()->booking(e.eventId(),e.booking(),NotificationType.BOOKING_CONFIRMED,"Réservation confirmée","",false));}
  @TransactionalEventListener(phase=TransactionPhase.AFTER_COMMIT)
  public void cancelled(BookingCancelledEvent e){safe(()->booking(e.eventId(),e.booking(),NotificationType.BOOKING_CANCELLED,"Réservation annulée",
-  "\nAuteur : "+cut(e.cancelledBy(),80)+". Motif : "+cut(e.reason(),250)+". Un remboursement éventuel est traité séparément et consultable dans le paiement.",true));}
+  "\nAnnulée par : "+cut(e.cancelledBy(),80)+"."+(e.reason()==null||e.reason().isBlank()?"":" Motif : "+sentence(cut(e.reason(),250)))
+   +" Si un paiement a été encaissé, son remboursement apparaît sur la réservation.",true));}
  @TransactionalEventListener(phase=TransactionPhase.AFTER_COMMIT)
  public void received(PaymentReceivedEvent e){safe(()->booking(e.eventId(),e.booking(),NotificationType.PAYMENT_RECEIVED,"Paiement reçu",
   "\nMéthode : "+(e.method().equals("CARD")?"carte":"paiement à l'arrivée")+". Reçu le "+when(e.paidAt()==null?null:e.paidAt().atZone(java.time.ZoneOffset.UTC).withZoneSameInstant(java.time.ZoneId.of("Africa/Casablanca")).toLocalDateTime())+".",false));}
@@ -81,6 +82,12 @@ public class NotificationEventListener {
    e.active()?"Votre offre a été réactivée":"Votre offre a été désactivée",
    e.title()+" — Motif : "+cut(e.reason()==null?"Réactivation par l'administrateur":e.reason(),700),
    "?page=offers","OFFER",e.offerId(),e.eventId());
+ }
+ @TransactionalEventListener(phase=TransactionPhase.AFTER_COMMIT)
+ public void refunded(PaymentRefundedEvent e){
+  deliver(e.clientId(),NotificationType.PAYMENT_RECEIVED,(e.full()?"Remboursement effectué ":"Remboursement partiel ")+e.reference(),
+   e.reference()+" — Montant remboursé : "+mad(e.amount())+". Il sera recrédité sur votre carte sous quelques jours (paiement sandbox).",
+   "?page=reservation&id="+e.bookingId(),"PAYMENT",e.paymentId(),e.eventId());
  }
  @TransactionalEventListener(phase=TransactionPhase.AFTER_COMMIT)
  public void bundleModeration(BundleModerationChangedEvent e){

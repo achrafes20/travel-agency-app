@@ -56,6 +56,15 @@ public class PaymentService {
   if(!success)throw new BusinessException(ErrorCode.PAYMENT_FAILED,HttpStatus.BAD_GATEWAY,"Le remboursement n'a pas abouti. Réessayez avec une nouvelle demande.");
   return result;
  }
+ /** Rembourse automatiquement une annulation gratuite faite par le client ; sans effet s'il n'y a rien à rembourser. */
+ public void refundClientCancellation(Long clientId,Long bookingId){
+  outsideTransaction();
+  var plan=retry(()->transactions.prepareCancellationRefund(clientId,bookingId));
+  if(plan==null)return;
+  boolean success=true;
+  try{gateway.refund(plan.reference(),plan.amount(),"cancellation:"+plan.paymentId());}catch(RuntimeException e){success=false;}
+  transactions.finishCancellationRefund(clientId,plan,success);
+ }
  public PaymentReply collect(Long userId,Long id,String key,CashCollectionRequest request,String requestHash){
   outsideTransaction();PaymentIdempotency.validateKey(key);
   String hash=requestHash==null?idempotency.hash(request):requestHash;

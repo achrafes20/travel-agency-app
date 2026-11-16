@@ -27,6 +27,9 @@ public class NotificationEvents {
  public void payment(Payment p){
   if(p.getStatus()==PaymentStatus.PAID)publish(new PaymentReceivedEvent("payment:received:"+p.getId(),p.getId(),
    snapshot(p.getBooking()),p.getAmount(),p.getMethod().name(),p.getPaidAt()));
+  if(p.getStatus()==PaymentStatus.REFUNDED||p.getStatus()==PaymentStatus.PARTIALLY_REFUNDED)
+   publish(new PaymentRefundedEvent("payment:refunded:"+p.getId()+":"+p.getRefundedAmount(),p.getId(),p.getBooking().getId(),p.getBooking().getClient().getId(),
+    p.getBooking().getReference(),p.getRefundedAmount(),p.getStatus()==PaymentStatus.REFUNDED));
   if(p.getStatus()==PaymentStatus.FAILED)publish(new PaymentFailedEvent("payment:failed:"+p.getId(),p.getId(),snapshot(p.getBooking()),p.getFailureMessage()));
  }
 }
