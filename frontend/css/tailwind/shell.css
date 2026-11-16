@@ -111,6 +111,9 @@
   .av-sidebar__profile strong { @apply block truncate text-sm font-bold text-white; }
   .av-sidebar__profile small { @apply block text-[11px] text-white/60; }
   .av-sidebar__footer { @apply border-t border-white/10 px-6 py-4 text-[11px] text-white/40; }
+  /* Appel à l'action du menu client : retour au catalogue public pour réserver */
+  .av-sidebar__cta { @apply mx-3 mt-3 flex w-[calc(100%-1.5rem)] cursor-pointer items-center justify-center gap-2 rounded-xl border-0 bg-accent-400 px-3 py-2.5 text-[13px] font-extrabold text-brand-900 transition hover:bg-accent-300; }
+  .av-sidebar__cta .av-icon { @apply text-[15px]; }
 
   /* Menu replié */
   .av-sidebar.collapsed { @apply w-20; }
@@ -121,6 +124,7 @@
   .av-sidebar.collapsed .av-nav-count,
   .av-sidebar.collapsed .nav-count,
   .av-sidebar.collapsed .av-sidebar__profile > div,
+  .av-sidebar.collapsed .av-sidebar__cta span,
   .av-sidebar.collapsed .av-sidebar__footer { @apply hidden; }
   .av-sidebar.collapsed .av-nav-item { @apply justify-center px-0; }
   .av-sidebar.collapsed .av-sidebar__profile { @apply justify-center bg-transparent p-0; }

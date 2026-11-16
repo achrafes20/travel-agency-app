@@ -11,20 +11,7 @@ const me = (() => {
 const state = {
   sidebarCollapsed: false,
   page: "dashboard",
-  offerId: null,
-  payment: "card",
-  filter: "Toutes",
 };
-
-const photos = {
-  riad: "https://images.unsplash.com/photo-1719084198651-5ac167cb3e6e?auto=format&fit=crop&w=1200&q=85",
-  medersa: "https://images.unsplash.com/photo-1570133435536-7ececf000ef6?auto=format&fit=crop&w=900&q=85",
-  pool: "https://images.unsplash.com/photo-1570133435573-fcb96d98f69b?auto=format&fit=crop&w=900&q=85",
-  patio: "https://images.unsplash.com/photo-1624805098931-098c0d918b34?auto=format&fit=crop&w=900&q=85",
-};
-
-const bookings = [];
-
 
 function icon(name, size) {
   return AtlasIcons.html(name, "svg-icon", size);
@@ -80,6 +67,7 @@ function sidebar(active) {
   return `<aside class="av-sidebar${state.sidebarCollapsed ? " collapsed" : ""}">
     <p class="av-sidebar__label">Espace client</p>
     <div class="av-sidebar__profile"><span class="av-avatar">${esc(me.initials)}</span><div><strong>${esc(me.fullName)}</strong><small>Compte client</small></div></div>
+    <button class="av-sidebar__cta" data-page="catalogue" title="Réserver un voyage">${icon("compass")}<span>Réserver un voyage</span></button>
     <nav class="av-sidebar__nav">
     ${items.map(([name,label,page]) => `<button class="av-nav-item ${active === page ? "active" : ""}" data-page="${page}" title="${label}">${icon(name)}<span>${label}</span>${page === "panier" ? cartBadge("b") : ""}</button>`).join("")}
     </nav>
@@ -103,228 +91,14 @@ const OFFER_TYPES = [
   ["TAXI_TRANSFER", "Taxi / Transferts", "TAXI", "/ trajet"],
 ];
 const OFFER_TYPE = Object.fromEntries(OFFER_TYPES.map(([key, label, tag, unit]) => [key, { label, tag, unit }]));
-const PAGE_SIZE = 9;
-const SORTS = [["recent", "Plus récentes"], ["price_asc", "Prix croissant"], ["price_desc", "Prix décroissant"]];
-
-const catalog = {
-  cities: [],
-  cityId: "",
-  types: [],
-  maxPrice: null,
-  payOnArrival: false,
-  sort: "recent",
-  page: 0,
-  data: null,
-  error: "",
-  requestId: 0,
-};
 
 const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-const money = (value) => `${Number(value).toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} MAD`;
+const money = (value) => new Intl.NumberFormat("fr-MA", { style: "currency", currency: "MAD" }).format(Number(value || 0));
 const NO_IMAGE = "../images/zellige-vector.jpg"; // repli neutre : jamais une photo qui prétend montrer autre chose
-const offerImage = (offer) => (offer.images && offer.images[0]) || NO_IMAGE;
 const imageTag = (src, alt, extra = "") => `<img src="${esc(src)}" alt="${esc(alt)}" ${extra} onerror="this.onerror=null;this.src='${NO_IMAGE}'">`;
-const priceCap = () => Math.max(100, Math.ceil((catalog.data?.maxPrice || 0) / 100) * 100);
-
-function catalogue() {
-  return `${header()}<main class="catalogue static-page">
-    <div class="catalogue-head"><span class="eyebrow">OFFRES SÉLECTIONNÉES</span><h1>Explorez le Maroc à votre rythme</h1><p>Des séjours, activités et services proposés par nos partenaires locaux.</p>
-      <div class="compact-search simple"><span>${icon("map")}<small>DESTINATION</small><select id="cat-city" data-filter="city" aria-label="Destination"></select></span>${button("Rechercher", { iconName: "search", action: "search" })}</div>
-    </div>
-    <div class="catalogue-body">
-      <aside class="filters" id="cat-filters"></aside>
-      <section class="results" id="cat-results"><div class="empty-state"><h2>Chargement des offres…</h2></div></section>
-    </div>
-  </main>${footer()}`;
-}
-
-function paintCityOptions() {
-  const select = document.getElementById("cat-city");
-  if (!select) return;
-  select.innerHTML = `<option value="">Tout le Maroc</option>${catalog.cities.map((c) => `<option value="${c.id}" ${String(c.id) === String(catalog.cityId) ? "selected" : ""}>${esc(c.name)}</option>`).join("")}`;
-}
-
-function paintCatalogueFilters() {
-  const aside = document.getElementById("cat-filters");
-  if (!aside) return;
-  const counts = catalog.data?.typeCounts || {};
-  const cap = priceCap();
-  const value = Math.min(catalog.maxPrice ?? cap, cap);
-  aside.innerHTML = `<div><h3>Filtrer les offres</h3><button data-action="reset-filters">Réinitialiser</button></div>
-    <label>TYPE D'OFFRE</label>
-    ${OFFER_TYPES.map(([key, label]) => `<label class="checkline"><input type="checkbox" data-filter="type" value="${key}" ${catalog.types.includes(key) ? "checked" : ""}><span>${label}</span><small>${counts[key] ?? 0}</small></label>`).join("")}
-    <hr><label>PRIX MAXIMUM</label>
-    <div class="price-range"><span>0 MAD</span><b id="cat-price-label">${value.toLocaleString("fr-FR")} MAD</b></div>
-    <input type="range" id="cat-price" data-filter="price" min="0" max="${cap}" step="50" value="${value}">
-    <hr><label>OPTIONS</label>
-    <label class="checkline"><input type="checkbox" data-filter="pay" ${catalog.payOnArrival ? "checked" : ""}><span>Paiement à l'arrivée</span></label>`;
-}
-
-function activeChips() {
-  const chips = [];
-  if (catalog.cityId) chips.push(["city", esc(catalog.cities.find((c) => String(c.id) === String(catalog.cityId))?.name || "Ville")]);
-  catalog.types.forEach((t) => chips.push([`type:${t}`, OFFER_TYPE[t].label]));
-  if (catalog.maxPrice !== null) chips.push(["price", `Jusqu'à ${catalog.maxPrice.toLocaleString("fr-FR")} MAD`]);
-  if (catalog.payOnArrival) chips.push(["pay", "Paiement à l'arrivée"]);
-  return chips.map(([key, label]) => `<button data-action="chip-remove" data-key="${key}">${label} ×</button>`).join("");
-}
-
-function paginationHtml(data) {
-  if (data.totalPages <= 1) return "";
-  const last = data.totalPages - 1;
-  const pages = [...new Set([0, data.page - 1, data.page, data.page + 1, last])].filter((p) => p >= 0 && p <= last).sort((a, b) => a - b);
-  const items = [];
-  pages.forEach((p, i) => {
-    if (i > 0 && p - pages[i - 1] > 1) items.push("<span>…</span>");
-    items.push(`<button data-action="cat-page" data-index="${p}" class="${p === data.page ? "active" : ""}" aria-label="Page ${p + 1}">${p + 1}</button>`);
-  });
-  return `<div class="pagination"><button data-action="cat-page" data-index="${data.page - 1}" ${data.page === 0 ? "disabled" : ""} aria-label="Page précédente">‹</button>${items.join("")}<button data-action="cat-page" data-index="${data.page + 1}" ${data.page === last ? "disabled" : ""} aria-label="Page suivante">›</button></div>`;
-}
-
-function offerCard(offer) {
-  const type = OFFER_TYPE[offer.type];
-  const availability = offer.nextAvailabilityStart ? `<em class="low-stock">Dès le ${new Date(offer.nextAvailabilityStart).toLocaleDateString("fr-MA")}</em>` : "";
-  return `<article class="offer-card" data-offer="${offer.id}"><div class="offer-image-static">${imageTag(offerImage(offer), offer.title)}<span>${type.tag}</span></div>
-    <div class="offer-content"><small>${icon("map", 14)}${esc(offer.cityName)}</small><h3>${esc(offer.title)}</h3><div class="rating">${availability}${offer.allowsPayOnArrival ? '<span class="pay-tag">Paiement à l\'arrivée</span>' : ""}</div><hr>
-      <div><span>À partir de <b>${money(offer.basePrice)}</b><small>${type.unit}</small></span><button data-action="open-offer" data-id="${offer.id}" aria-label="Voir ${esc(offer.title)}">${icon("arrow")}</button></div></div></article>`;
-}
-
-function paintCatalogueResults() {
-  const box = document.getElementById("cat-results");
-  if (!box) return;
-  if (catalog.error) {
-    box.innerHTML = `<div class="empty-state"><h2>Impossible de charger les offres</h2><p>${esc(catalog.error)}</p>${button("Réessayer", { action: "search" })}</div>`;
-    return;
-  }
-  const data = catalog.data;
-  if (!data) return;
-  const total = data.totalElements;
-  box.innerHTML = `<div class="results-head"><div><b>${total} offre${total > 1 ? "s" : ""} trouvée${total > 1 ? "s" : ""}</b><div class="chips">${activeChips()}</div></div>
-      <select data-filter="sort" aria-label="Trier">${SORTS.map(([key, label]) => `<option value="${key}" ${catalog.sort === key ? "selected" : ""}>${label}</option>`).join("")}</select></div>
-    ${total === 0
-      ? `<div class="empty-state"><h2>Aucune offre ne correspond</h2><p>Essayez une autre destination ou élargissez vos filtres.</p>${button("Réinitialiser les filtres", { variant: "outline", action: "reset-filters" })}</div>`
-      : `<div class="offer-grid">${data.content.map(offerCard).join("")}</div>${paginationHtml(data)}`}`;
-}
-
-async function loadCatalogue() {
-  const request = ++catalog.requestId;
-  const query = new URLSearchParams({ page: catalog.page, size: PAGE_SIZE, sort: catalog.sort });
-  if (catalog.cityId) query.set("cityId", catalog.cityId);
-  if (catalog.types.length) query.set("types", catalog.types.join(","));
-  if (catalog.maxPrice !== null) query.set("maxPrice", catalog.maxPrice);
-  if (catalog.payOnArrival) query.set("payOnArrival", "true");
-  try {
-    const data = await api.get(`/api/offers/search?${query}`);
-    if (request !== catalog.requestId) return;
-    catalog.data = data;
-    catalog.error = "";
-  } catch (err) {
-    if (request !== catalog.requestId) return;
-    catalog.error = err.message === "Failed to fetch" ? "Le serveur est injoignable. Vérifiez que le backend est démarré." : err.message;
-  }
-  paintCatalogueFilters();
-  paintCatalogueResults();
-}
-
-async function initCatalogue() {
-  paintCityOptions();
-  paintCatalogueFilters();
-  if (!catalog.cities.length) {
-    try {
-      catalog.cities = await api.get("/api/cities");
-      paintCityOptions();
-    } catch {
-      /* la liste des villes est facultative : le catalogue reste utilisable */
-    }
-  }
-  await loadCatalogue();
-}
-
-function setCatalogueFilter(key, value) {
-  catalog.page = 0;
-  if (key === "city") catalog.cityId = value;
-  if (key === "sort") catalog.sort = value;
-  if (key === "pay") catalog.payOnArrival = value;
-  if (key === "price") catalog.maxPrice = Number(value) >= priceCap() ? null : Number(value);
-  if (key === "type") {
-    catalog.types = catalog.types.includes(value) ? catalog.types.filter((t) => t !== value) : [...catalog.types, value];
-  }
-  loadCatalogue();
-}
-
-function resetCatalogueFilters() {
-  Object.assign(catalog, { cityId: "", types: [], maxPrice: null, payOnArrival: false, sort: "recent", page: 0 });
-  paintCityOptions();
-  loadCatalogue();
-}
 
 /* ---------- Détail d'une offre ---------- */
 
-const detailState = { offer: null, error: "", quantity: 1 };
-
-function offerDetail() {
-  return `${header()}<main class="static-page offer-page"><div id="offer-detail"><div class="empty-state"><h2>Chargement de l'offre…</h2></div></div></main>${footer()}`;
-}
-
-const dateTime = (iso) => (iso ? new Date(iso).toLocaleString("fr-FR", { dateStyle: "medium", timeStyle: "short" }) : "—");
-const yesNo = (value) => (value ? "Oui" : "Non");
-
-function offerFacts(o) {
-  const rows = {
-    HOTEL: [["Classement", "★".repeat(o.stars || 0) || "—"], ["Type de chambre", o.roomType], ["Adresse", o.address]],
-    FLIGHT: [["Compagnie", o.airline], ["N° de vol", o.flightNumber], ["Trajet", `${o.departureAirport || "—"} → ${o.arrivalAirport || "—"}`], ["Départ", dateTime(o.departureDateTime)], ["Arrivée", dateTime(o.arrivalDateTime)]],
-    CAR: [["Marque", [o.brand, o.model].filter(Boolean).join(" ")], ["Boîte de vitesses", o.transmission], ["Places", o.seats]],
-    TAXI_TRANSFER: [["Prise en charge", o.pickupLocation], ["Dépose", o.dropoffLocation], ["Véhicule", o.vehicleType]],
-    EXCURSION: [["Durée", o.durationHours ? `${o.durationHours} h` : "—"], ["Guide inclus", yesNo(o.includesGuide)], ["Transport inclus", yesNo(o.includesTransport)], ["Itinéraire", o.itinerary]],
-  }[o.type] || [];
-  return rows.filter(([, value]) => value !== null && value !== undefined && value !== "").map(([label, value]) => `<div><dt>${label}</dt><dd>${esc(value)}</dd></div>`).join("");
-}
-
-function paintOfferDetail() {
-  const box = document.getElementById("offer-detail");
-  if (!box) return;
-  if (detailState.error) {
-    box.innerHTML = `<div class="empty-state"><h2>Offre introuvable</h2><p>${esc(detailState.error)}</p>${button("Retour au catalogue", { variant: "outline", page: "catalogue" })}</div>`;
-    return;
-  }
-  const o = detailState.offer;
-  if (!o) return;
-  const images = o.images?.length ? o.images : [NO_IMAGE];
-  const type = OFFER_TYPE[o.type];
-  const available = o.active && (o.availableNow || o.nextAvailabilityStart);
-  box.innerHTML = `<button class="back" data-page="catalogue">‹ Retour au catalogue</button>
-    <div class="offer-layout">
-      <section class="offer-gallery"><div class="offer-main-image">${imageTag(images[0], o.title, 'id="gallery-main"')}<span>${type.tag}</span></div>
-        ${images.length > 1 ? `<div class="offer-thumbs">${images.map((src, i) => `<button data-action="gallery" data-src="${esc(src)}" class="${i === 0 ? "active" : ""}" aria-label="Photo ${i + 1}">${imageTag(src, "")}</button>`).join("")}</div>` : ""}
-        ${o.description ? `<h2>Description</h2><p class="offer-description">${esc(o.description)}</p>` : ""}
-        <h2>Détails</h2><dl class="offer-facts">${offerFacts(o)}</dl>
-      </section>
-      <aside class="offer-buy card"><small>${icon("map", 14)}${esc(o.cityName)}</small><h1>${esc(o.title)}</h1>
-        <div class="offer-price">À partir de <b>${money(o.basePrice)}</b><small>${type.unit}</small></div>
-        <ul class="offer-badges">${available ? `<li class="ok">${o.availableNow ? "Disponible maintenant" : `Disponible dès le ${new Date(o.nextAvailabilityStart).toLocaleDateString("fr-MA")}`}</li>` : '<li class="ko">Aucune période disponible</li>'}${o.allowsPayOnArrival ? "<li>Paiement à l'arrivée possible</li>" : "<li>Paiement en ligne</li>"}</ul>
-        <p class="offer-supplier">Proposé par <b>${esc(o.supplierName)}</b></p>
-        ${available ? `<div class="quantity"><button data-action="detail-qty" data-delta="-1" aria-label="Diminuer la quantité">${icon("minus", 15)}</button><b id="detail-qty">${detailState.quantity}</b><button data-action="detail-qty" data-delta="1" aria-label="Augmenter la quantité">${icon("plus", 15)}</button><span>${type.unit.replace("/ ", "")}${detailState.quantity > 1 ? "s" : ""}</span></div>` : ""}
-        ${button("Ajouter au panier", { iconName: "cart", action: "add-to-cart", disabled: !available })}
-        <p class="offer-note" id="offer-note">${available ? "La disponibilité est vérifiée pour la période choisie." : "Cette offre ne peut pas être ajoutée au panier."}</p></aside>
-    </div>`;
-}
-
-async function loadOfferDetail() {
-  detailState.offer = null;
-  detailState.error = "";
-  detailState.quantity = 1;
-  try {
-    detailState.offer = await api.get(`/api/offers/${state.offerId}`);
-  } catch (err) {
-    detailState.error = err.message === "Failed to fetch" ? "Le serveur est injoignable." : err.message;
-  }
-  paintOfferDetail();
-}
-
-function openOffer(id) {
-  state.offerId = id;
-  render("offre");
-}
 
 /* ---------- Panier (API /api/cart) ---------- */
 
@@ -469,14 +243,6 @@ function tickets() {
 
 function profile() { return shell('<div id="profile-module"></div>',"profil"); }
 
-function home() {
-  return `${header()}<main class="static-page"><section class="hero" style="background-image:linear-gradient(90deg,rgba(8,27,69,.89),rgba(11,42,107,.42)),url('${photos.riad}')"><div class="hero-inner"><span class="eyebrow">L'ÉVASION COMMENCE ICI</span><h1>Le Maroc vous attend.<br>Vivez-le pleinement.</h1><p>Des expériences choisies avec soin, du vol jusqu'au dernier souvenir.</p><div class="searchbar"><button>${icon("map")}<span><small>Ville</small><b>Où allez-vous ?</b></span></button><button>${icon("calendar")}<span><small>Date de départ</small><b>18/04/2026</b></span></button><button>${icon("calendar")}<span><small>Date de retour</small><b>20/04/2026</b></span></button><button>${icon("user")}<span><small>Voyageurs</small><b>2 adultes</b></span></button>${button("Rechercher",{iconName:"search",page:"catalogue"})}</div><div class="hero-trust"><span>${icon("shield")}Paiement sécurisé</span><span>${icon("check")}Annulation gratuite</span><span>${icon("help")}Support local 7j/7</span></div></div></section><section class="home-section"><span class="eyebrow">EXPLOREZ LE ROYAUME</span><h2>Une façon unique de voyager au Maroc</h2><div class="feature-grid">${[["bed","Hôtels & Riads"],["plane","Vols"],["car","Voitures"],["taxi","Transferts"],["compass","Excursions"]].map(([name,label]) => `<button data-page="catalogue"><span>${icon(name)}</span><b>${label}</b><small>Des expériences authentiques sélectionnées avec soin.</small><em>Découvrir ${icon("arrow",14)}</em></button>`).join("")}</div></section><section class="home-section soft"><div class="section-title"><div><span class="eyebrow">NOS INCONTOURNABLES</span><h2>Villes populaires</h2></div><button data-page="catalogue">Explorer toutes les offres ${icon("arrow",17)}</button></div><div class="city-grid">${[[photos.medersa,"Marrakech","490,00"],[photos.pool,"Chefchaouen","250,00"],[photos.patio,"Fès","390,00"]].map(([image,title,price]) => `<button style="background-image:linear-gradient(0deg,rgba(8,27,69,.82),transparent 65%),url('${image}')" data-page="catalogue"><span><b>${title}</b><small>À partir de ${price} MAD</small></span><i>${icon("arrow")}</i></button>`).join("")}</div></section></main>${footer()}`;
-}
-
-function footer() {
-  return `<footer><div>${logo()}<p>Le Maroc, à votre manière.</p></div><div><b>EXPLORER</b><button data-page="catalogue">Découvrir les offres</button><button data-page="panier">Mon panier</button><button data-page="reservations">Mes réservations</button></div><div><b>ATLAS VOYAGE</b><button>À propos</button><button>Centre d'aide</button><button>Conditions générales</button></div><hr><small>© 2026 Atlas Voyage · Créé avec hospitalité au Maroc</small></footer>`;
-}
-
 function payment() { return shell('<div id="payment-module"></div>', "reservations"); }
 
 function notificationsPage() { return shell('<div id="notification-module"></div>', "notifications"); }
@@ -485,6 +251,7 @@ function favoritesPage() {
   return shell('<div id="favorites-module" class="favorites-container"><div class="p-8 text-center text-slate-500">Chargement de vos favoris…</div></div>', "favorites");
 }
 
+const FAVORITE_TYPES = { HOTEL: "Hôtel & riad", FLIGHT: "Vol", CAR: "Location de voiture", TAXI_TRANSFER: "Taxi / transfert", EXCURSION: "Excursion" };
 async function initFavorites(container, page = 0) {
   if (!container) return;
   container.innerHTML = `
@@ -528,8 +295,8 @@ async function initFavorites(container, page = 0) {
     `;
 
     for (const item of items) {
-      const img = item.firstImage || "../images/marrakech.jpg";
-      const inactiveBadge = !item.offerActive
+      const img = item.primaryImage || "../images/marrakech.jpg";
+      const inactiveBadge = item.active === false
         ? '<span style="position:absolute;top:10px;left:10px;background:#ef4444;color:#fff;padding:4px 8px;border-radius:4px;font-size:11px;font-weight:600;z-index:2">Indisponible</span>'
         : "";
 
@@ -543,13 +310,13 @@ async function initFavorites(container, page = 0) {
             </button>
           </div>
           <div style="padding:16px;flex:1;display:flex;flex-direction:column">
-            <div style="font-size:12px;font-weight:600;color:#0284c7;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:4px">${esc(item.type || "Offre")}</div>
+            <div style="font-size:12px;font-weight:600;color:#0284c7;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:4px">${esc(FAVORITE_TYPES[item.type] || "Offre")}</div>
             <h3 style="font-size:16px;font-weight:700;color:#0f172a;margin:0 0 6px;line-height:1.3">${esc(item.title)}</h3>
-            <p style="font-size:13px;color:#64748b;margin:0 0 12px">${esc(item.city || "Maroc")}</p>
+            <p style="font-size:13px;color:#64748b;margin:0 0 12px">${esc(item.cityName || "Maroc")}</p>
             <div style="margin-top:auto;display:flex;align-items:baseline;justify-content:space-between;padding-top:12px;border-top:1px solid #f1f5f9">
               <div>
                 <span style="font-size:11px;color:#64748b;display:block">À partir de</span>
-                <strong style="font-size:18px;color:#081b45">${Number(item.basePrice || 0).toLocaleString("fr-MA")} MAD</strong>
+                <strong style="font-size:18px;color:#081b45">${money(item.basePrice || 0)}</strong>
               </div>
               <a href="../offre.html?id=${item.offerId}" style="display:inline-flex;align-items:center;gap:4px;padding:6px 12px;border-radius:6px;background:#081b45;color:#fff;font-size:13px;font-weight:600;text-decoration:none">
                 <span>Voir</span>
@@ -641,8 +408,6 @@ function render(page = state.page) {
   window.history.replaceState({}, "", `${window.location.pathname}?${params.toString()}`);
   document.getElementById("app").innerHTML = (views[page] || dashboard)();
   window.scrollTo({ top: 0, behavior: "smooth" });
-  if (page === "catalogue") initCatalogue();
-  if (page === "offre") loadOfferDetail();
   if (page === "panier") paintCart();
   const bookingRoot = document.getElementById("booking-module");
   if (bookingRoot) {
@@ -684,11 +449,6 @@ function modal(title, message, confirmLabel, callback) {
 }
 
 document.addEventListener("click", (event) => {
-  const card = event.target.closest("[data-offer]");
-  if (card && !event.target.closest("button")) {
-    openOffer(card.dataset.offer);
-    return;
-  }
   const target = event.target.closest("button");
   if (!target) return;
   if (target.dataset.page) {
@@ -705,18 +465,6 @@ document.addEventListener("click", (event) => {
     target.setAttribute("aria-label", state.sidebarCollapsed ? "Déplier le menu" : "Replier le menu");
   }
   if (action === "account") document.getElementById("account-menu")?.classList.toggle("open");
-  if (action === "detail-qty") {
-    const max = detailState.offer?.availableCapacity ?? 1;
-    detailState.quantity = Math.min(Math.max(1, detailState.quantity + Number(target.dataset.delta)), max);
-    document.getElementById("detail-qty").textContent = detailState.quantity;
-  }
-  if (action === "add-to-cart") {
-    const offer = detailState.offer;
-    cartCall(() => api.post("/api/cart/items", { offerId: offer.id, quantity: detailState.quantity }), `« ${offer.title} » ajouté au panier.`).then((ok) => {
-      const note = document.getElementById("offer-note");
-      if (ok && note) note.innerHTML = `${icon("check", 12)} Dans votre panier · <button class="link-btn" data-page="panier">Voir le panier</button>`;
-    });
-  }
   if (action === "reload-cart") loadCart();
   if (action === "cart-qty") cartCall(() => api.put(`/api/cart/items/${target.dataset.id}`, { quantity: Number(target.dataset.qty) }));
   if (action === "promo-apply") {
@@ -725,52 +473,11 @@ document.addEventListener("click", (event) => {
     else cartCall(() => api.post("/api/cart/promo", { code }), "Code promo appliqué.");
   }
   if (action === "promo-remove") cartCall(() => api.delete("/api/cart/promo"), "Code promo retiré.");
-  if (action === "pay-card") { state.payment = "card"; render("checkout"); }
-  if (action === "pay-later") { state.payment = "later"; render("checkout"); }
 
-
-  if (action === "print") window.print();
-  if (action === "save-profile") toast("Vos informations ont été enregistrées.", "success");
-  if (action === "favorite") { target.textContent = target.textContent === "♥" ? "♡" : "♥"; toast("Liste de favoris mise à jour."); }
-  if (action === "reset-filters") resetCatalogueFilters();
-  if (action === "search") { catalog.page = 0; loadCatalogue(); }
-  if (action === "open-offer") openOffer(target.dataset.id);
-  if (action === "cat-page") {
-    catalog.page = Number(target.dataset.index);
-    loadCatalogue().then(() => document.querySelector(".catalogue-body")?.scrollIntoView({ behavior: "smooth" }));
-  }
-  if (action === "category") {
-    catalog.types = [target.dataset.type];
-    catalog.page = 0;
-    render("catalogue");
-  }
-  if (action === "chip-remove") {
-    const key = target.dataset.key;
-    if (key === "city") { catalog.cityId = ""; paintCityOptions(); setCatalogueFilter("city", ""); }
-    else if (key === "price") setCatalogueFilter("price", priceCap());
-    else if (key === "pay") setCatalogueFilter("pay", false);
-    else setCatalogueFilter("type", key.split(":")[1]);
-  }
-  if (action === "gallery") {
-    const main = document.getElementById("gallery-main");
-    if (main) main.src = target.dataset.src;
-    document.querySelectorAll(".offer-thumbs button").forEach((b) => b.classList.toggle("active", b === target));
-  }
   if (action === "cart-remove") modal("Retirer cet article ?", `« ${esc(target.dataset.title)} » sera supprimé de votre panier.`, "Retirer", () => cartCall(() => api.delete(`/api/cart/items/${target.dataset.id}`), "Article retiré du panier."));
   if (action === "clear-cart") modal("Vider le panier ?", "Tous les articles seront retirés de votre panier.", "Vider le panier", () => cartCall(() => api.delete("/api/cart"), "Votre panier est maintenant vide."));
 
-  // if (action === "new-ticket") handled in TicketsUI
-  // if (action === "open-ticket") handled in TicketsUI
-  if (action === "photo") toast("Sélectionnez une photo JPG ou PNG de moins de 2 Mo.");
   if (action === "logout") Auth.logout();
-});
-
-document.addEventListener("change", (event) => {
-  const filter = event.target.dataset?.filter;
-  if (!filter) return;
-  if (filter === "type") setCatalogueFilter("type", event.target.value);
-  else if (filter === "pay") setCatalogueFilter("pay", event.target.checked);
-  else setCatalogueFilter(filter, event.target.value);
 });
 
 document.addEventListener("keydown", (event) => {
@@ -780,9 +487,6 @@ document.addEventListener("keydown", (event) => {
 });
 
 document.addEventListener("input", (event) => {
-  if (event.target.id === "cat-price") {
-    document.getElementById("cat-price-label").textContent = `${Number(event.target.value).toLocaleString("fr-FR")} MAD`;
-  }
   if (event.target.id === "card-number") {
     let value = event.target.value.replace(/\D/g, "").slice(0, 16);
     event.target.value = value.replace(/(\d{4})(?=\d)/g, "$1 ");
@@ -791,7 +495,6 @@ document.addEventListener("input", (event) => {
   }
 });
 
-state.offerId = new URLSearchParams(window.location.search).get("id");
 const initialPage = new URLSearchParams(window.location.search).get("page") || "dashboard";
 
 if (window.I18n) {

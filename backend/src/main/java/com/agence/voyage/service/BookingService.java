@@ -525,7 +525,12 @@ public class BookingService {
    if(f.to()!=null)where.add(cb.lessThan(root.get("createdAt"),f.to().plusDays(1).atStartOfDay()));
    if(f.reference()!=null&&!f.reference().isBlank())where.add(cb.like(cb.lower(root.get("reference")),like(f.reference())));
    if(f.client()!=null&&!f.client().isBlank())where.add(cb.or(cb.like(cb.lower(root.get("client").get("email")),like(f.client())),cb.like(cb.lower(root.get("client").get("fullName")),like(f.client()))));
-   if(f.search()!=null&&!f.search().isBlank())where.add(cb.or(cb.like(cb.lower(root.get("reference")),like(f.search())),cb.like(cb.lower(root.get("client").get("fullName")),like(f.search()))));
+   if(f.search()!=null&&!f.search().isBlank()){
+    // Référence, nom du client ou intitulé d'une prestation réservée (« Riad », « Vol »…).
+    Subquery<Long> byTitle=query.subquery(Long.class);Root<BookingItem> ti2=byTitle.from(BookingItem.class);
+    byTitle.select(ti2.get("booking").get("id")).where(cb.like(cb.lower(ti2.get("titleSnapshot")),like(f.search())));
+    where.add(cb.or(cb.like(cb.lower(root.get("reference")),like(f.search())),cb.like(cb.lower(root.get("client").get("fullName")),like(f.search())),root.get("id").in(byTitle)));
+   }
    return cb.and(where.toArray(Predicate[]::new));
   };
   Page<Booking> result=bookings.findAll(specification,PageRequest.of(PaginationSupport.page(page),PaginationSupport.size(size),Sort.by(Sort.Direction.fromString(parts[1]),parts[0]).and(Sort.by("id"))));

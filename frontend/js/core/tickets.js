@@ -122,6 +122,11 @@ const TicketsUI = (() => {
 
       container.querySelector("#btn-create-ticket").onclick = () => openCreateTicketModal(loadData);
       loadData();
+      const linked = Number(new URLSearchParams(location.search).get("booking"));
+      if (linked) {
+        const url = new URL(location.href); url.searchParams.delete("booking"); history.replaceState({}, "", url);
+        openCreateTicketModal(loadData, { bookingId: linked, category: "BOOKING" });
+      }
     }
 
     async function loadData() {
@@ -466,7 +471,15 @@ const TicketsUI = (() => {
   // =========================================================================
   // MODALE DE CRÉATION DE TICKET
   // =========================================================================
-  async function openCreateTicketModal(onCreated) {
+  const BOOKING_TYPES = { HOTEL: "Hôtel", FLIGHT: "Vol", CAR: "Voiture", TAXI_TRANSFER: "Transfert", EXCURSION: "Excursion" };
+  const BOOKING_STATUS = { PENDING: "En attente", CONFIRMED: "Confirmée", COMPLETED: "Terminée", CANCELLED: "Annulée", EXPIRED: "Expirée" };
+  function bookingOptionLabel(b) {
+    const types = [...new Set(b.offerTypes || [])].map(t => BOOKING_TYPES[t] || t).join(" + ");
+    const when = b.serviceStartAt ? new Date(b.serviceStartAt).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" }) : "";
+    const amount = new Intl.NumberFormat("fr-MA", { style: "currency", currency: "MAD" }).format(Number(b.total || 0));
+    return [b.reference, types, when, BOOKING_STATUS[b.status] || b.status, amount].filter(Boolean).join(" · ");
+  }
+  async function openCreateTicketModal(onCreated, preset = {}) {
     const overlay = document.createElement("div");
     overlay.className = "ticket-modal-overlay tk-ui";
     overlay.setAttribute("role", "dialog");
@@ -475,7 +488,8 @@ const TicketsUI = (() => {
     let bookings = [];
     try {
       const resp = await api.get(Auth.getUser()?.role === "SUPPLIER" ? "/api/bookings/supplier?size=50" : "/api/bookings?size=50");
-      bookings = resp.content || [];
+      const active = (s) => (s === "PENDING" || s === "CONFIRMED" ? 0 : 1);
+      bookings = (resp.content || []).sort((x, y) => active(x.status) - active(y.status) || String(y.serviceStartAt || "").localeCompare(String(x.serviceStartAt || "")));
     } catch {
       // Si non supporté ou pas de réservation, liste vide
     }
@@ -490,14 +504,14 @@ const TicketsUI = (() => {
           <div class="ticket-modal-body">
             <div class="ticket-form-group">
               <label class="ticket-form-label" for="tk-subject">Sujet de votre demande <small>(5 à 150 caractères)</small> *</label>
-              <input type="text" class="ticket-form-input" id="tk-subject" required minlength="5" maxlength="150" placeholder="Ex: Précision sur l'horaire de transfert" />
+              <input type="text" class="ticket-form-input" id="tk-subject" required minlength="5" maxlength="150" placeholder="Ex: Précision sur l'horaire de transfert" value="${esc(preset.bookingId ? "Question sur la réservation " + (bookings.find(b => b.id === preset.bookingId)?.reference || "") : "")}" />
             </div>
 
             <div class="grid grid-cols-2 gap-4">
               <div class="ticket-form-group">
                 <label class="ticket-form-label" for="tk-category">Catégorie *</label>
                 <select class="ticket-form-select" id="tk-category" required>
-                  ${Object.entries(CATEGORIES).map(([k, v]) => `<option value="${esc(k)}">${esc(v)}</option>`).join("")}
+                  ${Object.entries(CATEGORIES).map(([k, v]) => `<option value="${esc(k)}" ${preset.category === k ? "selected" : ""}>${esc(v)}</option>`).join("")}
                 </select>
               </div>
 
@@ -517,7 +531,7 @@ const TicketsUI = (() => {
                 <label class="ticket-form-label" for="tk-booking">Réservation liée <small>(optionnel)</small></label>
                 <select class="ticket-form-select" id="tk-booking">
                   <option value="">Aucune réservation liée</option>
-                  ${bookings.map(b => `<option value="${b.id}">${esc(b.reference)} — ${esc(b.status)} (${b.total} MAD)</option>`).join("")}
+                  ${bookings.map(b => `<option value="${b.id}" ${preset.bookingId === b.id ? "selected" : ""}>${esc(bookingOptionLabel(b))}</option>`).join("")}
                 </select>
               </div>
             ` : ""}

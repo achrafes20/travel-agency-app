@@ -33,6 +33,16 @@ Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 - **Excursions** : recherche par jour de départ et places restantes (corrigée : elle ne trouvait aucun départ), « 10 h » n'apparaît plus comme un lieu ; tarif enfant (2 à 11 ans) ; informations pratiques (point de rendez-vous, inclus / non inclus, langues du guide, difficulté, minimum de participants) ; fiche avec itinéraire en étapes, choix du départ, adultes / enfants et total ; bandeau de recherche compact (participants 1 à 30). Classe `ExcursionFares`.
 - **Modifier une réservation au guichet** : bouton « Modifier » (agent) qui rouvre la fiche en mode guichet ; la nouvelle réservation remplace l'ancienne (annulée avec « remplacée par BK-… », places rendues, client prévenu), dans une seule transaction ; refusé si le service a commencé ou si la réservation est déjà payée en ligne. Champ `replacesBookingId` de `POST /api/bookings/for-client`.
 - **Statistiques** : revenus des fournisseurs et classements (destinations, offres) calculés sur le montant réel des lignes (tarifs enfant / bébé, nuits, jours de location, véhicules) au lieu de « prix unitaire × quantité ».
+- **Espace client** :
+  - Bouton « Réserver un voyage » en tête du menu (catalogue public).
+  - Fiche d'une réservation : bouton « Une question sur cette réservation ? » qui ouvre un ticket déjà lié (catégorie Réservation, sujet pré-rempli) ; règle d'annulation explicite (« Annulation gratuite jusqu'au … », ou délai dépassé avec renvoi vers le support).
+  - Nouveau ticket : réservations présentées lisiblement (référence · prestations · date · statut · montant), en cours d'abord.
+  - Mes réservations : recherche « Référence ou prestation » ; la recherche des réservations (tous les espaces) porte aussi sur l'intitulé des prestations.
+  - Notifications : montants au format de l'application (4.338,00 MAD), dates lisibles (« 22/11/2026 à 07:00 », heure de paiement à l'heure du Maroc), ponctuation corrigée.
+  - **Correctif : Mes favoris** affichait chaque offre « Indisponible », avec une photo par défaut et « Maroc » (champs `primaryImage`, `active`, `cityName` mal lus) ; type en français et prix formaté.
+  - Paiement : après un refus de carte, le titulaire et l'expiration restent saisis (seuls le numéro et le CVC sont effacés) ; dates de la prestation lisibles.
+  - Montants au même format partout (panier compris) ; ligne « Remise » de la commande affichée seulement s'il y a une remise.
+  - Ancien catalogue et ancienne fiche d'offre de l'espace client supprimés (code mort, environ 300 lignes) : les offres passent toutes par le site public.
 - **Espace admin complet** :
   - Page « Packs » : supervision des packs des agents (prestations, remise, prix, places, statut), filtres par statut et par agent, retrait de la vente avec motif (l'agent est notifié, le pack disparaît du site et ne peut plus être réservé) et remise en vente, suppression d'un pack jamais réservé. Endpoint `POST /api/bundles/{id}/moderation`, colonnes `bundles.active`, `moderation_reason`, `moderated_at` (script `scripts/migrations/V24__bundle_moderation.sql`), actions d'audit `BUNDLE_MODERATED` et `BUNDLE_DELETED`.
   - Tableau de bord : indicateur « Remises packs offertes » (champ `packs` de `/api/stats/admin`).

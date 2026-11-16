@@ -3,6 +3,7 @@ const PaymentsUI = (() => {
   const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   const labels = { PENDING: "En attente", PROCESSING: "En cours", PAID: "Payé", FAILED: "Échec", CANCELLED: "Annulé", PARTIALLY_REFUNDED: "Partiellement remboursé", REFUNDED: "Remboursé" };
   const money = value => new Intl.NumberFormat("fr-MA", {style:"currency",currency:"MAD"}).format(Number(value || 0));
+  const when = value => value ? new Date(value).toLocaleString("fr-FR", { dateStyle: "medium", timeStyle: "short" }) : "—";
   const utc = value => value ? Date.parse(value.endsWith("Z") || /[+-][0-9]{2}:[0-9]{2}$/.test(value) ? value : value + "Z") : NaN;
   const date = value => value ? new Date(utc(value)).toLocaleString("fr-FR", {dateStyle:"medium",timeStyle:"short"}) : "—";
   const badge = value => `<span class="bk-badge bk-${esc(value)}">${esc(labels[value] || value)}</span>`;
@@ -49,7 +50,7 @@ const PaymentsUI = (() => {
       const expired = booking.status === "EXPIRED" || booking.expiresAt && utc(booking.expiresAt) <= Date.now();
       const publicRoot = location.pathname.includes("/client/") ? "../" : "./";
       root.innerHTML = banner + `<h1>Régler votre réservation</h1><div class="pm-checkout"><section class="pm-panel"><h2>${esc(booking.reference)}</h2>
-        ${booking.items.filter(i => !i.parentItemId).map(i => `<div class="bk-item"><div><strong>${esc(i.title)}</strong><p>${esc(i.serviceStartAt?.replace("T"," "))} → ${esc(i.serviceEndAt?.replace("T"," "))}</p></div><strong>${money(i.lineTotal)}</strong></div>`).join("")}
+        ${booking.items.filter(i => !i.parentItemId).map(i => `<div class="bk-item"><div><strong>${esc(i.title)}</strong><p>${esc(when(i.serviceStartAt))} → ${esc(when(i.serviceEndAt))}</p></div><strong>${money(i.lineTotal)}</strong></div>`).join("")}
         <div class="bk-totals"><p>Sous-total TTC <strong>${money(booking.subtotal)}</strong></p><p>Remise <strong>− ${money(booking.discount)}</strong></p><p class="bk-total">Total TTC <strong>${money(booking.total)}</strong></p></div><p class="pm-countdown" role="timer"></p>
         <div class="pm-recent">${last ? receipt(last) : ""}</div></section><section class="pm-panel pm-payment-form"></section></div>`;
       const container = root.querySelector(".pm-payment-form");
@@ -84,7 +85,8 @@ const PaymentsUI = (() => {
             if (!form.querySelector("[data-card-name]").value.trim() || !/^[0-9]{13,19}$/.test(number) || !/^[0-9]{3,4}$/.test(cvc) || !future) { feedback.textContent = "Renseignez une carte de test, un titulaire, une date future et un CVC fictif."; return; }
             const tokens = {"4242424242424242":"success","4000000000000002":"declined","4000000000009995":"insufficient_funds","4000000000000341":"error"};
             body.cardToken = "tok_sandbox_" + (tokens[number] || "declined"); body.cardLast4 = number.slice(-4); body.cardBrand = "VISA";
-            ["number","cvc","exp","name"].forEach(field => form.querySelector("[data-card-"+field+"]").value = "");
+            // Seuls le numéro et le CVC sont effacés : après un refus, le titulaire et l'expiration restent saisis.
+            ["number","cvc"].forEach(field => form.querySelector("[data-card-"+field+"]").value = "");
           }
           pending = {key:crypto.randomUUID(),body}; save(bookingId,pending);
         }
