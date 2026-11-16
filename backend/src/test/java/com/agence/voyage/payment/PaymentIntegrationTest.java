@@ -41,6 +41,23 @@ class PaymentIntegrationTest extends PaymentTestSupport {
   var b=booking(PaymentMethod.ONLINE);clock.value=clock.value.plusSeconds(1801);error(ErrorCode.BOOKING_NOT_PAYABLE,()->pay(b,"tok_sandbox_success"));
   bookingService.expire(b.id());error(ErrorCode.BOOKING_NOT_PAYABLE,()->pay(b,"tok_sandbox_success"));
  }
+ @Test void clientCancellationRefundsCardAutomatically(){
+  var b=booking(PaymentMethod.ONLINE);var paid=pay(b,"tok_sandbox_success");
+  bookingService.cancel(client.getId(),b.id(),null);
+  service.refundClientCancellation(client.getId(),b.id());
+  var after=queries.get(client.getId(),paid.id());
+  assertEquals(PaymentStatus.REFUNDED,after.status());assertEquals(0,new BigDecimal("1000.00").compareTo(after.refundedAmount()));
+  service.refundClientCancellation(client.getId(),b.id());
+  assertEquals(0,new BigDecimal("1000.00").compareTo(queries.get(client.getId(),paid.id()).refundedAmount()),"Rien n'est remboursé deux fois");
+ }
+ @Test void staffCancellationLeavesRefundToAdmin(){
+  var b=booking(PaymentMethod.ONLINE);var paid=pay(b,"tok_sandbox_success");
+  bookingService.cancel(admin.getId(),b.id(),new CancelBookingRequest("Demande client"));
+  service.refundClientCancellation(client.getId(),b.id());
+  assertEquals(PaymentStatus.PAID,queries.get(admin.getId(),paid.id()).status(),"Annulation par le personnel : remboursement manuel");
+  var toRefund=queries.list(admin.getId(),"admin",new PaymentQueries.Filters(null,null,null,null,null,true),0,50,null).getContent();
+  assertTrue(toRefund.stream().anyMatch(x->x.id().equals(paid.id())),"Visible dans « À rembourser »");
+ }
  @Test void cancelledCannotPay(){
   var b=booking(PaymentMethod.ONLINE);bookingService.cancel(client.getId(),b.id(),null);error(ErrorCode.BOOKING_NOT_PAYABLE,()->pay(b,"tok_sandbox_success"));
  }

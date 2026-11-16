@@ -413,7 +413,7 @@ const TicketsUI = (() => {
       const closeBtn = root.querySelector("#btn-close-ticket");
       if (closeBtn) {
         closeBtn.onclick = async () => {
-          if (!confirm("Êtes-vous sûr de vouloir fermer ce ticket ?")) return;
+          if (!(await askConfirm({ title: "Fermer ce ticket ?", message: "Un ticket fermé ne peut plus recevoir de message. Si votre question est réglée, vous pouvez le fermer.", confirmLabel: "Fermer le ticket" }))) return;
           try {
             await api.patch(`/api/tickets/${t.id}/status`, { status: "CLOSED" });
             showToast("Le ticket a été fermé avec succès.");
@@ -471,6 +471,22 @@ const TicketsUI = (() => {
   // =========================================================================
   // MODALE DE CRÉATION DE TICKET
   // =========================================================================
+  /** Confirmation au style du site (remplace window.confirm). Résout true si l'utilisateur confirme. */
+  function askConfirm({ title, message, confirmLabel = "Confirmer", danger = false }) {
+    return new Promise((resolve) => {
+      const overlay = document.createElement("div");
+      overlay.className = "ticket-modal-overlay tk-ui"; overlay.setAttribute("role", "alertdialog"); overlay.setAttribute("aria-modal", "true");
+      overlay.innerHTML = `<div class="ticket-modal-card ticket-confirm-card"><div class="ticket-modal-header"><h3>${esc(title)}</h3></div>
+        <div class="ticket-modal-body"><p class="ticket-confirm-text">${esc(message)}</p></div>
+        <div class="ticket-modal-actions"><button type="button" class="btn btn-outline btn-sm" data-answer="no">Annuler</button><button type="button" class="btn ${danger ? "btn-danger" : "btn-primary"} btn-sm" data-answer="yes">${esc(confirmLabel)}</button></div></div>`;
+      const done = (value) => { overlay.remove(); document.removeEventListener("keydown", onKey); resolve(value); };
+      const onKey = (e) => { if (e.key === "Escape") done(false); };
+      overlay.addEventListener("click", (e) => { if (e.target === overlay) done(false); const a = e.target.closest("[data-answer]"); if (a) done(a.dataset.answer === "yes"); });
+      document.addEventListener("keydown", onKey);
+      document.body.appendChild(overlay);
+      overlay.querySelector('[data-answer="yes"]').focus();
+    });
+  }
   const BOOKING_TYPES = { HOTEL: "Hôtel", FLIGHT: "Vol", CAR: "Voiture", TAXI_TRANSFER: "Transfert", EXCURSION: "Excursion" };
   const BOOKING_STATUS = { PENDING: "En attente", CONFIRMED: "Confirmée", COMPLETED: "Terminée", CANCELLED: "Annulée", EXPIRED: "Expirée" };
   function bookingOptionLabel(b) {
@@ -541,6 +557,7 @@ const TicketsUI = (() => {
               <textarea class="ticket-form-textarea" id="tk-message" rows="4" required minlength="1" maxlength="5000" placeholder="Expliquez votre situation avec le plus de précisions possible..."></textarea>
             </div>
           </div>
+          <p class="ticket-form-error" id="tk-form-error" role="alert"></p>
           <div class="ticket-modal-actions">
             <button type="button" class="btn btn-outline btn-sm" id="btn-cancel-modal">Annuler</button>
             <button type="submit" class="btn btn-primary btn-sm" id="btn-submit-ticket">Créer le ticket</button>
@@ -569,14 +586,9 @@ const TicketsUI = (() => {
       const bookingId = bookingSelect && bookingSelect.value ? Number(bookingSelect.value) : null;
       const message = overlay.querySelector("#tk-message").value.trim();
 
-      if (!subject || subject.length < 5) {
-        alert("Le sujet doit comporter au moins 5 caractères.");
-        return;
-      }
-      if (!message) {
-        alert("Le message ne peut être vide.");
-        return;
-      }
+      const formError = overlay.querySelector("#tk-form-error");
+      formError.textContent = !subject || subject.length < 5 ? "Le sujet doit comporter au moins 5 caractères." : !message ? "Écrivez votre message avant d’envoyer le ticket." : "";
+      if (formError.textContent) return;
 
       const submitBtn = overlay.querySelector("#btn-submit-ticket");
       submitBtn.disabled = true;
@@ -1388,7 +1400,7 @@ const TicketsUI = (() => {
     }
 
     async function confirmDeleteTicket(ticketId, onSuccess) {
-      if (!confirm("Attention : cette action supprimera définitivement le ticket et tous ses messages. Confirmer la suppression ?")) {
+      if (!(await askConfirm({ title: "Supprimer ce ticket ?", message: "Le ticket et tous ses messages seront supprimés définitivement.", confirmLabel: "Supprimer", danger: true }))) {
         return;
       }
       try {

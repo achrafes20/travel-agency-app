@@ -132,6 +132,35 @@ public class PaymentTransactions {
   audit.log(user,"PAYMENT_REFUND_REQUESTED",p.getId(),null,details(request.reason(),amount));
   return new Plan(claim.record().getId(),p.getId(),p.getProviderReference(),amount,false,null);
  }
+ /**
+  * Annulation gratuite par le client : le paiement carte encaissé est remboursé intégralement.
+  * Renvoie null s'il n'y a rien à rembourser (paiement non encaissé, à l'arrivée, annulation par le personnel).
+  */
+ public Plan prepareCancellationRefund(Long clientId,Long bookingId){
+  User user=actor(clientId);Booking b=book(bookingId);
+  if(user.getRole()!=Role.CLIENT||!b.getClient().getId().equals(user.getId())||b.getStatus()!=BookingStatus.CANCELLED||!user.getId().equals(b.getCancelledBy()))return null;
+  for(Payment candidate:payments.findByBookingIdOrderByIdAsc(bookingId)){
+   if(candidate.getMethod()!=PaymentMethod.CARD)continue;
+   Payment p=payment(candidate.getId());
+   if(!PaymentLedger.captured(p))continue;
+   BigDecimal amount=p.getAmount().subtract(p.getRefundedAmount()).subtract(p.getReservedRefundAmount());
+   if(amount.signum()<=0)continue;
+   p.setReservedRefundAmount(p.getReservedRefundAmount().add(amount));p.setUpdatedAt(LocalDateTime.now(clock));
+   ledger.event(p,p.getStatus(),"REFUND_REQUESTED",user,details(CANCELLATION_REFUND,amount));
+   return new Plan(null,p.getId(),p.getProviderReference(),amount,false,null);
+  }
+  return null;
+ }
+ private static final String CANCELLATION_REFUND="Annulation gratuite par le client : remboursement automatique";
+ public void finishCancellationRefund(Long clientId,Plan plan,boolean success){
+  User user=actor(clientId);Payment p=lockPaymentAndBooking(plan.paymentId());
+  p.setReservedRefundAmount(p.getReservedRefundAmount().subtract(plan.amount()));p.setUpdatedAt(LocalDateTime.now(clock));
+  if(!success){ledger.event(p,p.getStatus(),"REFUND_FAILED",user,details(CANCELLATION_REFUND,plan.amount()));return;}
+  p.setRefundedAmount(p.getRefundedAmount().add(plan.amount()));p.setRefundedAt(LocalDateTime.now(clock));
+  boolean full=p.getRefundedAmount().compareTo(p.getAmount())==0;
+  ledger.change(p,full?PaymentStatus.REFUNDED:PaymentStatus.PARTIALLY_REFUNDED,"REFUNDED",user,details(CANCELLATION_REFUND,plan.amount()));
+  audit.log(user,"PAYMENT_REFUNDED",p.getId(),null,details(CANCELLATION_REFUND,plan.amount()));
+ }
  public PaymentReply finishRefund(Long userId,Plan plan,PaymentRefundRequest request,boolean success){
   User user=actor(userId);Payment p=lockPaymentAndBooking(plan.paymentId());
   p.setReservedRefundAmount(p.getReservedRefundAmount().subtract(plan.amount()));p.setUpdatedAt(LocalDateTime.now(clock));

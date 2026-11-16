@@ -2182,7 +2182,7 @@ td {
 
 .quick-row {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(6, 1fr);
   gap: 14px;
   margin-top: 22px;
 }
@@ -2461,3 +2461,24 @@ td {
   0% { background-position: 200% 0; }
   100% { background-position: -200% 0; }
 }
+
+/* Pied de page complet */
+footer .footer-grid { display: grid; grid-template-columns: 1.4fr 1fr 1fr 1.2fr; gap: 32px; align-items: start; }
+footer .footer-about p { margin-top: 14px; }
+footer .footer-col h2 { margin: 6px 0 14px; color: #fff; font-size: 14px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
+footer .footer-col ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 9px; }
+footer .footer-col a { color: #dbe8f8; font-size: 14px; font-weight: 500; text-decoration: none; }
+footer .footer-col a:hover { color: #ffb800; text-decoration: underline; }
+footer .footer-facts li { color: #b7c8dd; font-size: 13px; line-height: 1.5; }
+footer .copyright { color: #9fb3cc; font-size: 13px; }
+@media (max-width: 900px) { footer .footer-grid { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 560px) { footer .footer-grid { grid-template-columns: 1fr; gap: 24px; } }
+
+.offer-missing { margin-top: 32px; }
+.offer-missing h1 { font-size: 24px; margin: 0 0 8px; }
+.offer-missing__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 16px; }
+.offer-missing__suggest h2 { font-size: 20px; margin: 0 0 16px; }
+.page-intro .page-intro__title { font-size: 30px; margin: 0 0 7px; }
+footer .copyright { max-width: none; }
+.empty-suggest-title { margin: 24px 0 4px; font-size: 18px; color: #0f1b3d; }
+.empty-state .btn { margin-top: 12px; }

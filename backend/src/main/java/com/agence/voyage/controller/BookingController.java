@@ -46,7 +46,15 @@ public class BookingController {
  @GetMapping("/{id}") @Operation(summary="Consulter une réservation",description="Propriétaire, fournisseur concerné (vue filtrée), AGENT ou ADMIN.")
  public BookingResponse get(@AuthenticationPrincipal AppUserDetails u,@PathVariable Long id){return service.get(u.getId(),id);}
  @PostMapping("/{id}/cancel") @Operation(summary="Annuler et restituer la capacité",description="CLIENT propriétaire jusqu'à 48 h avant ; AGENT/ADMIN avec motif obligatoire.")
- public BookingResponse cancel(@AuthenticationPrincipal AppUserDetails u,@PathVariable Long id,@Valid @RequestBody(required=false) CancelBookingRequest r){return service.cancel(u.getId(),id,r);}
+ public BookingResponse cancel(@AuthenticationPrincipal AppUserDetails u,@PathVariable Long id,@Valid @RequestBody(required=false) CancelBookingRequest r){
+  BookingResponse cancelled=service.cancel(u.getId(),id,r);
+  // Annulation gratuite par le client : le paiement carte encaissé est remboursé tout de suite (le personnel rembourse depuis l'espace admin).
+  if(payments!=null&&u.getRole()==com.agence.voyage.entity.Role.CLIENT){payments.refundClientCancellation(u.getId(),id);return service.get(u.getId(),id);}
+  return cancelled;
+ }
+ private com.agence.voyage.service.PaymentService payments;
+ @org.springframework.beans.factory.annotation.Autowired(required=false)
+ public void setPayments(com.agence.voyage.service.PaymentService payments){this.payments=payments;}
  @PostMapping("/{id}/confirm") @Operation(summary="Confirmer manuellement",description="AGENT/ADMIN. Ne simule aucun encaissement.")
  public BookingResponse confirm(@AuthenticationPrincipal AppUserDetails u,@PathVariable Long id){return service.confirm(u.getId(),id);}
  @PostMapping("/{id}/accept-schedule-change") @Operation(summary="Accepter le nouvel horaire d’un vol",description="CLIENT propriétaire, après un changement d’horaire de la compagnie.")
