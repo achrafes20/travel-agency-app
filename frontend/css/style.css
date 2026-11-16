@@ -2482,3 +2482,7 @@ footer .copyright { color: #9fb3cc; font-size: 13px; }
 footer .copyright { max-width: none; }
 .empty-suggest-title { margin: 24px 0 4px; font-size: 18px; color: #0f1b3d; }
 .empty-state .btn { margin-top: 12px; }
+
+/* Épingle de la carte (fiche d'une offre) */
+.av-map-pin { background: none; border: 0; }
+.av-map-pin svg { display: block; filter: drop-shadow(0 2px 3px rgba(10, 42, 102, .35)); }

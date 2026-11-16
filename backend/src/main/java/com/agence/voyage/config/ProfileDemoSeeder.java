@@ -25,9 +25,9 @@ public class ProfileDemoSeeder implements CommandLineRunner {
             // Ne jamais remettre tokenVersion à zéro : cela réactiverait d'anciens JWT.
             if(u.getRole()!=Role.SUPPLIER||profiles.findByUserId(u.getId()).isPresent())continue;
             SupplierProfile p=new SupplierProfile();p.user=u;p.companyName=u.getFullName()+" SARL";p.contactPhone=u.getPhone();
-            p.city=places.isEmpty()?null:places.get(i++%places.size());p.address="Centre-ville — démonstration";p.description="Prestations de voyage — compte de démonstration";
-            p.legalForm="SARL";p.registrationNumber="DEMO-"+u.getId();p.ice=String.format("%015d",u.getId());p.taxId="DEMO-IF-"+u.getId();
-            p.legalNotes="Informations fictives de démonstration";p.createdAt=p.updatedAt=LocalDateTime.now(clock);profiles.save(p);
+            p.city=places.isEmpty()?null:places.get(i++%places.size());p.address="Avenue Mohammed V";p.description="Prestataire partenaire d'Atlas Voyage";
+            p.legalForm="SARL";p.registrationNumber="RC-"+(100000+u.getId());p.ice=String.format("%015d",u.getId());p.taxId="IF-"+(4000000+u.getId());
+            p.legalNotes="SARL au capital de 100 000 MAD";p.createdAt=p.updatedAt=LocalDateTime.now(clock);profiles.save(p);
         }
     }
 }

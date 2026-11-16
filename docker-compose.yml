@@ -7,6 +7,7 @@
 # Frontend : http://localhost:5500/frontend/accueil.html
 # API      : http://localhost:8080/api/status   (Swagger : /swagger-ui.html)
 # Mailpit  : http://localhost:8025
+# phpMyAdmin : http://localhost:8081 (connexion automatique en root, accessible depuis ce poste uniquement)
 # MariaDB  : localhost:3307 (root / root) pour ne pas entrer en conflit avec XAMPP.
 
 name: atlas-voyage
@@ -30,6 +31,23 @@ services:
       interval: 5s
       timeout: 5s
       retries: 30
+
+  # Interface web d'administration de la base (développement uniquement).
+  phpmyadmin:
+    image: phpmyadmin:5.2.1
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PMA_HOST: db
+      PMA_PORT: 3306
+      # Connexion automatique avec le compte root de développement (mêmes identifiants que le backend).
+      PMA_USER: root
+      PMA_PASSWORD: ${DB_ROOT_PASSWORD:-root}
+      UPLOAD_LIMIT: 64M
+    ports:
+      # Lié à 127.0.0.1 : l'interface n'est pas exposée sur le réseau local.
+      - "127.0.0.1:${PMA_HOST_PORT:-8081}:80"
 
   mailpit:
     image: axllent/mailpit:v1.21

@@ -33,6 +33,11 @@ Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 - **Excursions** : recherche par jour de départ et places restantes (corrigée : elle ne trouvait aucun départ), « 10 h » n'apparaît plus comme un lieu ; tarif enfant (2 à 11 ans) ; informations pratiques (point de rendez-vous, inclus / non inclus, langues du guide, difficulté, minimum de participants) ; fiche avec itinéraire en étapes, choix du départ, adultes / enfants et total ; bandeau de recherche compact (participants 1 à 30). Classe `ExcursionFares`.
 - **Modifier une réservation au guichet** : bouton « Modifier » (agent) qui rouvre la fiche en mode guichet ; la nouvelle réservation remplace l'ancienne (annulée avec « remplacée par BK-… », places rendues, client prévenu), dans une seule transaction ; refusé si le service a commencé ou si la réservation est déjà payée en ligne. Champ `replacesBookingId` de `POST /api/bookings/for-client`.
 - **Statistiques** : revenus des fournisseurs et classements (destinations, offres) calculés sur le montant réel des lignes (tarifs enfant / bébé, nuits, jours de location, véhicules) au lieu de « prix unitaire × quantité ».
+- **Données de démonstration pour la présentation** :
+  - Seeders : 18 offres au lieu de 10 (deux hôtels à Chefchaouen et Essaouira, vols Casablanca → Agadir et Marrakech → Casablanca, Toyota Yaris à Casablanca, transfert aéroport de Casablanca, visites guidées d'Essaouira et de Fès), chacune avec une photo du dépôt qui lui correspond ; disponibilités des voitures et transferts sur 4 mois, départs d'excursion tous les 3 jours sur 3 mois.
+  - Comptes : un second agent (Hicham Amrani) et quatre clients (Youssef Alaoui, Inès Martin, Mehdi Bennani, Claire Dubois) ; la cliente de l'historique devient Yasmine Amrani.
+  - Historique statistique : références au format de l'application (`BK-AAAAMM-NN`), codes promo `BIENVENUE10` (60 jours) et `PRINTEMPS50` ; textes « démonstration » remplacés par des libellés réalistes (notifications de bienvenue, profils fournisseurs, motifs).
+  - Script `npm run demo:seed` (`scripts/demo/peupler-demo.mjs`) : activité créée par l'API (pack, code `ETE2027`, réservations de chaque type et de chaque état, guichet, annulation remboursée, arrivée du jour, avis avec réponse, favoris, tickets) ; sans effet si la démonstration est déjà en place. README : comptes et procédure de préparation.
 - **Pages publiques** :
   - Accueil : section Excursions dans « Offres disponibles » ; les 6 raccourcis (dont Packs) sur une seule ligne.
   - Pied de page complet : présentation, catégories (Explorer), liens du compte (connexion ou mon espace, réservations, panier, assistance), engagements (prix TTC en MAD, annulation, paiement) et copyright.
@@ -42,6 +47,7 @@ Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
   - Titres d'onglet par catégorie (« Vols | Atlas Voyage »…), un seul titre principal (h1) par page, description pour les moteurs de recherche propre à chaque catégorie, offre et pack (et sur les pages de mot de passe et de vérification d'e-mail).
   - Recherche sans résultat : bouton « Effacer la recherche » et offres disponibles de la même catégorie.
   - Favori cliqué par un visiteur : retour sur l'offre après connexion (lien de retour au bon format) et ajout automatique aux favoris.
+  - **Correctif : carte d'une offre** : le marqueur s'affichait « Marker » (texte de remplacement) sur les écrans haute densité ou avec un zoom Windows ≥ 125 %, car Leaflet y charge `marker-icon-2x.png`, absent de `vendor/leaflet`. Remplacé par une épingle SVG aux couleurs d'Atlas Voyage, nette sur tous les écrans ; titre et adresse de la bulle échappés.
   - Fiche d'un transfert : débordement horizontal sur mobile corrigé (bouton radio masqué du choix aller / aller-retour).
 - **Espace client** :
   - Bouton « Réserver un voyage » en tête du menu (catalogue public).

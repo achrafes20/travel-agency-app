@@ -24,8 +24,8 @@ public class NotificationDemoSeeder {
     Notification n=new Notification();n.setUser(user);n.setCreatedAt(at);n.setDedupKey(key);
     n.setType(index==0?NotificationType.ACCOUNT_WELCOME:NotificationType.SYSTEM);
     n.setTitle(index==0?"Bienvenue dans votre espace Atlas Voyage":"Vos préférences de notification");
-    n.setMessage(index==0?"Démonstration : retrouvez ici les informations de votre compte et de vos voyages.":
-     "Démonstration : choisissez les catégories d'e-mails que vous souhaitez recevoir.");
+    n.setMessage(index==0?"Retrouvez ici les informations de votre compte et le suivi de vos voyages.":
+     "Choisissez les catégories d'e-mails que vous souhaitez recevoir depuis votre profil.");
     n.setLink("/frontend/"+user.getRole().name().toLowerCase(java.util.Locale.ROOT)+"/index.html?page=notifications");
     n.setIsRead(index==1);if(index==1)n.setReadAt(at.plusHours(1));
     notifications.save(n);dispatches.save(new NotificationDispatch(user.getId(),key,at));

@@ -47,7 +47,7 @@ public class DemoBookingSeeder implements CommandLineRunner {
       scenario.equals("cash")?null:scenario.equals("failed")?"tok_sandbox_declined":"tok_sandbox_success",
       scenario.equals("cash")?null:scenario.equals("failed")?"0002":"4242",scenario.equals("cash")?null:"VISA"),null).body();
    if(scenario.equals("partial"))paymentService.refund(admin,result.id(),"demo_phase3_partial_refund_"+id,
-     new PaymentRefundRequest(result.amount().divide(java.math.BigDecimal.valueOf(2),2,java.math.RoundingMode.HALF_UP),"Démonstration : remboursement partiel sandbox"),null);
+     new PaymentRefundRequest(result.amount().divide(java.math.BigDecimal.valueOf(2),2,java.math.RoundingMode.HALF_UP),"Geste commercial : remboursement partiel"),null);
   }
   log.info("payment_demo_ready provider=SANDBOX");
  }

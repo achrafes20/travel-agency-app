@@ -84,14 +84,24 @@ public class DataSeeder implements CommandLineRunner {
         seedUser("Leila Expériences", "excursions@atlasvoyage.ma", encoded, Role.SUPPLIER, OfferType.EXCURSION);
         seedUser("Nadia El Fassi", "nadia.elfassi@atlasvoyage.ma", encoded, Role.AGENT, null);
         seedUser("Omar Tazi", "omar.tazi@atlasvoyage.ma", encoded, Role.ADMIN, null);
+        // Comptes de démonstration supplémentaires (même mot de passe de démo)
+        seedUser("Hicham Amrani", "hicham.amrani@atlasvoyage.ma", encoded, Role.AGENT, null, "MA", "+212661234590");
+        seedUser("Youssef Alaoui", "youssef.alaoui@example.com", encoded, Role.CLIENT, null, "MA", "+212662345671");
+        seedUser("Inès Martin", "ines.martin@example.com", encoded, Role.CLIENT, null, "FR", "+33612345678");
+        seedUser("Mehdi Bennani", "mehdi.bennani@example.com", encoded, Role.CLIENT, null, "MA", "+212663456782");
+        seedUser("Claire Dubois", "claire.dubois@example.com", encoded, Role.CLIENT, null, "BE", "+32470123456");
         hashLegacyPasswords();
     }
 
     private void seedUser(String name, String email, String password, Role role, OfferType category) {
+        seedUser(name, email, password, role, category, "MA", "+212612345678");
+    }
+
+    private void seedUser(String name, String email, String password, Role role, OfferType category, String country, String phone) {
         User user = userRepository.findByEmailIgnoreCase(email).orElseGet(() -> {
             User created = new User(name, email, password, role);
-            created.setCountry("MA");
-            created.setPhone("+212612345678");
+            created.setCountry(country);
+            created.setPhone(phone);
             return created;
         });
         user.setSupplierCategory(role == Role.SUPPLIER ? category : null);
@@ -205,37 +215,101 @@ public class DataSeeder implements CommandLineRunner {
         flight2.setStops(0); flight2.setBaggageAllowance("1 bagage cabine 12 kg + 2 bagages en soute 32 kg");
 
         Car duster = base(new Car(), "Dacia Duster automatique", "SUV confortable adapté aux routes et excursions marocaines.", 520d, marrakech, carSupplier,
-                List.of("http://localhost:5500/frontend/images/offers/dacia-logan.jpg"), periods(today, 3, 2));
+                List.of("http://localhost:5500/frontend/images/offers/dacia-logan.jpg"), openPeriod(today, 120, 2));
         duster.setBrand("Dacia"); duster.setModel("Duster"); duster.setTransmission("Automatique"); duster.setSeats(5);
         duster.setPickupLocation("Marrakech, aéroport ou gare"); duster.setDropoffLocations(List.of("Marrakech Menara (MA)", "Gare de Marrakech (MA)", "Médina de Marrakech (MA)"));
         duster.setAllowsDifferentDropoff(true); duster.setMinimumDriverAge(21); duster.setMaximumDriverAge(75);
         carDetails(duster, 2, "SUV", "DIESEL", 5, 3, null, 5000d, "Assurance tous risques, franchise 8 000 MAD", 1, 150d);
         Car clio = base(new Car(), "Renault Clio économique", "Citadine économique avec kilométrage inclus.", 340d, essaouira, carSupplier,
-                List.of("http://localhost:5500/frontend/images/offers/renault-clio.jpg"), periods(today.plusDays(2), 4, 3));
+                List.of("http://localhost:5500/frontend/images/offers/renault-clio.jpg"), openPeriod(today, 120, 3));
         clio.setBrand("Renault"); clio.setModel("Clio"); clio.setTransmission("Manuelle"); clio.setSeats(5);
         clio.setPickupLocation("Essaouira, aéroport ou gare"); clio.setDropoffLocations(List.of("Essaouira (MA)"));
         clio.setAllowsDifferentDropoff(false); clio.setMinimumDriverAge(23); clio.setMaximumDriverAge(70);
         carDetails(clio, 3, "CITADINE", "ESSENCE", 5, 2, null, 3000d, "Assurance au tiers et vol, franchise 5 000 MAD", 1, null);
 
         TaxiTransfer taxi1 = base(new TaxiTransfer(), "Transfert aéroport Marrakech", "Accueil à l'aéroport et transfert privé vers votre hébergement.", 280d, marrakech, transferSupplier,
-                List.of("http://localhost:5500/frontend/images/offers/taxi-marrakech-mercedes.jpg"), periods(today, 10, 4));
+                List.of("http://localhost:5500/frontend/images/offers/taxi-marrakech-mercedes.jpg"), openPeriod(today, 120, 4));
         taxi1.setPickupLocation("Aéroport Marrakech-Menara"); taxi1.setDropoffLocation("Médina de Marrakech"); taxi1.setVehicleType("Berline");
         taxiDetails(taxi1, 4, 4, 3, 25, 60, 500d);
         TaxiTransfer taxi2 = base(new TaxiTransfer(), "Transfert Tanger vers Chefchaouen", "Transfert privé porte-à-porte avec chauffeur professionnel.", 650d, chefchaouen, transferSupplier,
-                List.of("http://localhost:5500/frontend/images/offers/taxi-tanger-bleu.jpg"), periods(today.plusDays(1), 6, 2));
+                List.of("http://localhost:5500/frontend/images/offers/taxi-tanger-bleu.jpg"), openPeriod(today, 120, 2));
         taxi2.setPickupLocation("Aéroport Tanger Ibn Battouta"); taxi2.setDropoffLocation("Chefchaouen"); taxi2.setVehicleType("Van");
         taxiDetails(taxi2, 2, 7, 6, 120, 60, 1200d);
 
         Excursion desert = base(new Excursion(), "Journée désert et kasbah", "Découverte des paysages du Sud, kasbahs et déjeuner traditionnel.", 850d, marrakech, excursionSupplier,
-                List.of("http://localhost:5500/frontend/images/offers/kasbah-ouarzazate.jpg"), excursionPeriods(today.plusDays(5), 5, 12));
+                List.of("http://localhost:5500/frontend/images/offers/kasbah-ouarzazate.jpg"), excursionPeriods(today.plusDays(2), 30, 12));
         desert.setDurationHours(10); desert.setIncludesGuide(true); desert.setIncludesTransport(true); desert.setItinerary("Marrakech — Aït-Ben-Haddou — Ouarzazate — Marrakech");
         excursionDetails(desert, 450d, "Place Jemaa el-Fna, devant le café de France (07:00)", "Transport en minibus climatisé\nGuide francophone\nDéjeuner traditionnel", "Boissons\nPourboires\nEntrées des monuments", "Français, Anglais, Arabe", "FACILE", 4);
         Excursion akchour = base(new Excursion(), "Randonnée aux cascades d'Akchour", "Randonnée guidée dans le parc naturel de Talassemtane.", 390d, chefchaouen, excursionSupplier,
-                List.of("http://localhost:5500/frontend/images/chefchaouen.jpg"), excursionPeriods(today.plusDays(4), 4, 10));
+                List.of("http://localhost:5500/frontend/images/chefchaouen.jpg"), excursionPeriods(today.plusDays(1), 30, 10));
         akchour.setDurationHours(7); akchour.setIncludesGuide(true); akchour.setIncludesTransport(false); akchour.setItinerary("Chefchaouen — Akchour — Pont de Dieu");
         excursionDetails(akchour, 250d, "Place Outa el Hammam, Chefchaouen (07:30)", "Guide de montagne\nPique-nique", "Transport\nChaussures de randonnée", "Français, Espagnol, Arabe", "MODERE", 2);
 
-        List<Offer> seeded = List.of(riad, dar, flight1, flight2, duster, clio, taxi1, taxi2, desert, akchour);
+        // ---------- Offres complémentaires de démonstration (photos présentes dans frontend/images) ----------
+        City agadir = city("Agadir");
+
+        Hotel darChaouen = base(new Hotel(), "Dar Echchaouen", "Maison d'hôtes aux murs bleus au cœur de la médina, terrasse avec vue sur le Rif.", 620d, chefchaouen, hotelSupplier,
+                List.of("http://localhost:5500/frontend/images/chefchaouen.jpg"), new java.util.ArrayList<>());
+        darChaouen.setStars(3); darChaouen.setAddress("Médina, près de la place Outa el Hammam, Chefchaouen"); darChaouen.setAllowsPayOnArrival(true);
+        darChaouen.setCheckInTime(LocalTime.of(14, 0)); darChaouen.setCheckOutTime(LocalTime.of(11, 0));
+        darChaouen.setCancellationNotes("Annulation gratuite jusqu'à 48 h avant l'arrivée.");
+        darChaouen.setChildrenPolicy("Enfants bienvenus ; lit bébé sur demande.");
+        setupHotel(darChaouen, List.of(
+                makeRoom("Chambre Bleue", "Chambre double aux tons bleus, décor artisanal et vue sur la médina.", 2, 0, 6, 620d, MealPlan.BREAKFAST_INCLUDED, 20, "Double", java.util.Set.of(RoomAmenity.WIFI, RoomAmenity.PRIVATE_BATHROOM, RoomAmenity.MOUNTAIN_VIEW)),
+                makeRoom("Suite Terrasse", "Suite familiale avec accès privé à la terrasse panoramique.", 2, 2, 3, 890d, MealPlan.BREAKFAST_INCLUDED, 34, "Queen Size", java.util.Set.of(RoomAmenity.WIFI, RoomAmenity.PRIVATE_BATHROOM, RoomAmenity.BALCONY, RoomAmenity.MOUNTAIN_VIEW))
+        ), java.util.Set.of(HotelAmenity.WIFI, HotelAmenity.TERRACE, HotelAmenity.RESTAURANT, HotelAmenity.GARDEN), today);
+
+        Hotel mogador = base(new Hotel(), "Riad Mogador Essaouira", "Riad lumineux à deux pas des remparts et de la plage d'Essaouira.", 780d, essaouira, hotelSupplier,
+                List.of("http://localhost:5500/frontend/images/essaouira.jpg"), new java.util.ArrayList<>());
+        mogador.setStars(4); mogador.setAddress("Rue Skala, médina d'Essaouira"); mogador.setAllowsPayOnArrival(false);
+        mogador.setCheckInTime(LocalTime.of(15, 0)); mogador.setCheckOutTime(LocalTime.of(12, 0));
+        mogador.setCancellationNotes("Annulation gratuite jusqu'à 72 h avant l'arrivée.");
+        mogador.setChildrenPolicy("Enfants de moins de 6 ans logés gratuitement dans la chambre des parents.");
+        setupHotel(mogador, List.of(
+                makeRoom("Chambre Océan", "Chambre double avec vue sur l'océan et les remparts.", 2, 0, 8, 780d, MealPlan.HALF_BOARD, 26, "Queen Size", java.util.Set.of(RoomAmenity.WIFI, RoomAmenity.PRIVATE_BATHROOM, RoomAmenity.SEA_VIEW, RoomAmenity.AIR_CONDITIONING)),
+                makeRoom("Suite Familiale", "Suite de deux pièces pour les familles, salon marocain.", 2, 2, 4, 1250d, MealPlan.BREAKFAST_INCLUDED, 48, "King Size", java.util.Set.of(RoomAmenity.WIFI, RoomAmenity.PRIVATE_BATHROOM, RoomAmenity.SEA_VIEW, RoomAmenity.TV, RoomAmenity.SAFE))
+        ), java.util.Set.of(HotelAmenity.WIFI, HotelAmenity.TERRACE, HotelAmenity.SPA, HotelAmenity.RESTAURANT, HotelAmenity.AIRPORT_SHUTTLE), today);
+
+        Flight flightAgadir = base(new Flight(), "Vol Casablanca vers Agadir", "Vol direct vers la capitale du Souss et ses plages.", 690d, agadir, flightSupplier,
+                List.of("http://localhost:5500/frontend/images/offers/vol-casablanca-agadir.jpg"), flightPeriod(today.plusDays(12), 7, 45, 30));
+        flightAgadir.setAirline("Royal Air Maroc"); flightAgadir.setFlightNumber("AT-405"); flightAgadir.setDepartureAirport("Casablanca (CMN)"); flightAgadir.setArrivalAirport("Agadir (AGA)");
+        flightAgadir.setDepartureDateTime(today.plusDays(12).atTime(7, 45)); flightAgadir.setArrivalDateTime(today.plusDays(12).atTime(9, 0));
+        flightAgadir.setRoundTrip(false); flightAgadir.setCabinClass("ECONOMY");
+        flightAgadir.setStops(0); flightAgadir.setBaggageAllowance("1 bagage cabine 10 kg + 1 bagage en soute 23 kg");
+        flightAgadir.setChildPrice(520d); flightAgadir.setInfantPrice(0d);
+
+        Flight flightBack = base(new Flight(), "Vol Marrakech vers Casablanca", "Retour direct en fin de journée vers Casablanca.", 820d, casablancaCity, flightSupplier,
+                List.of("http://localhost:5500/frontend/images/offers/vol-casablanca-marrakech.jpg"), flightPeriod(today.plusDays(15), 18, 10, 24));
+        flightBack.setAirline("Royal Air Maroc"); flightBack.setFlightNumber("AT-402"); flightBack.setDepartureAirport("Marrakech (RAK)"); flightBack.setArrivalAirport("Casablanca (CMN)");
+        flightBack.setDepartureDateTime(today.plusDays(15).atTime(18, 10)); flightBack.setArrivalDateTime(today.plusDays(15).atTime(19, 0));
+        flightBack.setRoundTrip(false); flightBack.setCabinClass("ECONOMY");
+        flightBack.setStops(0); flightBack.setBaggageAllowance("1 bagage cabine 10 kg");
+
+        Car yaris = base(new Car(), "Toyota Yaris hybride Casablanca", "Citadine hybride économique, idéale pour la ville et les trajets vers Rabat.", 420d, casablancaCity, carSupplier,
+                List.of("http://localhost:5500/frontend/images/offers/toyota-yaris.jpg"), openPeriod(today, 120, 3));
+        yaris.setBrand("Toyota"); yaris.setModel("Yaris hybride"); yaris.setTransmission("Automatique"); yaris.setSeats(5);
+        yaris.setPickupLocation("Casablanca, aéroport Mohammed V"); yaris.setDropoffLocations(List.of("Aéroport Mohammed V (MA)", "Casablanca Centre (MA)", "Rabat (MA)"));
+        yaris.setAllowsDifferentDropoff(true); yaris.setMinimumDriverAge(21); yaris.setMaximumDriverAge(75); yaris.setAllowsPayOnArrival(true);
+        carDetails(yaris, 3, "CITADINE", "HYBRIDE", 5, 2, null, 4000d, "Assurance tous risques, franchise 6 000 MAD", 2, 250d);
+
+        TaxiTransfer taxiCasa = base(new TaxiTransfer(), "Transfert aéroport Casablanca", "Prise en charge à l'arrivée de votre vol et dépose au centre-ville.", 300d, casablancaCity, transferSupplier,
+                List.of("http://localhost:5500/frontend/images/offers/taxi-casablanca.jpg"), openPeriod(today, 120, 5));
+        taxiCasa.setPickupLocation("Aéroport Mohammed V"); taxiCasa.setDropoffLocation("Centre-ville de Casablanca"); taxiCasa.setVehicleType("Berline");
+        taxiCasa.setAllowsPayOnArrival(true);
+        taxiDetails(taxiCasa, 5, 4, 3, 45, 60, 520d);
+
+        Excursion essaouiraTour = base(new Excursion(), "Médina d'Essaouira et port de pêche", "Balade guidée dans la médina classée et au port aux barques bleues.", 320d, essaouira, excursionSupplier,
+                List.of("http://localhost:5500/frontend/images/essaouira.jpg"), excursionPeriods(today.plusDays(1), 30, 12));
+        essaouiraTour.setDurationHours(4); essaouiraTour.setIncludesGuide(true); essaouiraTour.setIncludesTransport(false); essaouiraTour.setItinerary("Bab Sbaâ — Skala de la Ville — Mellah — Port de pêche");
+        excursionDetails(essaouiraTour, 180d, "Bab Sbaâ, Essaouira (09:30)", "Guide local francophone\nDégustation de poisson grillé", "Transport\nAchats personnels", "Français, Anglais, Arabe", "FACILE", 2);
+
+        Excursion fesTour = base(new Excursion(), "Visite guidée de la médina de Fès", "Découverte de Fès el-Bali, de ses souks et des tanneries Chouara.", 350d, fes, excursionSupplier,
+                List.of("http://localhost:5500/frontend/images/fes.jpg"), excursionPeriods(today.plusDays(2), 30, 10));
+        fesTour.setDurationHours(5); fesTour.setIncludesGuide(true); fesTour.setIncludesTransport(false); fesTour.setItinerary("Bab Boujloud — Médersa Bou Inania — Souks — Tanneries Chouara");
+        excursionDetails(fesTour, 200d, "Bab Boujloud, Fès (09:00)", "Guide officiel\nVisite des tanneries Chouara\nThé à la menthe", "Déjeuner\nPourboires", "Français, Anglais, Espagnol", "FACILE", 1);
+
+        List<Offer> seeded = List.of(riad, dar, flight1, flight2, duster, clio, taxi1, taxi2, desert, akchour,
+                darChaouen, mogador, flightAgadir, flightBack, yaris, taxiCasa, essaouiraTour, fesTour);
         saveOrUpdateOffers(seeded);
     }
 
@@ -457,6 +531,11 @@ public class DataSeeder implements CommandLineRunner {
         return List.of(
                 new OfferAvailability(start.atStartOfDay(), start.plusDays(days).atTime(LocalTime.MAX), capacity),
                 new OfferAvailability(start.plusDays(days + 3).atStartOfDay(), start.plusDays(days * 2L + 3).atTime(LocalTime.MAX), capacity));
+    }
+
+    /** Une seule période continue (voitures, transferts) : les recherches sur les prochains mois trouvent des résultats. */
+    private List<OfferAvailability> openPeriod(LocalDate start, int days, int capacity) {
+        return List.of(new OfferAvailability(start.atStartOfDay(), start.plusDays(days).atTime(LocalTime.MAX), capacity));
     }
 
     private List<OfferAvailability> flightPeriod(LocalDate date, int hour, int minute, int capacity) {
