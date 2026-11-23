@@ -184,7 +184,7 @@ public class TicketService {
             sendNotification(agent, requester, NotificationType.TICKET_REPLY,
                 "Nouveau ticket : " + saved.getReference(),
                 saved.getSubject() + " (par " + requester.getFullName() + ")",
-                "/agent/index.html?page=tickets&id=" + saved.getId());
+                ticketLink(agent, saved.getId()));
         }
 
         TicketMessageResponse msgResp = TicketMessageResponse.from(firstMessage);
@@ -258,7 +258,7 @@ public class TicketService {
         }
 
         List<Long> ticketIds = ticketPage.getContent().stream().map(Ticket::getId).toList();
-        List<TicketMessage> allMessages = messages.findByTicketIdInOrderByCreatedAtAsc(ticketIds);
+        List<TicketMessage> allMessages = messages.findByTicketIdInOrderByCreatedAtAscIdAsc(ticketIds);
         Map<Long, List<TicketMessage>> grouped = new HashMap<>();
         for (TicketMessage msg : allMessages) {
             grouped.computeIfAbsent(msg.getTicket().getId(), k -> new ArrayList<>()).add(msg);
@@ -291,7 +291,7 @@ public class TicketService {
             throw notFound();
         }
 
-        List<TicketMessage> allMessages = messages.findByTicketIdOrderByCreatedAtAsc(ticketId);
+        List<TicketMessage> allMessages = messages.findByTicketIdOrderByCreatedAtAscIdAsc(ticketId);
         List<TicketMessage> visible = isStaff ? allMessages : allMessages.stream().filter(m -> !m.isInternalNote()).toList();
 
         int count = visible.size();
@@ -325,6 +325,10 @@ public class TicketService {
         }
 
         boolean isInternalNote = isStaff && request.effectiveInternalNote();
+        // Une réponse au client engage l'agent : le ticket lui est attribué s'il n'a pas encore de responsable.
+        if (isStaff && !isInternalNote) {
+            takeCharge(current, ticket);
+        }
 
         TicketMessage msg = new TicketMessage();
         msg.setTicket(ticket);
@@ -373,7 +377,7 @@ public class TicketService {
                 sendNotification(ticket.getRequester(), current, NotificationType.TICKET_REPLY,
                     "Nouvelle réponse : " + ticket.getReference(),
                     cut(msg.getContent(), 200),
-                    "/client/index.html?page=tickets&id=" + ticket.getId());
+                    ticketLink(ticket.getRequester(), ticket.getId()));
             }
         } else {
             // Le demandeur répond : notifier l'assigné ou, s'il n'y en a pas, tous les agents
@@ -381,14 +385,14 @@ public class TicketService {
                 sendNotification(ticket.getAssignee(), current, NotificationType.TICKET_REPLY,
                     "Nouveau message : " + ticket.getReference(),
                     ticket.getSubject() + " : " + cut(msg.getContent(), 200),
-                    "/agent/index.html?page=tickets&id=" + ticket.getId());
+                    ticketLink(ticket.getAssignee(), ticket.getId()));
             } else {
                 List<User> agents = users.findByRoleAndArchivedFalse(Role.AGENT);
                 for (User agent : agents) {
                     sendNotification(agent, current, NotificationType.TICKET_REPLY,
                         "Nouveau message : " + ticket.getReference(),
                         ticket.getSubject() + " : " + cut(msg.getContent(), 200),
-                        "/agent/index.html?page=tickets&id=" + ticket.getId());
+                        ticketLink(agent, ticket.getId()));
                 }
             }
         }
@@ -421,15 +425,13 @@ public class TicketService {
 
         // Vérification des permissions par rôle
         if (!isStaff) {
-            // Demandeur (CLIENT ou SUPPLIER) :
-            // Peut seulement :
-            // - fermer son propre ticket (CLOSED depuis OPEN ou RESOLVED)
-            // - rouvrir un ticket RESOLVED (OPEN)
-            boolean allowedForClient = (to == TicketStatus.CLOSED && (from == TicketStatus.OPEN || from == TicketStatus.RESOLVED))
-                || (to == TicketStatus.OPEN && from == TicketStatus.RESOLVED);
-            if (!allowedForClient) {
-                throw new ForbiddenException("Vous n'êtes pas autorisé à effectuer cette transition de statut");
+            // Demandeur (CLIENT ou SUPPLIER) : fermer son ticket à tout moment, rouvrir un ticket résolu.
+            if (!requesterMayChange(from, to)) {
+                throw new ForbiddenException("Vous ne pouvez que fermer votre ticket ou rouvrir un ticket résolu");
             }
+        } else {
+            // Agent : uniquement sur un ticket qui lui est attribué (ou non attribué : il le prend en charge).
+            takeCharge(current, ticket);
         }
 
         ticket.setStatus(to);
@@ -448,10 +450,16 @@ public class TicketService {
 
         // Notification si changement opéré par agent/admin vers le demandeur
         if (isStaff) {
+            String message = switch (to) {
+                case RESOLVED -> "Votre demande « " + ticket.getSubject() + " » est marquée comme résolue. Répondez si vous avez encore besoin d'aide, ou fermez le ticket.";
+                case CLOSED -> "Votre ticket « " + ticket.getSubject() + " » a été fermé.";
+                case IN_PROGRESS -> "Votre demande « " + ticket.getSubject() + " » est en cours de traitement.";
+                case OPEN -> "Votre ticket « " + ticket.getSubject() + " » a été rouvert.";
+            };
             sendNotification(ticket.getRequester(), current, NotificationType.TICKET_REPLY,
-                "Statut de votre ticket : " + ticket.getReference(),
-                "Votre ticket est maintenant « " + to + " ».",
-                "/client/index.html?page=tickets&id=" + ticket.getId());
+                "Ticket " + ticket.getReference() + " : " + label(to),
+                message,
+                ticketLink(ticket.getRequester(), ticket.getId()));
         }
 
         return get(actorId, saved.getId());
@@ -479,8 +487,18 @@ public class TicketService {
                     "L'assigné doit être un agent ou un administrateur");
             }
 
+            if (newAssignee.isArchived()) {
+                throw new BusinessException(ErrorCode.BAD_REQUEST, HttpStatus.BAD_REQUEST,
+                    "Ce compte est archivé : choisissez un agent actif");
+            }
+
             if (current.getRole() == Role.AGENT && !newAssignee.getId().equals(current.getId())) {
                 throw new ForbiddenException("Un agent ne peut s'assigner un ticket qu'à lui-même");
+            }
+            // Un agent ne reprend pas le ticket d'un collègue : la réassignation passe par un administrateur.
+            if (current.getRole() == Role.AGENT && ticket.getAssignee() != null && !ticket.getAssignee().getId().equals(current.getId())) {
+                throw new ForbiddenException("Ce ticket est déjà suivi par " + ticket.getAssignee().getFullName()
+                    + " : demandez une réassignation à un administrateur");
             }
         } else {
             // Désassignation : autorisée uniquement pour ADMIN
@@ -498,7 +516,7 @@ public class TicketService {
             sendNotification(newAssignee, current, NotificationType.TICKET_REPLY,
                 "Ticket assigné : " + ticket.getReference(),
                 "Le ticket « " + ticket.getSubject() + " » vous a été assigné.",
-                "/agent/index.html?page=tickets&id=" + ticket.getId());
+                ticketLink(newAssignee, ticket.getId()));
         }
 
         return get(actorId, saved.getId());
@@ -515,6 +533,11 @@ public class TicketService {
         }
 
         Ticket ticket = tickets.lockById(ticketId).orElseThrow(this::notFound);
+        // Tri des tickets non attribués autorisé ; un ticket suivi par un collègue reste sous sa responsabilité.
+        if (current.getRole() == Role.AGENT && ticket.getAssignee() != null && !ticket.getAssignee().getId().equals(current.getId())) {
+            throw new ForbiddenException("Ce ticket est suivi par " + ticket.getAssignee().getFullName()
+                + " : seul son responsable ou un administrateur peut changer sa priorité");
+        }
         ticket.setPriority(request.priority());
         ticket.setUpdatedAt(now());
         Ticket saved = tickets.save(ticket);
@@ -560,17 +583,65 @@ public class TicketService {
         return new TicketStatsResponse(total, open, inProgress, resolved, closed, low, medium, high, urgent);
     }
 
-    private void validateStateMachineTransition(TicketStatus from, TicketStatus to) {
-        boolean valid = switch (from) {
+    /** Machine à états : un ticket se ferme depuis tout état non fermé ; « Fermé » est définitif. */
+    public static boolean isValidTransition(TicketStatus from, TicketStatus to) {
+        return switch (from) {
             case OPEN -> to == TicketStatus.IN_PROGRESS || to == TicketStatus.RESOLVED || to == TicketStatus.CLOSED;
-            case IN_PROGRESS -> to == TicketStatus.RESOLVED || to == TicketStatus.OPEN;
+            case IN_PROGRESS -> to == TicketStatus.RESOLVED || to == TicketStatus.OPEN || to == TicketStatus.CLOSED;
             case RESOLVED -> to == TicketStatus.CLOSED || to == TicketStatus.OPEN;
             case CLOSED -> false;
         };
+    }
 
-        if (!valid) {
+    /** Le demandeur (client ou fournisseur) peut fermer son ticket à tout moment et rouvrir un ticket résolu. */
+    public static boolean requesterMayChange(TicketStatus from, TicketStatus to) {
+        return isValidTransition(from, to)
+            && (to == TicketStatus.CLOSED || (to == TicketStatus.OPEN && from == TicketStatus.RESOLVED));
+    }
+
+    /** Libellé affiché aux utilisateurs. */
+    public static String label(TicketStatus status) {
+        return switch (status) {
+            case OPEN -> "Ouvert";
+            case IN_PROGRESS -> "En cours";
+            case RESOLVED -> "Résolu";
+            case CLOSED -> "Fermé";
+        };
+    }
+
+    /** Lien d'une notification : l'espace du destinataire, avec le ticket ouvert directement. */
+    static String ticketLink(User recipient, Long ticketId) {
+        String space = switch (recipient.getRole()) {
+            case CLIENT -> "client";
+            case SUPPLIER -> "supplier";
+            case AGENT -> "agent";
+            case ADMIN -> "admin";
+        };
+        return "/frontend/" + space + "/index.html?page=tickets&id=" + ticketId;
+    }
+
+    /**
+     * Un ticket a un seul responsable : un agent ne répond pas au client, ne change pas le statut ni la
+     * priorité d'un ticket suivi par un collègue (il peut y ajouter une note interne). L'administrateur
+     * peut toujours intervenir. Un ticket non assigné est attribué à l'agent qui le prend en main.
+     */
+    private void takeCharge(User current, Ticket ticket) {
+        if (current.getRole() != Role.AGENT && current.getRole() != Role.ADMIN) return;
+        User assignee = ticket.getAssignee();
+        if (assignee == null) {
+            ticket.setAssignee(current);
+            return;
+        }
+        if (current.getRole() == Role.AGENT && !assignee.getId().equals(current.getId())) {
+            throw new ForbiddenException("Ce ticket est suivi par " + assignee.getFullName()
+                + " : ajoutez une note interne ou demandez une réassignation à un administrateur");
+        }
+    }
+
+    private void validateStateMachineTransition(TicketStatus from, TicketStatus to) {
+        if (!isValidTransition(from, to)) {
             throw new BusinessException(ErrorCode.INVALID_STATE_TRANSITION, HttpStatus.CONFLICT,
-                "Transition de statut invalide : impossible de passer de " + from + " à " + to);
+                "Impossible de passer un ticket « " + label(from) + " » à l'état « " + label(to) + " »");
         }
     }
 
