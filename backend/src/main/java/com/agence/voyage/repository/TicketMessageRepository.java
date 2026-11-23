@@ -10,10 +10,10 @@ import java.util.List;
 public interface TicketMessageRepository extends JpaRepository<TicketMessage, Long> {
 
     @EntityGraph(attributePaths = {"author", "attachments"})
-    List<TicketMessage> findByTicketIdOrderByCreatedAtAsc(Long ticketId);
+    List<TicketMessage> findByTicketIdOrderByCreatedAtAscIdAsc(Long ticketId);
 
     @EntityGraph(attributePaths = {"author", "attachments"})
-    List<TicketMessage> findByTicketIdInOrderByCreatedAtAsc(Collection<Long> ticketIds);
+    List<TicketMessage> findByTicketIdInOrderByCreatedAtAscIdAsc(Collection<Long> ticketIds);
 
     long countByTicketId(Long ticketId);
 

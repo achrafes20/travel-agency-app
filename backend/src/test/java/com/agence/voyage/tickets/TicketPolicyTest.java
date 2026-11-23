@@ -19,18 +19,11 @@ class TicketPolicyTest {
     private static final Pattern REFERENCE_PATTERN = Pattern.compile("^TK-\\d{4}-\\d{6}$");
 
     private boolean isValidTransition(TicketStatus from, TicketStatus to) {
-        return switch (from) {
-            case OPEN -> to == TicketStatus.IN_PROGRESS || to == TicketStatus.RESOLVED || to == TicketStatus.CLOSED;
-            case IN_PROGRESS -> to == TicketStatus.RESOLVED || to == TicketStatus.OPEN;
-            case RESOLVED -> to == TicketStatus.CLOSED || to == TicketStatus.OPEN;
-            case CLOSED -> false;
-        };
+        return com.agence.voyage.service.TicketService.isValidTransition(from, to);
     }
 
     private boolean isClientAllowedTransition(TicketStatus from, TicketStatus to) {
-        if (!isValidTransition(from, to)) return false;
-        return (to == TicketStatus.CLOSED && (from == TicketStatus.OPEN || from == TicketStatus.RESOLVED))
-            || (to == TicketStatus.OPEN && from == TicketStatus.RESOLVED);
+        return com.agence.voyage.service.TicketService.requesterMayChange(from, to);
     }
 
     @ParameterizedTest
@@ -40,7 +33,7 @@ class TicketPolicyTest {
         "OPEN, CLOSED, true",
         "IN_PROGRESS, RESOLVED, true",
         "IN_PROGRESS, OPEN, true",
-        "IN_PROGRESS, CLOSED, false",
+        "IN_PROGRESS, CLOSED, true",
         "RESOLVED, CLOSED, true",
         "RESOLVED, OPEN, true",
         "RESOLVED, IN_PROGRESS, false",
@@ -61,6 +54,7 @@ class TicketPolicyTest {
         "RESOLVED, OPEN, true",
         "OPEN, IN_PROGRESS, false",
         "OPEN, RESOLVED, false",
+        "IN_PROGRESS, CLOSED, true",
         "IN_PROGRESS, OPEN, false",
         "IN_PROGRESS, RESOLVED, false"
     })

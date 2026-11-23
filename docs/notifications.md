@@ -3,7 +3,7 @@
 État au 31 octobre 2026. **66 endpoints au total, 7 routes Notifications**.
 La base de départ était la Phase 3 : 59 endpoints, 190 tests, Booking et Payment
 déjà implémentés. La présente phase ajoute 32 tests, soit **222 tests**.
-Le module Ticket n'existe pas encore : seul son événement est préparé et testé.
+Le module Ticket est en place (`TicketService`) : ses notifications (`TICKET_REPLY`, catégorie SUPPORT) sont créées directement par le service, avec un lien vers l'espace du destinataire et le ticket ouvert (voir `docs/regles_metier.md`).
 
 ## Modèle de données
 
@@ -163,10 +163,10 @@ et OfferService dépendent directement de cette infrastructure Spring pour reste
 compatibles avec les contextes @DataJpaTest historiques qui importent ces services.
 Les autres services réutilisent le composant partagé pour produire les snapshots.
 
-### Futur module Ticket : branchement exact
+### Événement TicketRepliedEvent (disponible)
 
-Aucun TicketController ou TicketService n'a été créé. Le futur service de réponse
-publiera l'événement **dans sa méthode transactionnelle, après sauvegarde du message** :
+Le service des tickets crée aujourd'hui ses notifications directement. Cet événement reste disponible :
+un producteur publierait l'événement **dans sa méthode transactionnelle, après sauvegarde du message** :
 
 ```java
 publisher.publishEvent(new TicketRepliedEvent(

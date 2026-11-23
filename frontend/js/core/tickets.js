@@ -90,6 +90,19 @@ const TicketsUI = (() => {
   // =========================================================================
   // VUE CLIENT & FOURNISSEUR
   // =========================================================================
+  const STATUS_FR = { OPEN: "Ouvert", IN_PROGRESS: "En cours", RESOLVED: "Résolu", CLOSED: "Fermé" };
+  /** États proposés dans la liste : l'état actuel et les transitions permises par le serveur. */
+  const NEXT_STATUS = { OPEN: ["OPEN", "IN_PROGRESS", "RESOLVED", "CLOSED"], IN_PROGRESS: ["IN_PROGRESS", "OPEN", "RESOLVED", "CLOSED"], RESOLVED: ["RESOLVED", "OPEN", "CLOSED"], CLOSED: ["CLOSED"] };
+  const statusOptions = (current) => (NEXT_STATUS[current] || [current]).map(s => `<option value="${s}" ${s === current ? "selected" : ""}>${STATUS_FR[s] || s}</option>`).join("");
+  const ROLE_FR = { CLIENT: "Client", SUPPLIER: "Fournisseur", AGENT: "Agent", ADMIN: "Administrateur" };
+  /** Ticket demandé par le lien d'une notification (?page=tickets&id=…), retiré de l'adresse une fois lu. */
+  function takeLinkedTicketId() {
+    const id = Number(new URLSearchParams(location.search).get("id"));
+    if (!id) return null;
+    const url = new URL(location.href); url.searchParams.delete("id"); history.replaceState({}, "", url);
+    return id;
+  }
+
   function renderClient(container, role = "CLIENT") {
     let state = {
       tickets: [],
@@ -121,7 +134,8 @@ const TicketsUI = (() => {
       `;
 
       container.querySelector("#btn-create-ticket").onclick = () => openCreateTicketModal(loadData);
-      loadData();
+      const openId = takeLinkedTicketId();
+      if (openId) openTicketDetail(openId); else loadData();
       const linked = Number(new URLSearchParams(location.search).get("booking"));
       if (linked) {
         const url = new URL(location.href); url.searchParams.delete("booking"); history.replaceState({}, "", url);
@@ -642,6 +656,9 @@ const TicketsUI = (() => {
       `;
 
       container.querySelector("#agent-btn-refresh").onclick = () => loadTickets();
+      // Ticket demandé par une notification : onglet « Tous » (il peut être suivi par un collègue) et sélection de ce ticket.
+      const openId = takeLinkedTicketId();
+      if (openId) { state.tab = "all"; state.pendingOpenId = openId; }
       await loadTickets();
     }
 
@@ -662,7 +679,11 @@ const TicketsUI = (() => {
       try {
         const resp = await api.get(`/api/tickets?${params.toString()}`);
         state.tickets = resp.content || [];
-        if (state.tickets.length > 0 && !state.selectedTicket) {
+        if (state.pendingOpenId) {
+          const wanted = state.pendingOpenId;
+          state.pendingOpenId = null;
+          await selectTicket(wanted);
+        } else if (state.tickets.length > 0 && !state.selectedTicket) {
           selectTicket(state.tickets[0].id);
         } else if (state.tickets.length === 0) {
           state.selectedTicket = null;
@@ -772,6 +793,8 @@ const TicketsUI = (() => {
       if (!t) {
         return `<div class="p-12 text-center text-slate-400">Sélectionnez un ticket dans la file de gauche pour afficher l'échange.</div>`;
       }
+      // Ticket suivi par un collègue : seules les notes internes sont possibles
+      const owner = t.assignee && t.assignee.id !== Auth.getUser()?.id ? t.assignee : null;
 
       const isClosed = t.status === "CLOSED";
       const messagesHtml = (t.messages || []).map(m => {
@@ -814,11 +837,12 @@ const TicketsUI = (() => {
             <div>Ticket <strong>fermé</strong> : les réponses sont désactivées.</div>
           </div>
         ` : `
+          ${owner ? `<p class="ticket-owner-note m-4 mb-0">Ce ticket est suivi par <strong>${esc(owner.fullName)}</strong> : vous pouvez ajouter une note interne. Pour répondre au client, demandez une réassignation à un administrateur.</p>` : ""}
           <form class="ticket-reply-area m-4 mt-2" id="agent-reply-form">
-            <textarea class="ticket-reply-textarea" id="agent-reply-text" placeholder="Écrivez votre message ou note interne..." required minlength="1" maxlength="5000"></textarea>
+            <textarea class="ticket-reply-textarea" id="agent-reply-text" placeholder="${owner ? "Note interne pour " + esc(owner.fullName) + "…" : "Écrivez votre message ou note interne..."}" required minlength="1" maxlength="5000"></textarea>
             <div class="ticket-reply-controls">
               <label class="ticket-toggle-internal">
-                <input type="checkbox" id="agent-toggle-internal" />
+                <input type="checkbox" id="agent-toggle-internal" ${owner ? "checked disabled" : ""} />
                 <span>Note interne (invisible pour le client)</span>
               </label>
               <button type="submit" class="btn btn-primary btn-sm" id="agent-send-reply">
@@ -836,23 +860,21 @@ const TicketsUI = (() => {
 
       const currentUserId = Auth.getUser()?.id;
       const isAssignedToMe = t.assignee && t.assignee.id === currentUserId;
+      const ownedByColleague = t.assignee && !isAssignedToMe;
 
       return `
         <section class="card ticket-info">
           <h2>Gestion du ticket</h2>
           <label>
             <span>Statut</span>
-            <select id="agent-change-status" class="ticket-select w-full" ${t.status === "CLOSED" ? "disabled" : ""}>
-              <option value="OPEN" ${t.status === "OPEN" ? "selected" : ""}>Ouvert</option>
-              <option value="IN_PROGRESS" ${t.status === "IN_PROGRESS" ? "selected" : ""}>En cours</option>
-              <option value="RESOLVED" ${t.status === "RESOLVED" ? "selected" : ""}>Résolu</option>
-              <option value="CLOSED" ${t.status === "CLOSED" ? "selected" : ""}>Fermé</option>
+            <select id="agent-change-status" class="ticket-select w-full" ${t.status === "CLOSED" || ownedByColleague ? "disabled" : ""}>
+              ${statusOptions(t.status)}
             </select>
           </label>
 
           <label>
             <span>Priorité</span>
-            <select id="agent-change-priority" class="ticket-select w-full">
+            <select id="agent-change-priority" class="ticket-select w-full" ${ownedByColleague ? "disabled" : ""}>
               <option value="LOW" ${t.priority === "LOW" ? "selected" : ""}>Basse</option>
               <option value="MEDIUM" ${t.priority === "MEDIUM" ? "selected" : ""}>Normale</option>
               <option value="HIGH" ${t.priority === "HIGH" ? "selected" : ""}>Haute</option>
@@ -865,14 +887,15 @@ const TicketsUI = (() => {
           <small>Agent assigné</small>
           <div class="flex items-center justify-between mt-1">
             <strong>${esc(t.assignee ? t.assignee.fullName : "Non assigné")}</strong>
-            ${!isAssignedToMe ? `<button type="button" class="btn btn-outline btn-sm" id="btn-self-assign">Me l'assigner</button>` : ""}
+            ${!t.assignee ? `<button type="button" class="btn btn-outline btn-sm" id="btn-self-assign">Me l'assigner</button>` : ""}
           </div>
 
           <hr />
 
           <small>Demandeur</small>
           <strong>${esc(t.requester ? t.requester.fullName : "")}</strong>
-          <p class="text-xs text-slate-500">Rôle : ${esc(t.requester ? t.requester.role : "")}</p>
+          <p class="text-xs text-slate-500">${esc(t.requester ? ROLE_FR[t.requester.role] || t.requester.role : "")}</p>
+          ${ownedByColleague ? '<p class="text-xs text-slate-500">Réassignation : demandez à un administrateur.</p>' : ""}
 
           ${t.booking ? `
             <hr />
@@ -1007,14 +1030,16 @@ const TicketsUI = (() => {
       `;
 
       container.querySelector("#admin-tickets-refresh").onclick = () => { loadUsers(); loadData(); };
+      const openId = takeLinkedTicketId();
       await loadUsers();
       await loadData();
+      if (openId) openAdminDetail(openId);
     }
 
     async function loadUsers() {
       try {
         const all = await api.get("/api/users");
-        state.users = (all || []).filter(u => u.role === "AGENT" || u.role === "ADMIN");
+        state.users = (all || []).filter(u => (u.role === "AGENT" || u.role === "ADMIN") && !u.archived);
       } catch (err) {
         console.warn("Impossible de charger les agents :", err);
       }
@@ -1282,17 +1307,14 @@ const TicketsUI = (() => {
                 <label class="block text-xs font-semibold text-slate-700 mb-1">Assigner à :</label>
                 <select class="ticket-select w-full" id="admin-select-assignee">
                   <option value="">Non assigné</option>
-                  ${state.users.map(u => `<option value="${u.id}" ${t.assignee && t.assignee.id === u.id ? "selected" : ""}>${esc(u.fullName)} (${esc(u.role)})</option>`).join("")}
+                  ${state.users.map(u => `<option value="${u.id}" ${t.assignee && t.assignee.id === u.id ? "selected" : ""}>${esc(u.fullName)} (${esc(ROLE_FR[u.role] || u.role)})</option>`).join("")}
                 </select>
               </div>
 
               <div>
                 <label class="block text-xs font-semibold text-slate-700 mb-1">Statut :</label>
                 <select class="ticket-select w-full" id="admin-select-status" ${isClosed ? "disabled" : ""}>
-                  <option value="OPEN" ${t.status === "OPEN" ? "selected" : ""}>Ouvert</option>
-                  <option value="IN_PROGRESS" ${t.status === "IN_PROGRESS" ? "selected" : ""}>En cours</option>
-                  <option value="RESOLVED" ${t.status === "RESOLVED" ? "selected" : ""}>Résolu</option>
-                  <option value="CLOSED" ${t.status === "CLOSED" ? "selected" : ""}>Fermé</option>
+                  ${statusOptions(t.status)}
                 </select>
               </div>
 
@@ -1309,7 +1331,7 @@ const TicketsUI = (() => {
               <hr />
 
               <div class="text-xs text-slate-600 space-y-1">
-                <div>Demandeur : <strong>${esc(t.requester ? t.requester.fullName : "")}</strong> (${esc(t.requester ? t.requester.role : "")})</div>
+                <div>Demandeur : <strong>${esc(t.requester ? t.requester.fullName : "")}</strong> (${esc(t.requester ? ROLE_FR[t.requester.role] || t.requester.role : "")})</div>
                 ${t.booking ? `<div>Réservation : <strong class="text-sky-600">${esc(t.booking.reference)}</strong></div>` : ""}
                 <div>Création : ${new Date(t.createdAt).toLocaleDateString("fr-FR")}</div>
               </div>

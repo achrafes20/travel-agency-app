@@ -404,7 +404,8 @@ function render(page = state.page) {
   state.page = page;
   const params = new URLSearchParams(window.location.search);
   params.set("page", page);
-  if (!["reservation", "confirmation", "payment"].includes(page)) params.delete("id");
+  // « id » : réservation affichée, ou ticket ouvert depuis une notification (lu puis retiré par le module des tickets)
+  if (!["reservation", "confirmation", "payment", "tickets"].includes(page)) params.delete("id");
   window.history.replaceState({}, "", `${window.location.pathname}?${params.toString()}`);
   document.getElementById("app").innerHTML = (views[page] || dashboard)();
   window.scrollTo({ top: 0, behavior: "smooth" });

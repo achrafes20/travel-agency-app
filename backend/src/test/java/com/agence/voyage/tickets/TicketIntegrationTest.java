@@ -6,6 +6,8 @@ import com.agence.voyage.dto.TicketMessageRequest;
 import com.agence.voyage.dto.TicketPriorityUpdateRequest;
 import com.agence.voyage.dto.TicketStatusUpdateRequest;
 import com.agence.voyage.entity.Booking;
+import com.agence.voyage.exception.BusinessException;
+import com.agence.voyage.exception.ForbiddenException;
 import com.agence.voyage.entity.BookingStatus;
 import com.agence.voyage.entity.Notification;
 import com.agence.voyage.entity.PaymentMethod;
@@ -53,6 +55,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -177,7 +180,7 @@ public class TicketIntegrationTest {
         assertEquals(TicketStatus.OPEN, ticket.getStatus());
         assertEquals(client.getId(), ticket.getRequester().getId());
 
-        List<TicketMessage> msgs = messageRepository.findByTicketIdOrderByCreatedAtAsc(ticketId);
+        List<TicketMessage> msgs = messageRepository.findByTicketIdOrderByCreatedAtAscIdAsc(ticketId);
         assertEquals(1, msgs.size());
         assertEquals("Pouvez-vous me confirmer les horaires du vol AT 412 ?", msgs.get(0).getContent());
         assertFalse(msgs.get(0).isInternalNote());
@@ -421,13 +424,6 @@ public class TicketIntegrationTest {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.status", is("IN_PROGRESS")));
 
-        // 2. IN_PROGRESS -> CLOSED (invalide selon les règles : IN_PROGRESS ne va que vers RESOLVED ou OPEN)
-        mvc.perform(patch("/api/tickets/" + ticketId + "/status")
-                .with(user(new AppUserDetails(agent)))
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(mapper.writeValueAsString(new TicketStatusUpdateRequest(TicketStatus.CLOSED))))
-            .andExpect(status().isConflict()); // 409
-
         // 3. IN_PROGRESS -> RESOLVED (valide)
         mvc.perform(patch("/api/tickets/" + ticketId + "/status")
                 .with(user(new AppUserDetails(agent)))
@@ -464,6 +460,54 @@ public class TicketIntegrationTest {
     // -------------------------------------------------------------------------
     // 7. Transitions automatiques lors d'une réponse
     // -------------------------------------------------------------------------
+    @Test
+    @DisplayName("Responsable unique : prise en charge automatique, collègue limité aux notes internes, admin toujours autorisé, liens par espace")
+    void singleOwnerRulesAndNotificationLinks() throws Exception {
+        notificationRepository.deleteAll();
+        var created = ticketService.create(client.getId(), new TicketCreateRequest(
+            "Ticket responsable unique", TicketCategory.BOOKING, TicketPriority.MEDIUM, null, "Question", null));
+        Long ticketId = created.id();
+        assertTrue(notificationRepository.findAll().stream().allMatch(n -> n.getLink().equals("/frontend/agent/index.html?page=tickets&id=" + ticketId)),
+            "Les agents sont envoyés dans leur espace, sur le ticket");
+
+        // Une note interne ne prend pas le ticket
+        assertNull(ticketService.addMessage(otherAgent.getId(), ticketId, new TicketMessageRequest("Je regarde", true, null)).assignee());
+        // La première réponse au client attribue le ticket à son auteur
+        var answered = ticketService.addMessage(agent.getId(), ticketId, new TicketMessageRequest("Bonjour, je m'en occupe.", false, null));
+        assertEquals(agent.getId(), answered.assignee().id());
+        assertTrue(notificationRepository.findAll().stream().anyMatch(n -> n.getUser().getId().equals(client.getId())
+            && n.getLink().equals("/frontend/client/index.html?page=tickets&id=" + ticketId)), "Le client est envoyé dans son espace");
+
+        // Un collègue ne répond pas au client, ne change ni le statut ni la priorité, ne reprend pas le ticket...
+        assertThrows(ForbiddenException.class, () -> ticketService.addMessage(otherAgent.getId(), ticketId, new TicketMessageRequest("Autre réponse", false, null)));
+        assertThrows(ForbiddenException.class, () -> ticketService.updateStatus(otherAgent.getId(), ticketId, new TicketStatusUpdateRequest(TicketStatus.RESOLVED)));
+        assertThrows(ForbiddenException.class, () -> ticketService.updatePriority(otherAgent.getId(), ticketId, new TicketPriorityUpdateRequest(TicketPriority.HIGH)));
+        assertThrows(ForbiddenException.class, () -> ticketService.updateAssignee(otherAgent.getId(), ticketId, new TicketAssigneeUpdateRequest(otherAgent.getId())));
+        // ... mais peut ajouter une note interne
+        ticketService.addMessage(otherAgent.getId(), ticketId, new TicketMessageRequest("Info pour toi", true, null));
+        // L'administrateur peut toujours répondre, sans changer le responsable
+        assertEquals(agent.getId(), ticketService.addMessage(admin.getId(), ticketId, new TicketMessageRequest("Réponse de l'administration", false, null)).assignee().id());
+
+        // Le client peut fermer un ticket en cours ; la notification de statut est en français
+        notificationRepository.deleteAll();
+        ticketService.updateStatus(agent.getId(), ticketId, new TicketStatusUpdateRequest(TicketStatus.RESOLVED));
+        var notice = notificationRepository.findAll().stream().filter(n -> n.getUser().getId().equals(client.getId())).findFirst().orElseThrow();
+        assertTrue(notice.getTitle().endsWith("Résolu"));
+        assertFalse(notice.getMessage().contains("RESOLVED"));
+        var second = ticketService.create(client.getId(), new TicketCreateRequest("Autre ticket", TicketCategory.OTHER, TicketPriority.LOW, null, "Question", null));
+        ticketService.addMessage(agent.getId(), second.id(), new TicketMessageRequest("Réponse", false, null));
+        assertEquals(TicketStatus.CLOSED, ticketService.updateStatus(client.getId(), second.id(), new TicketStatusUpdateRequest(TicketStatus.CLOSED)).status());
+    }
+
+    @Test
+    @DisplayName("Assignation impossible à un agent archivé")
+    void archivedAgentCannotBeAssigned() {
+        var created = ticketService.create(client.getId(), new TicketCreateRequest("Ticket archivé", TicketCategory.OTHER, TicketPriority.LOW, null, "Question", null));
+        otherAgent.setArchived(true);
+        userRepository.save(otherAgent);
+        assertThrows(BusinessException.class, () -> ticketService.updateAssignee(admin.getId(), created.id(), new TicketAssigneeUpdateRequest(otherAgent.getId())));
+    }
+
     @Test
     @DisplayName("7. Transitions automatiques : réponse agent sur OPEN -> IN_PROGRESS ; réponse demandeur sur RESOLVED -> OPEN")
     void automaticTransitionsOnReply() throws Exception {
