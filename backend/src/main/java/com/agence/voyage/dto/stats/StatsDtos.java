@@ -9,7 +9,10 @@ public final class StatsDtos {
  public record Point(String key,String label,long bookings,BigDecimal revenue){}
  public record UserStats(Kpi total,Kpi newUsers,Map<String,Long> byRole,long active,long archived,long estimatedCreationDates){}
  public record BookingStats(Kpi total,Map<String,Long> byStatus,List<Point> series){}
- public record RevenueStats(Kpi total,Kpi pendingRevenue,Kpi averageOrder,List<Point> series){}
+ /** total : volume brut TTC des réservations (indicatif).
+  *  commissionRevenue : chiffre d'affaires réel de la plateforme = total × commissionRate / 100.
+  *  commissionRate : taux (%) appliqué, lisible depuis Paramètres > « commission.rate.default ». */
+ public record RevenueStats(Kpi total,Kpi pendingRevenue,Kpi averageOrder,Kpi commissionRevenue,BigDecimal commissionRate,List<Point> series){}
  public record Destination(Long cityId,String name,long bookings,BigDecimal revenue){}
  public record TopOffer(Long id,String title,String type,String city,long bookings,BigDecimal revenue){}
  public record PromoWatch(Long id,String code,String reason,long uses,LocalDate expiryDate,boolean active){}

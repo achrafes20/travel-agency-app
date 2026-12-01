@@ -5,6 +5,37 @@ Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 
 ---
 
+## [Non publié] - 2026-12-01 (Améliorations proposées par la revue : packs, suspension, taxis, commissions, confidentialité admin)
+
+Ce lot répond aux six axes soulevés par le groupe de revue (Aymane El ouazzani Touhami & Amine El Hauari). Le plan phasé correspondant est conservé dans [`docs/ameliorations_proposees_plan.md`](docs/ameliorations_proposees_plan.md).
+
+### Ajouté
+- **Confidentialité des identifiants (admin)** : endpoint `POST /api/users/{id}/password-reset` (ADMIN) qui envoie à l'utilisateur ciblé le même lien que « Mot de passe oublié ». L'administrateur ne voit jamais le mot de passe et ne le choisit plus. Nouvelle action d'audit `USER_PASSWORD_RESET_TRIGGERED`.
+- **Impact d'une suspension** : endpoint `GET /api/users/{id}/suspension-impact` (ADMIN) qui résume avant archivage le nombre de réservations actives (en tant que client et en tant que fournisseur), d'offres actives et de tickets ouverts. La fenêtre de confirmation d'archivage l'affiche désormais pour éviter une suspension aveugle.
+- **Coordonnées GPS pour les transferts** : colonnes `offers.pickup_latitude`, `pickup_longitude`, `dropoff_latitude`, `dropoff_longitude` (script `scripts/migrations/V25__taxi_pickup_coordinates.sql` pour la prod ; Hibernate les ajoute automatiquement en dev). Le fournisseur de transfert peut les renseigner en option depuis l'assistant d'offre.
+- **Fiche publique d'un transfert** : si le fournisseur a renseigné les coordonnées, une section « Localisation » affiche une carte Leaflet avec la prise en charge, la dépose et un trait pointillé entre les deux, plus deux liens « Ouvrir dans un GPS » (Google Maps `dir?destination=lat,lng`).
+- **Chiffre d'affaires réel de la plateforme** : nouveau paramètre `commission.rate.default` (10 % par défaut, modifiable depuis Paramètres > Paiements). Le tableau de bord admin expose un KPI dédié « Chiffre d'affaires plateforme » calculé à la volée (`volume brut × taux de commission`), aux côtés du CA TTC existant. Nouveaux champs `revenue.commissionRevenue` et `revenue.commissionRate` sur `GET /api/stats/admin`.
+- **Pré-contrôle de disponibilité des packs** : au moment de la création d'une réservation de pack, chaque prestation composante est vérifiée active (vol non retiré, excursion non modérée). Sinon, erreur `OFFER_INACTIVE` avec le nom précis de la prestation fautive.
+- **Disponibilité live des packs** : la réponse `GET /api/bundles` et `GET /api/bundles/{id}` porte désormais `buyable` (booléen) et `unavailableReason` (texte court). La page publique des packs filtre sur `buyable`, et la fiche d'un pack indisponible affiche la raison précise (« Prestation désactivée : … », « Plus de place sur … », « Pack retiré de la vente par l'administration »).
+
+### Modifié
+- **Modification d'un utilisateur par l'administrateur** : l'e-mail et le mot de passe ne sont plus modifiables par un administrateur. Un `PUT /api/users/{id}` avec un e-mail différent ou un mot de passe non vide renvoie désormais 400 avec un message explicite (« L'adresse e-mail d'un utilisateur ne peut pas être modifiée par un administrateur… », « Le mot de passe d'un utilisateur ne peut pas être modifié par un administrateur… »). L'administrateur peut toujours changer le nom complet, le rôle et la spécialité fournisseur.
+- **Fiche utilisateur de l'administration** : le champ e-mail est affiché en lecture seule ; le champ mot de passe est remplacé par un bouton « Envoyer un lien de réinitialisation du mot de passe » qui appelle le nouvel endpoint ci-dessus. La création d'un compte garde ses champs e-mail et mot de passe (seule la modification est contrainte).
+- **Archivage d'un fournisseur** : ses offres actives sont automatiquement retirées de la vente (`active=false`) pour empêcher de nouvelles réservations. Les réservations déjà confirmées restent valides et se déroulent normalement. Le compte-rendu d'audit indique le nombre d'offres retirées. La restauration ne réactive pas les offres : l'administrateur décide offre par offre.
+- **Admin > Paramètres** : nouveau réglage « Commission plateforme (%) » dans la section Paiements, bornes 0 à 100, valeur par défaut 10 %.
+- **Assistant d'offre (fournisseur de transferts)** : nouveau bloc facultatif « Coordonnées GPS » (latitudes et longitudes de la prise en charge et de la dépose). Validation serveur : si un couple est renseigné, latitude et longitude doivent toutes deux l'être et rester dans les plages `[-90, 90]` et `[-180, 180]`.
+
+### Sans action requise
+- **Paiement échelonné pour les agents** : la revue demandait de retirer cette option ; vérification faite, Atlas Voyage n'a jamais proposé de paiement échelonné. L'énumération `PaymentMethod` ne comporte que `ONLINE`, `PAY_ON_ARRIVAL` (et quatre valeurs de compatibilité historiques) ; le guichet agent (`POST /api/bookings/for-client`) force déjà la méthode `PAY_ON_ARRIVAL` à la création. Aucune modification de code.
+
+### Migrations
+- `scripts/migrations/V25__taxi_pickup_coordinates.sql` : ajoute `pickup_latitude`, `pickup_longitude`, `dropoff_latitude`, `dropoff_longitude` sur `offers` (nullable, `IF NOT EXISTS`). Aucun impact sur les offres existantes.
+
+### Points connus
+- Les tests `BookingIntegrationTest.bundleConsumesAllAndSupplierScoped`, `BookingIntegrationTest.mixedCartAtomicRollback`, `TaxiTransferIntegrationTest.fleetIsOccupiedPerTrip` et trois cas de `CartServiceTest` échouent avant comme après ce lot (attentes figées sur l'ancien modèle de remise de pack ou sur une règle qui a été resserrée depuis — voir le rapport de recette). À traiter dans une passe dédiée.
+
+---
+
 ## [Non publié] - 2026-11-14 (Espace hôtelier : réception, planning, documents et cartes de profil)
 
 ### Ajouté

@@ -8,8 +8,8 @@ import java.time.*;
 import java.util.*;
 @Service
 public class StatsAdminCalculator {
- private final StatsRepository repository;private final Clock clock;private final BookingModuleProperties booking;
- public StatsAdminCalculator(StatsRepository repository,Clock clock,BookingModuleProperties booking){this.repository=repository;this.clock=clock;this.booking=booking;}
+ private final StatsRepository repository;private final Clock clock;private final BookingModuleProperties booking;private final SettingService settings;
+ public StatsAdminCalculator(StatsRepository repository,Clock clock,BookingModuleProperties booking,SettingService settings){this.repository=repository;this.clock=clock;this.booking=booking;this.settings=settings;}
  @Transactional(readOnly=true)
  public Admin calculate(String code){
   StatsPeriod p=StatsPeriod.resolve(code,clock),previous=p.previous();
@@ -19,8 +19,12 @@ public class StatsAdminCalculator {
   var userStats=new UserStats(StatsService.kpi(users.total(),users.estimated()>0?null:users.previousPopulation()),
    StatsService.kpi(users.newUsers(),previousUsers.newUsers()),repository.roles(),users.active(),users.archived(),users.estimated());
   var bookingStats=new BookingStats(StatsService.kpi(current.count(),before.count()),repository.statuses(p,null,null),points);
+  // Chiffre d'affaires réel de la plateforme : volume brut × taux de commission.
+  java.math.BigDecimal rate=java.math.BigDecimal.valueOf(settings.getDecimal(com.agence.voyage.entity.SettingKeys.COMMISSION_RATE_DEFAULT));
+  java.util.function.Function<java.math.BigDecimal,java.math.BigDecimal> commission=g->g==null?java.math.BigDecimal.ZERO:StatsService.money(g.multiply(rate).divide(java.math.BigDecimal.valueOf(100)));
   var revenueStats=new RevenueStats(StatsService.kpi(current.revenue(),before.revenue()),
-   StatsService.kpi(current.pending(),before.pending()),StatsService.kpi(StatsService.average(current),StatsService.average(before)),points);
+   StatsService.kpi(current.pending(),before.pending()),StatsService.kpi(StatsService.average(current),StatsService.average(before)),
+   StatsService.kpi(commission.apply(current.revenue()),commission.apply(before.revenue())),rate,points);
   List<Alert> alerts=new ArrayList<>();
   long unavailable=repository.withoutAvailability(null,LocalDateTime.now(clock));
   if(unavailable>0)alerts.add(new Alert("NO_AVAILABILITY","Offres actives sans capacité future",unavailable,"/frontend/admin/index.html?page=offers"));

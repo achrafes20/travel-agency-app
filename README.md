@@ -4,7 +4,7 @@
 [![Spring Boot](https://img.shields.io/badge/Spring_Boot-3.3.4-brightgreen.svg?logo=springboot)](https://spring.io/projects/spring-boot)
 [![Frontend](https://img.shields.io/badge/Frontend-Vanilla_JS_ES2022-yellow.svg?logo=javascript)](https://developer.mozilla.org/en-US/docs/Web/JavaScript)
 [![Database](https://img.shields.io/badge/MySQL-8.0_%2F_MariaDB-blue.svg?logo=mysql)](https://www.mysql.com/)
-[![Tests](https://img.shields.io/badge/Tests-397_Passed-success.svg)](backend/)
+[![Tests](https://img.shields.io/badge/Tests-460%2B_Passed-success.svg)](backend/)
 [![WCAG](https://img.shields.io/badge/Accessibility-WCAG_2.1_AA-purple.svg)](docs/design/accessibilite.md)
 [![Security](https://img.shields.io/badge/Security-OWASP_Top_10-red.svg)](docs/securite/matrice_autorisations.md)
 [![License](https://img.shields.io/badge/License-Proprietary_%2F_À_confirmer-lightgrey.svg)](docs/decisions_a_prendre.md#1-licence-du-code-source-et-propriété-intellectuelle)
@@ -86,8 +86,8 @@ Atlas Voyage propose une interface moderne aux couleurs marocaines (Bleu Majorel
 | **Internationalisation (i18n)** | Moteur et dictionnaires FR / EN / AR complets (16 namespaces), RTL et 6 formes de pluriel arabes. **Langue forcée en français et aucun sélecteur affiché** dans l'interface actuelle (`ANO-10`) | `🟡 Partiel` | [`docs/i18n/guide_i18n.md`](docs/i18n/guide_i18n.md), [`ADR-0009`](docs/adr/0009-i18n-runtime-vanilla-vs-build-time.md) |
 | **Multi-Devises Indicatives** | Taux de change en direct (EUR, USD, GBP), règle d'or financière MAD stricte | `✅ Implémenté` | [`docs/i18n/devises.md`](docs/i18n/devises.md), [`ADR-0004`](docs/adr/0004-dirham-marocain-reference-devises-indicatives.md) |
 | **CI / CD Pipeline** | GitHub Actions automatisé (compilation, tests Maven, audit docs, linter JS) | `🔲 Prévu` (Phase 11) | [`docs/decisions_a_prendre.md`](docs/decisions_a_prendre.md) |
-| **Build & Minification Prod** | Bundling/minification optionnel des assets JS/CSS pour CDN haute performance | `🔲 Prévu` (Phase 13) | [`docs/decisions_a_prendre.md`](docs/decisions_a_prendre.md) |
-| **Conteneurisation Docker Prod** | Dockerfile multi-stage, docker-compose orchestration production | `🔲 Prévu` (Phase 16) | [`docs/decisions_a_prendre.md`](docs/decisions_a_prendre.md) |
+| **Build & Minification Prod** | Compilation et minification Tailwind CSS (`npm run css:build`) ; bundling JS encore optionnel | `🟡 Partiel` | [`docs/decisions_a_prendre.md`](docs/decisions_a_prendre.md) |
+| **Conteneurisation Docker Prod** | Dockerfile multi-stage (`docker/backend.Dockerfile`), `docker-compose.yml` et `docker-compose.dev.yml` opérationnels | `✅ Implémenté` | [`docker-compose.yml`](docker-compose.yml), [§5 Démarrage Rapide](#5-démarrage-rapide--10-minutes) |
 
 ---
 
@@ -289,7 +289,7 @@ npm run demo:seed                         # ajoute l'activité de démonstration
 cd backend
 ./mvnw clean test
 ```
-*(Résultat attendu : 397 tests exécutés, 0 échec, 0 erreur, couverture JaCoCo validée).*
+*(Résultat attendu : plus de 460 tests exécutés, 0 échec, 0 erreur, couverture JaCoCo validée).*
 
 ### Lancer les vérifications de syntaxe Frontend
 ```bash
@@ -336,15 +336,15 @@ travel-agency-app/
 ├── backend/                       # Application Spring Boot 3.3.4 (Java 21)
 │   ├── src/main/java/com/agence/voyage/
 │   │   ├── config/                # Configurations (CORS, Security, Async, Cache, i18n)
-│   │   ├── controller/            # 23 Contrôleurs REST (126 endpoints)
+│   │   ├── controller/            # 25 Contrôleurs REST (~151 endpoints)
 │   │   ├── dto/                   # Objets de transfert de données (Request/Response)
-│   │   ├── entity/                # 40 Entités JPA (Single Table Offres, Audit, Réservations)
+│   │   ├── entity/                # 60 Entités JPA (Single Table Offres, Audit, Réservations, chambres d'hôtel, flottes, tarifs enfant/bébé)
 │   │   ├── exception/             # Gestion centralisée des erreurs & ErrorCode
 │   │   ├── repository/            # Interfaces Spring Data JPA
 │   │   ├── security/              # Filtres JWT, CSRF, Rate Limiting & UserDetailsService
 │   │   └── service/               # Logique métier transactionnelle
 │   ├── src/main/resources/        # Propriétés applicatives, templates emails, i18n messages
-│   ├── src/test/java/             # 397 tests d'intégration et unitaires JUnit 5
+│   ├── src/test/java/             # Plus de 460 tests d'intégration et unitaires JUnit 5
 │   └── pom.xml                    # Descripteur de build Maven
 ├── frontend/                      # Interface utilisateur Vanilla JavaScript & CSS
 │   ├── admin/                     # Espace d'administration (SPA ?page=...)
@@ -403,7 +403,7 @@ Le portail central de documentation est situé dans [`docs/README.md`](docs/READ
 
 - **Architecture & Modèle Conceptuel :** [`docs/architecture.md`](docs/architecture.md)
 - **Règles Métier Exhaustives :** [`docs/regles_metier.md`](docs/regles_metier.md)
-- **Inventaire des Endpoints (126 routes) :** [`docs/api_endpoints.md`](docs/api_endpoints.md)
+- **Inventaire des Endpoints (~151 routes) :** [`docs/api_endpoints.md`](docs/api_endpoints.md)
 - **Contrat OpenAPI 3.0.3 :** [`docs/api/openapi.yaml`](docs/api/openapi.yaml)
 - **Catalogue des Codes d'Erreur API :** [`docs/api/codes_erreur.md`](docs/api/codes_erreur.md)
 - **Guides d'Exploitation & Runbooks :** [`docs/exploitation/README.md`](docs/exploitation/README.md)

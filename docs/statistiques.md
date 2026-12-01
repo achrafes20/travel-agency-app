@@ -26,8 +26,10 @@ Un KPI est `{value,previous,changePercent}`. La variation est null si la base
 vaut zéro ou est inconnue. Un point est `{key,label,bookings,revenue}`.
 
 - Admin : `users.{total,newUsers,byRole,active,archived,estimatedCreationDates}`,
-  `bookings.{total,byStatus,series}`, `revenue.{total,pendingRevenue,averageOrder,series}`,
+  `bookings.{total,byStatus,series}`, `revenue.{total,pendingRevenue,averageOrder,commissionRevenue,commissionRate,series}`,
   `topDestinations[]`, `topOffers[]`, `promoCodes[]`, `alerts[]`.
+  - `revenue.commissionRevenue` (KPI) : chiffre d'affaires **réel** de la plateforme = `revenue.total × revenue.commissionRate / 100`. Variation calculée par rapport à la période précédente comme pour les autres KPI.
+  - `revenue.commissionRate` : taux de commission retenu, lu à chaque appel depuis le paramètre `commission.rate.default` (défaut 10 %, éditable dans l'espace admin → Paramètres → Paiements). Le changement du taux affecte immédiatement les lectures suivantes (pas de persistance par réservation).
 - Fournisseur : `fullName`, `offers.{total,active,inactive}`, `bookings`,
   `bookingsThisMonth`, `revenue`, `revenueSixMonths[]`,
   `availabilityChecks.{count,items[]}`, `recentBookings[]`, `recentActivity[]`.
@@ -87,6 +89,8 @@ tableaux défilants et variations avec flèche/texte. Squelettes de chargement,
 graphique, cartes et listes conservées. Tickets : `available:false`, zéro,
 liste vide et **Bientôt disponible** car aucune entité Ticket n'existe (ce panneau n'est plus affiché depuis le 10 novembre 2026, voir ci-dessous).
 Notifications : `available:true`, vraies données du module Phase 4.
+
+Tableau de bord **administrateur** (1er décembre 2026) : une carte supplémentaire « Chiffre d'affaires plateforme » s'affiche entre « Panier moyen confirmé » et « Remises packs offertes » dès que `revenue.commissionRevenue` est renseigné ; son sous-titre rappelle le taux courant (« Commission de N % sur chaque réservation · configurable dans Paramètres »). Le graphique du CA et les autres panneaux restent masqués comme dans la version allégée du 10 novembre 2026.
 
 Tableau de bord **client** (9 novembre 2026) : l'écran n'affiche que les quatre cartes
 d'indicateurs et la liste « Mes dernières réservations » en pleine largeur. La ligne

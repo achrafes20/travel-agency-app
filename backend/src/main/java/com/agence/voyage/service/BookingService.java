@@ -259,6 +259,12 @@ public class BookingService {
     else {
      List<Offer> components=line.getBundle().getOffers().stream().sorted(Comparator.comparing(Offer::getId)).toList();
      if(components.isEmpty())throw fail(ErrorCode.OFFER_INACTIVE,"Ce pack ne contient aucune offre");
+     // Cascade des horaires : si l'une des prestations du pack est désactivée (retrait d'un vol, modération d'une offre)
+     // depuis l'ajout au panier, le pack n'est plus réservable — on refuse avant d'épuiser la capacité restante.
+     for(Offer o:components){
+      if(!Boolean.TRUE.equals(o.getActive())||(o.getModeratedBy()!=null&&!Boolean.TRUE.equals(o.getActive())))
+       throw fail(ErrorCode.OFFER_INACTIVE,"La prestation « "+o.getTitle()+" » du pack « "+line.getBundle().getTitle()+" » n'est plus disponible");
+     }
      // Pack : chaque fournisseur reçoit son prix (adulte / enfant) ; la remise du pack est financée par l'agence
      // et inscrite à part sur la réservation (packDiscount), comme un code promo.
      ExcursionFares.Party packParty=ExcursionFares.party(line.getTravelCriteria());

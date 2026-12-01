@@ -5,6 +5,8 @@ import com.agence.voyage.dto.UserRequest;
 import com.agence.voyage.dto.UserResponse;
 import com.agence.voyage.security.AppUserDetails;
 import com.agence.voyage.security.CookieAuthHelper;
+import com.agence.voyage.service.AccountSecurityService;
+import com.agence.voyage.service.AuditService;
 import com.agence.voyage.service.AuthService;
 import com.agence.voyage.service.GdprService;
 import com.agence.voyage.service.UserService;
@@ -41,15 +43,21 @@ public class UserController {
     private final AuthService authService;
     private final GdprService gdprService;
     private final CookieAuthHelper cookieAuthHelper;
+    private final AccountSecurityService accountSecurityService;
+    private final AuditService auditService;
 
     public UserController(UserService userService,
                           AuthService authService,
                           GdprService gdprService,
-                          CookieAuthHelper cookieAuthHelper) {
+                          CookieAuthHelper cookieAuthHelper,
+                          AccountSecurityService accountSecurityService,
+                          @org.springframework.lang.Nullable AuditService auditService) {
         this.userService = userService;
         this.authService = authService;
         this.gdprService = gdprService;
         this.cookieAuthHelper = cookieAuthHelper;
+        this.accountSecurityService = accountSecurityService;
+        this.auditService = auditService;
     }
 
     @GetMapping("/me/export")
@@ -116,6 +124,13 @@ public class UserController {
         return UserResponse.from(userService.archive(id));
     }
 
+    @GetMapping("/{id}/suspension-impact")
+    @io.swagger.v3.oas.annotations.Operation(summary = "Impact d'une suspension",
+            description = "ADMIN uniquement. Compte les réservations actives, les offres actives et les tickets ouverts avant l'archivage.")
+    public Map<String, Object> suspensionImpact(@PathVariable Long id) {
+        return userService.suspensionImpact(id);
+    }
+
     @PostMapping("/{id}/restore")
     @io.swagger.v3.oas.annotations.Operation(summary = "Restaurer un compte", description = "ADMIN uniquement.")
     public UserResponse restore(@PathVariable Long id) {
@@ -127,6 +142,19 @@ public class UserController {
     public UserResponse unlock(@PathVariable Long id) {
         authService.unlockUser(id);
         return UserResponse.from(userService.findById(id));
+    }
+
+    @PostMapping("/{id}/password-reset")
+    @io.swagger.v3.oas.annotations.Operation(summary = "Envoyer un lien de réinitialisation du mot de passe",
+            description = "ADMIN uniquement. Envoie à l'utilisateur ciblé le même lien que « Mot de passe oublié ». L'administrateur ne connaît jamais le nouveau mot de passe.")
+    public Map<String, String> triggerPasswordReset(@PathVariable Long id) {
+        com.agence.voyage.entity.User user = accountSecurityService.triggerResetForUser(id);
+        if (auditService != null) {
+            auditService.log(com.agence.voyage.entity.AuditAction.USER_PASSWORD_RESET_TRIGGERED.name(),
+                    "USER", user.getId(),
+                    "Lien de réinitialisation envoyé à " + user.getEmail(), null, null);
+        }
+        return Map.of("message", "Un lien de réinitialisation a été envoyé à " + user.getEmail() + ".");
     }
 
     @DeleteMapping("/{id}")

@@ -563,6 +563,7 @@ public class DataSeeder implements CommandLineRunner {
         seedSetting(SettingKeys.MAINTENANCE_ENABLED, "false", SettingType.BOOLEAN, "Activer le mode maintenance", null, null);
         seedSetting(SettingKeys.MAINTENANCE_MESSAGE, "Atlas Voyage est actuellement en maintenance. Nous serons de retour très bientôt.", SettingType.STRING, "Message affiché aux visiteurs pendant la maintenance", null, null);
         seedSetting(SettingKeys.HOTEL_MAX_STAY_NIGHTS, "30", SettingType.INTEGER, "Durée maximale d'un séjour à l'hôtel (nuits)", 1.0, 365.0);
+        seedSetting(SettingKeys.COMMISSION_RATE_DEFAULT, "10", SettingType.DECIMAL, "Commission (%) retenue par la plateforme sur chaque réservation", 0.0, 100.0);
     }
 
     private void seedSetting(String key, String defaultValue, SettingType type, String description, Double min, Double max) {

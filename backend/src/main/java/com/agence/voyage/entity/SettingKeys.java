@@ -11,5 +11,7 @@ public final class SettingKeys {
     public static final String MAINTENANCE_ENABLED = "maintenance.enabled";
     public static final String MAINTENANCE_MESSAGE = "maintenance.message";
     public static final String HOTEL_MAX_STAY_NIGHTS = "hotel.max.stay.nights";
+    /** Commission (%) retenue par la plateforme sur chaque réservation ; base du calcul du chiffre d'affaires réel. */
+    public static final String COMMISSION_RATE_DEFAULT = "commission.rate.default";
 }
 

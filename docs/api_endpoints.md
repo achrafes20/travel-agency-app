@@ -15,25 +15,25 @@
 | 2. Authentification & Sessions | `AuthController` | **6** | Divers (voir détails) |
 | 3. Sécurité du Compte & Réinitialisation | `AccountSecurityController` | **5** | Divers (voir détails) |
 | 4. Profils Utilisateurs & Fiches Fournisseurs | `ProfileController` | **5** | Divers (voir détails) |
-| 5. Administration des Utilisateurs & RGPD | `UserController` | **11** | Divers (voir détails) |
+| 5. Administration des Utilisateurs & RGPD | `UserController` | **13** | Divers (voir détails) |
 | 6. Villes Touristiques & Territoires | `CityController` | **5** | Divers (voir détails) |
-| 7. Offres Touristiques, Disponibilités & Modération | `OfferController` | **10** | Divers (voir détails) |
-| 8. Bundles & Packs Forfaits | `BundleController` | **5** | Divers (voir détails) |
+| 7. Offres Touristiques, Disponibilités & Modération | `OfferController` | **18** | Divers (voir détails) |
+| 8. Bundles & Packs Forfaits | `BundleController` | **6** | Divers (voir détails) |
 | 9. Panier d'Achats | `CartController` | **7** | Divers (voir détails) |
 | 10. Codes Promotionnels | `PromoCodeController` | **5** | Divers (voir détails) |
-| 11. Réservations & Bons de Séjour (Vouchers) | `BookingController` | **8** | Divers (voir détails) |
-| 12. Paiements Sandbox, Caisse & Webhooks | `PaymentController`, `PaymentWebhookController` | **11** | Divers (voir détails) |
+| 11. Réservations & Bons de Séjour (Vouchers) | `BookingController` | **14** | Divers (voir détails) |
+| 12. Paiements Sandbox, Caisse & Webhooks | `PaymentController`, `PaymentWebhookController` | **12** | Divers (voir détails) |
 | 13. Notifications In-App & Préférences | `NotificationController` | **7** | Divers (voir détails) |
 | 14. Favoris Voyageurs | `FavoriteController` | **4** | Divers (voir détails) |
 | 15. Tickets de Support & Assistance | `TicketController` | **9** | Divers (voir détails) |
 | 16. Avis & Notations Vérifiées | `ReviewController` | **9** | Divers (voir détails) |
 | 17. Contact Public & Pot de Miel | `ContactController` | **1** | Divers (voir détails) |
 | 18. Paramètres Globaux & Maintenance | `SettingController` | **4** | Divers (voir détails) |
-| 19. Statistiques, KPIs & Exports CSV | `StatsController` | **6** | Divers (voir détails) |
+| 19. Statistiques, KPIs & Exports CSV | `StatsController` | **8** | Divers (voir détails) |
 | 20. Devises Indicatives & Taux de Change | `CurrencyController` | **1** | Divers (voir détails) |
 | 21. Fichiers & Images | `FileController` | **3** | Divers (voir détails) |
 | 22. Journal d'Audit Immuable | `AuditController` | **3** | Divers (voir détails) |
-| **TOTAL GÉNÉRAL** | **23 contrôleurs** | **126 endpoints** | — |
+| **TOTAL GÉNÉRAL** | **23 contrôleurs** | **146 endpoints** | — |
 
 ---
 
@@ -86,8 +86,10 @@
 | `POST /api/users` | `ADMIN` | `UserController.create()` | create |
 | `PUT /api/users/{id}` | `ADMIN` | `UserController.update()` | update |
 | `POST /api/users/{id}/archive` | `ADMIN` | `UserController.archive()` | archive |
+| `GET /api/users/{id}/suspension-impact` | `ADMIN` | `UserController.suspensionImpact()` | suspensionImpact |
 | `POST /api/users/{id}/restore` | `ADMIN` | `UserController.restore()` | restore |
 | `POST /api/users/{id}/unlock` | `ADMIN` | `UserController.unlock()` | unlock |
+| `POST /api/users/{id}/password-reset` | `ADMIN` | `UserController.triggerPasswordReset()` | triggerPasswordReset |
 | `DELETE /api/users/{id}` | `ADMIN` | `UserController.delete()` | delete |
 
 ## 6. Villes Touristiques & Territoires (5 endpoints)
@@ -106,6 +108,14 @@
 | :--- | :--- | :--- | :--- |
 | `GET /api/offers` | `Public` | `OfferController.list()` | list |
 | `GET /api/offers/search` | `Public` | `OfferController.search()` | search |
+| `GET /api/offers/{id}/departures` | `Public` | `OfferController.get()` | get |
+| `POST /api/offers/{id}/departures` | `Authentifié` | `OfferController.get()` | get |
+| `PUT /api/offers/{id}/departures/{periodId}` | `Authentifié` | `OfferController.get()` | get |
+| `DELETE /api/offers/{id}/departures/{periodId}` | `Authentifié` | `OfferController.get()` | get |
+| `GET /api/offers/{id}/taxi-quote` | `Public` | `OfferController.get()` | get |
+| `GET /api/offers/{id}/car-quote` | `Public` | `OfferController.get()` | get |
+| `GET /api/offers/{id}/fleet` | `Public` | `OfferController.get()` | get |
+| `PUT /api/offers/{id}/fleet/days` | `Authentifié` | `OfferController.get()` | get |
 | `GET /api/offers/{id}` | `Public` | `OfferController.get()` | get |
 | `GET /api/offers/{id}/translations` | `SUPPLIER (propriétaire), ADMIN` | `OfferController.getTranslations()` | getTranslations |
 | `PUT /api/offers/{id}/translations/{locale}` | `SUPPLIER (propriétaire), ADMIN` | `OfferController.saveTranslation()` | saveTranslation |
@@ -121,10 +131,10 @@
 | :--- | :--- | :--- | :--- |
 | `GET /api/bundles` | `Public` | `BundleController.list()` | list |
 | `GET /api/bundles/{id}` | `Public` | `BundleController.get()` | get |
-| `POST /api/bundles` | `AGENT` | `BundleController.create()` | create |
-| `PUT /api/bundles/{id}` | `AGENT` | `BundleController.update()` | update |
-| `DELETE /api/bundles/{id}` | `AGENT, ADMIN` | `BundleController.delete()` | delete (agent créateur ; admin si le pack n'est ni réservé ni au panier) |
-| `POST /api/bundles/{id}/moderation` | `ADMIN` | `BundleController.moderate()` | retrait / remise en vente (`{active, reason}`, motif obligatoire pour un retrait) |
+| `POST /api/bundles` | `AGENT, ADMIN` | `BundleController.create()` | create |
+| `PUT /api/bundles/{id}` | `AGENT, ADMIN` | `BundleController.update()` | update |
+| `DELETE /api/bundles/{id}` | `AGENT, ADMIN` | `BundleController.delete()` | delete |
+| `POST /api/bundles/{id}/moderation` | `AGENT, ADMIN` | `BundleController.moderate()` | moderate |
 
 ## 9. Panier d'Achats (7 endpoints)
 
@@ -159,6 +169,12 @@
 | `GET /api/bookings/{id}` | `CLIENT, AGENT, ADMIN` | `BookingController.get()` | Consulter une réservation |
 | `POST /api/bookings/{id}/cancel` | `CLIENT, AGENT, ADMIN` | `BookingController.cancel()` | Annuler et restituer la capacité |
 | `POST /api/bookings/{id}/confirm` | `ADMIN, AGENT` | `BookingController.confirm()` | Confirmer manuellement |
+| `POST /api/bookings/{id}/accept-schedule-change` | `CLIENT, AGENT, ADMIN` | `BookingController.acceptScheduleChange()` | Accepter le nouvel horaire d’un vol |
+| `POST /api/bookings/{id}/check-in` | `CLIENT, AGENT, ADMIN` | `BookingController.checkIn()` | Enregistrer l’arrivée du client |
+| `POST /api/bookings/{id}/vehicle-returned` | `CLIENT, AGENT, ADMIN` | `BookingController.vehicleReturned()` | Enregistrer la restitution du véhicule |
+| `POST /api/bookings/for-client` | `CLIENT, AGENT, ADMIN` | `BookingController.forClient()` | Réserver au guichet pour un client |
+| `POST /api/bookings/departures/{periodId}/cancel` | `CLIENT, AGENT, ADMIN` | `BookingController.noShow()` | Annuler un départ d |
+| `POST /api/bookings/{id}/no-show` | `CLIENT, AGENT, ADMIN` | `BookingController.noShow()` | Déclarer le client non présenté |
 | `GET /api/bookings/{id}/voucher` | `CLIENT, AGENT, ADMIN` | `BookingController.voucher()` | Télécharger le voucher PDF avec QR signé |
 
 ## 12. Paiements Sandbox, Caisse & Webhooks (11 endpoints)
@@ -171,6 +187,7 @@
 | `GET /api/payments/{id}/events` | `CLIENT, AGENT, ADMIN` | `PaymentController.events()` | Historique immuable du paiement |
 | `POST /api/payments/{id}/refund` | `ADMIN` | `PaymentController.refund()` | Rembourser totalement ou partiellement |
 | `POST /api/payments/{id}/collect-cash` | `AGENT, ADMIN` | `PaymentController.collect()` | Enregistrer un encaissement espèces |
+| `POST /api/payments/for-booking/{bookingId}/collect-cash` | `AGENT, ADMIN` | `PaymentController.collectForBooking()` | Encaisser le paiement à l’arrivée d’une réservation |
 | `GET /api/payments/mine` | `CLIENT, AGENT, ADMIN` | `PaymentController.list()` | Liste paginée des paiements |
 | `GET /api/payments/admin` | `AGENT, ADMIN` | `PaymentController.list()` | Liste paginée des paiements |
 | `GET /api/payments/cash-pending` | `AGENT, ADMIN` | `PaymentController.list()` | Liste paginée des paiements |
@@ -193,8 +210,8 @@
 
 | Méthode & Chemin | Accès Requis | Méthode Java & Contrôleur | Description / Rôle |
 | :--- | :--- | :--- | :--- |
-| `GET /api/favorites` | `CLIENT` | `FavoriteController.list()` | Lister les offres favorites du client connectǸ (paginǸe) |
-| `GET /api/favorites/ids` | `CLIENT` | `FavoriteController.listIds()` | Obtenir la liste des IDs des offres favorites du client connectǸ |
+| `GET /api/favorites` | `CLIENT` | `FavoriteController.list()` | Lister les offres favorites du client connecté (paginée) |
+| `GET /api/favorites/ids` | `CLIENT` | `FavoriteController.listIds()` | Obtenir la liste des IDs des offres favorites du client connecté |
 | `POST /api/favorites/{offerId}` | `CLIENT` | `FavoriteController.add()` | Ajouter une offre aux favoris |
 | `DELETE /api/favorites/{offerId}` | `CLIENT` | `FavoriteController.remove()` | Retirer une offre des favoris |
 
@@ -236,16 +253,18 @@
 
 | Méthode & Chemin | Accès Requis | Méthode Java & Contrôleur | Description / Rôle |
 | :--- | :--- | :--- | :--- |
-| `GET /api/settings` | `ADMIN` | `SettingController.getAll()` | Obtenir la liste complte des paramtres systme (ADMIN) |
+| `GET /api/settings` | `ADMIN` | `SettingController.getAll()` | Obtenir la liste complète des paramètres système (ADMIN) |
 | `PUT /api/settings/{key}` | `ADMIN` | `SettingController.update()` | Mise à jour unitaire d |
-| `PUT /api/settings` | `ADMIN` | `SettingController.updateAll()` | Mise  jour groupe et atomique des paramtres (ADMIN) |
-| `GET /api/settings/public` | `Public` | `SettingController.getPublicSettings()` | Obtenir les paramtres publics non sensibles |
+| `PUT /api/settings` | `ADMIN` | `SettingController.updateAll()` | Mise à jour groupée et atomique des paramètres (ADMIN) |
+| `GET /api/settings/public` | `Public` | `SettingController.getPublicSettings()` | Obtenir les paramètres publics non sensibles |
 
 ## 19. Statistiques, KPIs & Exports CSV (6 endpoints)
 
 | Méthode & Chemin | Accès Requis | Méthode Java & Contrôleur | Description / Rôle |
 | :--- | :--- | :--- | :--- |
 | `GET /api/stats/admin` | `ADMIN` | `StatsController.admin()` | Dashboard administrateur |
+| `GET /api/stats/supplier/excursions` | `SUPPLIER` | `StatsController.supplierExcursions()` | Départs à venir d |
+| `GET /api/stats/supplier/flights` | `SUPPLIER` | `StatsController.supplierFlights()` | Départs à venir d |
 | `GET /api/stats/supplier` | `SUPPLIER` | `StatsController.supplier()` | Dashboard de mon fournisseur |
 | `GET /api/stats/agent` | `AGENT` | `StatsController.agent()` | Dashboard opérationnel |
 | `GET /api/stats/client` | `CLIENT` | `StatsController.client()` | Mes voyages et mon activité |
@@ -270,7 +289,7 @@
 
 | Méthode & Chemin | Accès Requis | Méthode Java & Contrôleur | Description / Rôle |
 | :--- | :--- | :--- | :--- |
-| `GET /api/audit` | `ADMIN` | `AuditController.list()` | Lister les entrǸes du journal d |
-| `GET /api/audit/{id}` | `ADMIN` | `AuditController.getById()` | Obtenir le dǸtail complet d |
+| `GET /api/audit` | `ADMIN` | `AuditController.list()` | Lister les entrées du journal d |
+| `GET /api/audit/{id}` | `ADMIN` | `AuditController.getById()` | Obtenir le détail complet d |
 | `GET /api/audit/export` | `ADMIN` | `AuditController.exportCsv()` | Exporter les logs d |
 

@@ -16,13 +16,18 @@ erDiagram
         Double basePrice
         Integer stock
         Boolean allowsPayOnArrival
+        Integer freeCancellationHours
         Boolean active
-        Double averageRating
     }
     Hotel {
         Integer stars
         String roomType
         String address
+        BigDecimal latitude
+        BigDecimal longitude
+        LocalTime checkInTime
+        LocalTime checkOutTime
+        String cancellationNotes
     }
     Flight {
         String airline
@@ -47,19 +52,31 @@ erDiagram
     TaxiTransfer {
         String pickupLocation
         String dropoffLocation
+        Double pickupLatitude
+        Double pickupLongitude
+        Double dropoffLatitude
+        Double dropoffLongitude
         String vehicleType
+        Integer fleetSize
     }
     Excursion {
         Integer durationHours
         Boolean includesGuide
         Boolean includesTransport
         String itinerary
+        Double childPrice
+        String meetingPoint
+        String includedItems
+        String excludedItems
     }
     OfferAvailability {
         Long id
+        HotelRoomType roomType
         LocalDateTime startAt
         LocalDateTime endAt
         Integer capacity
+        BigDecimal customPricePerNight
+        Integer minStayNights
     }
     OfferTranslation {
         Long id
@@ -98,8 +115,10 @@ erDiagram
         Cart cart
         Offer offer
         Bundle bundle
-        Integer quantity
-        String travelCriteria
+        HotelRoomType hotelRoomType
+        Integer rooms
+        LocalDate checkInDate
+        LocalDate checkOutDate
     }
     PromoCode {
         Long id
@@ -116,6 +135,8 @@ erDiagram
         Double discountPercentage
         Offer__ offers
         User createdBy
+        boolean active
+        String moderationReason
     }
     Booking {
         Long id
@@ -133,9 +154,9 @@ erDiagram
         Offer offer
         Bundle bundle
         BookingItem parentItem
+        HotelRoomType hotelRoomType
         User supplier
         String titleSnapshot
-        Integer quantity
     }
     BookingItemAllocation {
         Long id

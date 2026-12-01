@@ -45,12 +45,39 @@
     "params": ""
   },
   {
+    "controller": "AgentClientController",
+    "verb": "GET",
+    "path": "/api/agent/clients",
+    "methodName": "search",
+    "returnType": "List<ClientView>",
+    "summary": "Rechercher des clients",
+    "params": "@RequestParam(required = false"
+  },
+  {
+    "controller": "AgentClientController",
+    "verb": "GET",
+    "path": "/api/agent/clients/{id}",
+    "methodName": "get",
+    "returnType": "ClientView",
+    "summary": "Fiche d",
+    "params": "@PathVariable Long id"
+  },
+  {
+    "controller": "AgentClientController",
+    "verb": "POST",
+    "path": "/api/agent/clients",
+    "methodName": "create",
+    "returnType": "ClientView",
+    "summary": "Créer un compte client au guichet",
+    "params": "@RequestBody NewClient r"
+  },
+  {
     "controller": "AuditController",
     "verb": "GET",
     "path": "/api/audit",
     "methodName": "list",
     "returnType": "PageResponse<AuditLogResponse>",
-    "summary": "Lister les entrǸes du journal d",
+    "summary": "Lister les entrées du journal d",
     "params": "@RequestParam(required = false"
   },
   {
@@ -59,7 +86,7 @@
     "path": "/api/audit/{id}",
     "methodName": "getById",
     "returnType": "AuditLogResponse",
-    "summary": "Obtenir le dǸtail complet d",
+    "summary": "Obtenir le détail complet d",
     "params": "@PathVariable Long id"
   },
   {
@@ -190,6 +217,60 @@
   },
   {
     "controller": "BookingController",
+    "verb": "POST",
+    "path": "/api/bookings/{id}/accept-schedule-change",
+    "methodName": "acceptScheduleChange",
+    "returnType": "BookingResponse",
+    "summary": "Accepter le nouvel horaire d’un vol",
+    "params": "@AuthenticationPrincipal AppUserDetails u,@PathVariable Long id"
+  },
+  {
+    "controller": "BookingController",
+    "verb": "POST",
+    "path": "/api/bookings/{id}/check-in",
+    "methodName": "checkIn",
+    "returnType": "BookingResponse",
+    "summary": "Enregistrer l’arrivée du client",
+    "params": "@AuthenticationPrincipal AppUserDetails u,@PathVariable Long id"
+  },
+  {
+    "controller": "BookingController",
+    "verb": "POST",
+    "path": "/api/bookings/{id}/vehicle-returned",
+    "methodName": "vehicleReturned",
+    "returnType": "BookingResponse",
+    "summary": "Enregistrer la restitution du véhicule",
+    "params": "@AuthenticationPrincipal AppUserDetails u,@PathVariable Long id"
+  },
+  {
+    "controller": "BookingController",
+    "verb": "POST",
+    "path": "/api/bookings/for-client",
+    "methodName": "forClient",
+    "returnType": "BookingResponse",
+    "summary": "Réserver au guichet pour un client",
+    "params": "@AuthenticationPrincipal AppUserDetails u,@RequestBody BookingService.CounterRequest request"
+  },
+  {
+    "controller": "BookingController",
+    "verb": "POST",
+    "path": "/api/bookings/departures/{periodId}/cancel",
+    "methodName": "noShow",
+    "returnType": "BookingResponse",
+    "summary": "Annuler un départ d",
+    "params": "@AuthenticationPrincipal AppUserDetails u,@PathVariable Long id"
+  },
+  {
+    "controller": "BookingController",
+    "verb": "POST",
+    "path": "/api/bookings/{id}/no-show",
+    "methodName": "noShow",
+    "returnType": "BookingResponse",
+    "summary": "Déclarer le client non présenté",
+    "params": "@AuthenticationPrincipal AppUserDetails u,@PathVariable Long id"
+  },
+  {
+    "controller": "BookingController",
     "verb": "GET",
     "path": "/api/bookings/{id}/voucher",
     "methodName": "voucher",
@@ -241,6 +322,15 @@
     "returnType": "void",
     "summary": "",
     "params": "@PathVariable Long id, @AuthenticationPrincipal AppUserDetails principal"
+  },
+  {
+    "controller": "BundleController",
+    "verb": "POST",
+    "path": "/api/bundles/{id}/moderation",
+    "methodName": "moderate",
+    "returnType": "BundleResponse",
+    "summary": "",
+    "params": "@PathVariable Long id, @Valid @RequestBody com.agence.voyage.dto.OfferModerationRequest request, @AuthenticationPrincipal AppUserDetails principal"
   },
   {
     "controller": "CartController",
@@ -374,7 +464,7 @@
     "path": "/api/favorites",
     "methodName": "list",
     "returnType": "PageResponse<FavoriteResponse>",
-    "summary": "Lister les offres favorites du client connectǸ (paginǸe)",
+    "summary": "Lister les offres favorites du client connecté (paginée)",
     "params": "@AuthenticationPrincipal AppUserDetails user, @RequestParam(defaultValue = \"0\""
   },
   {
@@ -383,7 +473,7 @@
     "path": "/api/favorites/ids",
     "methodName": "listIds",
     "returnType": "FavoriteIdsResponse",
-    "summary": "Obtenir la liste des IDs des offres favorites du client connectǸ",
+    "summary": "Obtenir la liste des IDs des offres favorites du client connecté",
     "params": "@AuthenticationPrincipal AppUserDetails user"
   },
   {
@@ -430,6 +520,87 @@
     "returnType": "void",
     "summary": "Supprimer une image temporaire",
     "params": "@AuthenticationPrincipal AppUserDetails user,@PathVariable(\"name\""
+  },
+  {
+    "controller": "HotelRoomTypeController",
+    "verb": "GET",
+    "path": "/api/offers/{hotelId}/room-types",
+    "methodName": "deletePeriod",
+    "returnType": "void",
+    "summary": "Lister les types de chambre d",
+    "params": "@PathVariable Long periodId, @AuthenticationPrincipal AppUserDetails principal"
+  },
+  {
+    "controller": "HotelRoomTypeController",
+    "verb": "GET",
+    "path": "/api/offers/{hotelId}/occupancy",
+    "methodName": "deletePeriod",
+    "returnType": "void",
+    "summary": "Planning d",
+    "params": "@PathVariable Long periodId, @AuthenticationPrincipal AppUserDetails principal"
+  },
+  {
+    "controller": "HotelRoomTypeController",
+    "verb": "PUT",
+    "path": "/api/room-types/{roomTypeId}/nights",
+    "methodName": "deletePeriod",
+    "returnType": "void",
+    "summary": "Ouvrir, fermer ou modifier des nuits d",
+    "params": "@PathVariable Long periodId, @AuthenticationPrincipal AppUserDetails principal"
+  },
+  {
+    "controller": "HotelRoomTypeController",
+    "verb": "GET",
+    "path": "/api/room-types/{roomTypeId}/quote",
+    "methodName": "deletePeriod",
+    "returnType": "void",
+    "summary": "Devis dynamique d",
+    "params": "@PathVariable Long periodId, @AuthenticationPrincipal AppUserDetails principal"
+  },
+  {
+    "controller": "HotelRoomTypeController",
+    "verb": "POST",
+    "path": "/api/offers/{hotelId}/room-types",
+    "methodName": "deletePeriod",
+    "returnType": "void",
+    "summary": "Créer un type de chambre pour un hôtel",
+    "params": "@PathVariable Long periodId, @AuthenticationPrincipal AppUserDetails principal"
+  },
+  {
+    "controller": "HotelRoomTypeController",
+    "verb": "PUT",
+    "path": "/api/room-types/{roomTypeId}",
+    "methodName": "deletePeriod",
+    "returnType": "void",
+    "summary": "Modifier un type de chambre",
+    "params": "@PathVariable Long periodId, @AuthenticationPrincipal AppUserDetails principal"
+  },
+  {
+    "controller": "HotelRoomTypeController",
+    "verb": "PATCH",
+    "path": "/api/room-types/{roomTypeId}/toggle",
+    "methodName": "deletePeriod",
+    "returnType": "void",
+    "summary": "Activer ou désactiver un type de chambre",
+    "params": "@PathVariable Long periodId, @AuthenticationPrincipal AppUserDetails principal"
+  },
+  {
+    "controller": "HotelRoomTypeController",
+    "verb": "POST",
+    "path": "/api/room-types/{roomTypeId}/periods",
+    "methodName": "deletePeriod",
+    "returnType": "void",
+    "summary": "Ajouter une période de disponibilité pour un type de chambre",
+    "params": "@PathVariable Long periodId, @AuthenticationPrincipal AppUserDetails principal"
+  },
+  {
+    "controller": "HotelRoomTypeController",
+    "verb": "DELETE",
+    "path": "/api/room-types/periods/{periodId}",
+    "methodName": "deletePeriod",
+    "returnType": "void",
+    "summary": "Supprimer une période de disponibilité",
+    "params": "@PathVariable Long periodId, @AuthenticationPrincipal AppUserDetails principal"
   },
   {
     "controller": "NotificationController",
@@ -511,6 +682,78 @@
     "returnType": "OfferSearchResponse",
     "summary": "",
     "params": "@RequestParam(required = false"
+  },
+  {
+    "controller": "OfferController",
+    "verb": "GET",
+    "path": "/api/offers/{id}/departures",
+    "methodName": "get",
+    "returnType": "OfferResponse",
+    "summary": "",
+    "params": "@PathVariable Long id, @RequestParam(required = false"
+  },
+  {
+    "controller": "OfferController",
+    "verb": "POST",
+    "path": "/api/offers/{id}/departures",
+    "methodName": "get",
+    "returnType": "OfferResponse",
+    "summary": "",
+    "params": "@PathVariable Long id, @RequestParam(required = false"
+  },
+  {
+    "controller": "OfferController",
+    "verb": "PUT",
+    "path": "/api/offers/{id}/departures/{periodId}",
+    "methodName": "get",
+    "returnType": "OfferResponse",
+    "summary": "",
+    "params": "@PathVariable Long id, @RequestParam(required = false"
+  },
+  {
+    "controller": "OfferController",
+    "verb": "DELETE",
+    "path": "/api/offers/{id}/departures/{periodId}",
+    "methodName": "get",
+    "returnType": "OfferResponse",
+    "summary": "",
+    "params": "@PathVariable Long id, @RequestParam(required = false"
+  },
+  {
+    "controller": "OfferController",
+    "verb": "GET",
+    "path": "/api/offers/{id}/taxi-quote",
+    "methodName": "get",
+    "returnType": "OfferResponse",
+    "summary": "",
+    "params": "@PathVariable Long id, @RequestParam(required = false"
+  },
+  {
+    "controller": "OfferController",
+    "verb": "GET",
+    "path": "/api/offers/{id}/car-quote",
+    "methodName": "get",
+    "returnType": "OfferResponse",
+    "summary": "",
+    "params": "@PathVariable Long id, @RequestParam(required = false"
+  },
+  {
+    "controller": "OfferController",
+    "verb": "GET",
+    "path": "/api/offers/{id}/fleet",
+    "methodName": "get",
+    "returnType": "OfferResponse",
+    "summary": "",
+    "params": "@PathVariable Long id, @RequestParam(required = false"
+  },
+  {
+    "controller": "OfferController",
+    "verb": "PUT",
+    "path": "/api/offers/{id}/fleet/days",
+    "methodName": "get",
+    "returnType": "OfferResponse",
+    "summary": "",
+    "params": "@PathVariable Long id, @RequestParam(required = false"
   },
   {
     "controller": "OfferController",
@@ -637,6 +880,15 @@
     "returnType": "PaymentResponse",
     "summary": "Enregistrer un encaissement espèces",
     "params": "@AuthenticationPrincipal AppUserDetails u,@PathVariable Long id,@RequestHeader(value=\"Idempotency-Key\",required=false"
+  },
+  {
+    "controller": "PaymentController",
+    "verb": "POST",
+    "path": "/api/payments/for-booking/{bookingId}/collect-cash",
+    "methodName": "collectForBooking",
+    "returnType": "PaymentResponse",
+    "summary": "Encaisser le paiement à l’arrivée d’une réservation",
+    "params": "@AuthenticationPrincipal AppUserDetails u,@PathVariable Long bookingId,@RequestHeader(value=\"Idempotency-Key\",required=false"
   },
   {
     "controller": "PaymentController",
@@ -860,7 +1112,7 @@
     "path": "/api/settings",
     "methodName": "getAll",
     "returnType": "List<SettingResponse>",
-    "summary": "Obtenir la liste complte des paramtres systme (ADMIN)",
+    "summary": "Obtenir la liste complète des paramètres système (ADMIN)",
     "params": ""
   },
   {
@@ -878,7 +1130,7 @@
     "path": "/api/settings",
     "methodName": "updateAll",
     "returnType": "List<SettingResponse>",
-    "summary": "Mise  jour groupe et atomique des paramtres (ADMIN)",
+    "summary": "Mise à jour groupée et atomique des paramètres (ADMIN)",
     "params": "@AuthenticationPrincipal AppUserDetails user, @Valid @RequestBody SettingBulkUpdateRequest request"
   },
   {
@@ -887,7 +1139,7 @@
     "path": "/api/settings/public",
     "methodName": "getPublicSettings",
     "returnType": "PublicSettingsResponse",
-    "summary": "Obtenir les paramtres publics non sensibles",
+    "summary": "Obtenir les paramètres publics non sensibles",
     "params": ""
   },
   {
@@ -898,6 +1150,24 @@
     "returnType": "Admin",
     "summary": "Dashboard administrateur",
     "params": "@AuthenticationPrincipal AppUserDetails u,@RequestParam(defaultValue=\"30d\""
+  },
+  {
+    "controller": "StatsController",
+    "verb": "GET",
+    "path": "/api/stats/supplier/excursions",
+    "methodName": "supplierExcursions",
+    "returnType": "ExcursionStats",
+    "summary": "Départs à venir d",
+    "params": "@AuthenticationPrincipal AppUserDetails u"
+  },
+  {
+    "controller": "StatsController",
+    "verb": "GET",
+    "path": "/api/stats/supplier/flights",
+    "methodName": "supplierFlights",
+    "returnType": "FlightStats",
+    "summary": "Départs à venir d",
+    "params": "@AuthenticationPrincipal AppUserDetails u"
   },
   {
     "controller": "StatsController",
@@ -1108,6 +1378,15 @@
   },
   {
     "controller": "UserController",
+    "verb": "GET",
+    "path": "/api/users/{id}/suspension-impact",
+    "methodName": "suspensionImpact",
+    "returnType": "Map<String, Object>",
+    "summary": "",
+    "params": "@PathVariable Long id"
+  },
+  {
+    "controller": "UserController",
     "verb": "POST",
     "path": "/api/users/{id}/restore",
     "methodName": "restore",
@@ -1121,6 +1400,15 @@
     "path": "/api/users/{id}/unlock",
     "methodName": "unlock",
     "returnType": "UserResponse",
+    "summary": "",
+    "params": "@PathVariable Long id"
+  },
+  {
+    "controller": "UserController",
+    "verb": "POST",
+    "path": "/api/users/{id}/password-reset",
+    "methodName": "triggerPasswordReset",
+    "returnType": "Map<String, String>",
     "summary": "",
     "params": "@PathVariable Long id"
   },

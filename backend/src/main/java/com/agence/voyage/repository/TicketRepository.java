@@ -33,6 +33,10 @@ public interface TicketRepository extends JpaRepository<Ticket, Long>, JpaSpecif
 
     long countByPriority(TicketPriority priority);
 
+    /** Compte les tickets non fermés dont cet utilisateur est demandeur ou assigné (impact d'une suspension). */
+    @Query("select count(t) from Ticket t where (t.requester.id = :userId or t.assignee.id = :userId) and t.status <> com.agence.voyage.entity.TicketStatus.CLOSED")
+    long countOpenInvolving(@org.springframework.data.repository.query.Param("userId") Long userId);
+
     boolean existsByReference(String reference);
 }
 

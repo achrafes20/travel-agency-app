@@ -105,9 +105,14 @@ Atlas Voyage gère 4 rôles d'utilisateurs distincts. L'accès est contrôlé pa
 - **Arrondis :** Calcul en mode `BigDecimal.ROUND_HALF_UP` à 2 décimales. La réduction ne peut jamais excéder le sous-total.
 
 ### 3.3 Packs & Bundles (`Bundle.java`)
-- Créés par les agents d'agence pour composer des offres combinées (ex : Vol + Hôtel + Transfert).
-- Applique une remise globale sur le total combiné.
-- La disponibilité du bundle dépend de la disponibilité simultanée de chacun de ses sous-éléments (*Source : `BundleService.checkAvailability()`*).
+- Créés par les agents d'agence pour composer des offres combinées à date fixe (vols et excursions uniquement).
+- Applique une remise globale sur le total combiné. La remise est **financée par Atlas Voyage** (colonne `bookings.pack_discount`) : les lignes des fournisseurs restent au plein tarif.
+- **Disponibilité live au moment de la lecture** : `BundleResponse.from()` calcule `buyable` (booléen) et `unavailableReason` (texte court) à partir de l'état réel des composantes. Le pack n'est réservable que si :
+  - le pack lui-même est actif (`bundle.active`) — sinon « Pack retiré de la vente par l'administration » ;
+  - **toutes** les prestations composantes sont actives — sinon « Prestation désactivée : *titre* » ;
+  - il reste au moins une place sur la composante la plus contrainte — sinon « Plus de place sur *titre* ».
+- **Pré-contrôle à la réservation** (*Source : `BookingService.create()`, branche bundle*) : avant l'allocation, la liste des prestations est parcourue. Si l'une est inactive au moment du paiement (vol retiré, offre modérée), la création est refusée avec `OFFER_INACTIVE` et le nom précis de la prestation fautive.
+- **Cascade des horaires** : un changement d'horaire de vol embarqué dans un pack lève `scheduleChangedAt` sur la réservation de pack (par la jointure `bi.offer.id` de `BookingRepository.findActiveByOffer`). L'annulation d'un départ d'excursion par le prestataire annule aussi les réservations de pack qui occupaient ce départ (via `allocations.bookingIdsOn(periodId)`).
 
 ---
 
@@ -177,7 +182,19 @@ Atlas Voyage gère 4 rôles d'utilisateurs distincts. L'accès est contrôlé pa
 - **Purge automatique :** Les comptes inactifs supprimés sont définitivement purgés de la base de données après un délai de **36 mois** (*Source : `AccountJobs.java`*).
 - **Consentement à l'inscription :** non demandé depuis le 9 novembre 2026. La case à cocher, les pages « Conditions Générales » et « Politique de Confidentialité » et les colonnes `users.consent_at` / `users.consent_version` ont été supprimées (script `scripts/migrations/V15__remember_me_and_drop_consent.sql`). L'inscription n'enregistre donc aucune preuve de consentement. L'option `marketingOptIn` subsiste en base mais n'est renseignée par aucun écran (toujours `false`). Ce choix devra être réexaminé avant toute ouverture commerciale (voir `recette/humain_a_realiser.md`, §5).
 
-### 6.4 Sessions & « Se souvenir de moi »
+### 6.4 Modification d'un compte par un administrateur
+- L'administrateur **ne peut plus modifier l'e-mail ni le mot de passe** d'un autre utilisateur depuis `PUT /api/users/{id}` (*Source : `UserService.update()`*). Un e-mail différent de l'actuel, ou un mot de passe non vide, est rejeté en 400 avec un message explicite. L'administrateur conserve la main sur le nom complet, le rôle et la spécialité fournisseur.
+- Pour aider un utilisateur à recouvrer son mot de passe, l'administrateur appelle `POST /api/users/{id}/password-reset` (ou clique le bouton « Envoyer un lien de réinitialisation du mot de passe » sur la fiche). Le même lien à usage unique que « Mot de passe oublié » est envoyé à l'adresse enregistrée. L'administrateur ne connaît jamais le nouveau mot de passe ; l'action est tracée par l'audit `USER_PASSWORD_RESET_TRIGGERED`.
+- Le changement d'adresse e-mail reste à la main de l'utilisateur, depuis son propre profil. Aucun contournement n'est prévu : un utilisateur qui perd l'accès à son adresse doit ouvrir un ticket au support.
+- La **création** d'un compte (`POST /api/users`) reste entière à l'administrateur : il saisit l'e-mail initial et le mot de passe initial.
+
+### 6.5 Suspension (archivage) d'un utilisateur
+- L'administrateur dispose d'un aperçu d'impact avant d'archiver un compte : `GET /api/users/{id}/suspension-impact` renvoie le nombre de réservations actives (en tant que client et en tant que fournisseur), d'offres actives et de tickets ouverts. La fenêtre de confirmation d'archivage l'affiche automatiquement.
+- **Suspension d'un fournisseur** : `UserService.archive()` met toutes ses offres actives à `active=false` pour couper les nouvelles réservations. Les réservations déjà confirmées **ne sont pas annulées** — la prestation reste due. Le libellé d'audit mentionne le nombre d'offres retirées (ex. « 4 offre(s) retirée(s) de la vente »).
+- La **restauration** (`POST /api/users/{id}/restore`) ne réactive pas automatiquement les offres : l'administrateur doit choisir chaque offre à remettre en vente depuis la page Offres, offre par offre.
+- **Suspension d'un client ou d'un agent** : seule la connexion est bloquée. Les réservations et tickets ouverts restent tels quels ; l'administrateur peut réassigner les tickets manuellement si besoin.
+
+### 6.6 Sessions & « Se souvenir de moi »
 - **Jetons :** le jeton d'accès (cookie `HttpOnly`) dure **15 minutes** (`app.jwt.access-ttl-seconds`) ; le jeton de rafraîchissement (cookie `HttpOnly`, chemin `/api/auth`) est tourné à chaque utilisation, avec détection de rejeu qui révoque toute la famille de jetons.
 - **Case « Se souvenir de moi » (cochée par défaut) :** le formulaire de connexion envoie `rememberMe` à `POST /api/auth/login` (valeur par défaut `true` côté API). Cochée, le cookie de rafraîchissement est **persistant** et dure `app.jwt.refresh-ttl-days` jours (**7** par défaut). Décochée, c'est un **cookie de session**, supprimé à la fermeture du navigateur.
 - **Conservation du choix :** il est enregistré avec le jeton (`refresh_tokens.remember_me`) et repris à chaque rotation ; un cookie de session ne devient donc jamais persistant lors d'un rafraîchissement (*Source : `RefreshTokenService.rotateRefreshToken()`, test `SecurityPhase10Test.rememberMeChoiceSurvivesTokenRefresh`*). L'inscription ouvre toujours une session persistante.
@@ -212,6 +229,7 @@ Atlas Voyage gère 4 rôles d'utilisateurs distincts. L'accès est contrôlé pa
 | `app.jwt.refresh-ttl-days` | `7` (jours) | `JWT_REFRESH_TTL_DAYS` | Durée de vie du jeton de rafraîchissement |
 | `app.security.password.bcrypt-cost` | `12` | — | Nombre d'itérations de hachage BCrypt |
 | `payment.webhook-tolerance-seconds` | `300` (5 min) | — | Tolérance d'horodatage anti-rejeu du webhook bancaire |
+| `commission.rate.default` (settings) | `10` (%) | — | Taux de commission retenu par la plateforme sur chaque réservation. Base du KPI « Chiffre d'affaires plateforme » du tableau de bord admin (calculé à la volée). Éditable dans Paramètres > Paiements, borné 0 à 100. |
 
 ---
 

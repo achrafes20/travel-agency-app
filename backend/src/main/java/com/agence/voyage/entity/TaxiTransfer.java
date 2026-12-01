@@ -11,6 +11,13 @@ public class TaxiTransfer extends Offer {
 
     private String dropoffLocation;
 
+    /** Coordonnées GPS du point de prise en charge (optionnelles) : affichées sur la carte et imprimées sur le voucher. */
+    private Double pickupLatitude;
+    private Double pickupLongitude;
+    /** Coordonnées GPS du point de dépose (optionnelles). */
+    private Double dropoffLatitude;
+    private Double dropoffLongitude;
+
     private String vehicleType;
 
     /** Véhicules identiques disponibles (flotte) : plafond de la capacité de chaque période. */
@@ -67,4 +74,13 @@ public class TaxiTransfer extends Offer {
     public void setVehicleType(String vehicleType) {
         this.vehicleType = vehicleType;
     }
+
+    public Double getPickupLatitude() { return pickupLatitude; }
+    public void setPickupLatitude(Double v) { this.pickupLatitude = v; }
+    public Double getPickupLongitude() { return pickupLongitude; }
+    public void setPickupLongitude(Double v) { this.pickupLongitude = v; }
+    public Double getDropoffLatitude() { return dropoffLatitude; }
+    public void setDropoffLatitude(Double v) { this.dropoffLatitude = v; }
+    public Double getDropoffLongitude() { return dropoffLongitude; }
+    public void setDropoffLongitude(Double v) { this.dropoffLongitude = v; }
 }

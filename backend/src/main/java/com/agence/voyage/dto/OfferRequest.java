@@ -256,6 +256,12 @@ public class OfferRequest {
 
     private List<String> dropoffLocations;
 
+    /** Coordonnées GPS optionnelles pour un transfert : la carte client les affiche et le voucher expose un lien geo:. */
+    private Double pickupLatitude;
+    private Double pickupLongitude;
+    private Double dropoffLatitude;
+    private Double dropoffLongitude;
+
     private String vehicleType;
 
     private Integer durationHours;
@@ -539,6 +545,15 @@ public class OfferRequest {
 
     public List<String> getDropoffLocations() { return dropoffLocations; }
     public void setDropoffLocations(List<String> dropoffLocations) { this.dropoffLocations = dropoffLocations; }
+
+    public Double getPickupLatitude() { return pickupLatitude; }
+    public void setPickupLatitude(Double v) { this.pickupLatitude = v; }
+    public Double getPickupLongitude() { return pickupLongitude; }
+    public void setPickupLongitude(Double v) { this.pickupLongitude = v; }
+    public Double getDropoffLatitude() { return dropoffLatitude; }
+    public void setDropoffLatitude(Double v) { this.dropoffLatitude = v; }
+    public Double getDropoffLongitude() { return dropoffLongitude; }
+    public void setDropoffLongitude(Double v) { this.dropoffLongitude = v; }
 
     public String getVehicleType() {
         return vehicleType;

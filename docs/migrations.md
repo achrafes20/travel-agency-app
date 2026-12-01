@@ -23,6 +23,7 @@ Flyway valide leurs checksums ; ne pas utiliser repair pour masquer une divergen
 
 `scripts/migrations/V17__booking_arrival_tracking.sql` ajoute `bookings.checked_in_at` et `bookings.no_show_at`.
 En dev, Hibernate `update` crée ces colonnes ; en prod (`validate`), appliquer le script avant de déployer.
+`scripts/migrations/V25__taxi_pickup_coordinates.sql` ajoute `offers.pickup_latitude`, `offers.pickup_longitude`, `offers.dropoff_latitude`, `offers.dropoff_longitude` (coordonnées GPS facultatives des transferts ; carte client et lien `geo:` sur le voucher).
 `scripts/migrations/V24__bundle_moderation.sql` ajoute `bundles.active`, `bundles.moderation_reason` et `bundles.moderated_at` (retrait d'un pack par l'administration).
 `scripts/migrations/V23__booking_pack_discount.sql` ajoute `bookings.pack_discount` (remise des packs à la charge de l'agence).
 `scripts/migrations/V22__excursion_details.sql` ajoute les informations pratiques des excursions (le prix enfant réutilise `child_price`).

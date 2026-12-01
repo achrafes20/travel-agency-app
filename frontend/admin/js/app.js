@@ -281,9 +281,38 @@ function bindDynamicEvents() {
       });
     });
   };
-  bindUserAction("data-user-archive",
-    { title: "Archiver l’utilisateur", message: (n) => `Le compte de « ${n} » sera masqué de la liste. Vous pourrez le restaurer à tout moment.`, label: "Archiver", icon: "archive" },
-    (u) => api.post(`/api/users/${u.id}/archive`), "Utilisateur archivé", (n) => `Le compte de « ${n} » a été archivé.`, "Archivage impossible");
+  // Avant d'archiver : afficher l'impact (réservations actives, offres, tickets) pour éviter un archivage aveugle.
+  document.querySelectorAll("[data-user-archive]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const user = adminUsers.find((x) => String(x.id) === btn.getAttribute("data-user-archive"));
+      if (!user) return;
+      let impact = null;
+      try { impact = await api.get(`/api/users/${user.id}/suspension-impact`); } catch { /* on continue sans aperçu */ }
+      const line = (label, count) => `<li>${icon(count > 0 ? "triangle-alert" : "check")} <strong>${count}</strong> ${label}</li>`;
+      const bullets = impact ? `<ul class="action-impact" style="margin:8px 0 0;padding-left:16px;line-height:1.6">
+          ${line("réservation(s) active(s) en tant que client", impact.bookingsAsClient)}
+          ${line("réservation(s) active(s) reçue(s) en tant que fournisseur", impact.bookingsAsSupplier)}
+          ${line("offre(s) active(s) — seront retirées de la vente", impact.activeOffers)}
+          ${line("ticket(s) de support ouvert(s)", impact.openTickets)}
+        </ul><p style="margin:8px 0 0;color:var(--muted);font-size:12px">Les réservations déjà confirmées ne sont pas annulées. Le compte peut être restauré à tout moment.</p>` : "";
+      const message = `Le compte de « ${escapeHtml(user.fullName)} » sera masqué de la liste et ne pourra plus se connecter.${bullets}`;
+      confirmModal({
+        title: "Archiver l’utilisateur",
+        message,
+        label: "Archiver",
+        icon: "archive",
+        onConfirm: async () => {
+          try {
+            await api.post(`/api/users/${user.id}/archive`);
+            showToast("Utilisateur archivé", `Le compte de « ${escapeHtml(user.fullName)} » a été archivé.`);
+          } catch (e) {
+            showToast("Archivage impossible", escapeHtml(e.message));
+          }
+          renderPage("users");
+        }
+      });
+    });
+  });
   bindUserAction("data-user-restore", null,
     (u) => api.post(`/api/users/${u.id}/restore`), "Utilisateur restauré", (n) => `Le compte de « ${n} » est de nouveau actif.`, "Restauration impossible");
   bindUserAction("data-user-delete",
@@ -461,9 +490,16 @@ function confirmModal({ title, message, label, icon: iconName = "triangle-alert"
 function userFormBody(user = null) {
   const roles = [["CLIENT", "Client"], ["SUPPLIER", "Fournisseur"], ["AGENT", "Agent"], ["ADMIN", "Administrateur"]];
   const options = roles.map(([value, label]) => `<option value="${value}" ${user?.role === value ? "selected" : ""}>${label}</option>`).join("");
-  const passwordHint = user ? "Laissez vide pour conserver le mot de passe actuel." : "12 caractères minimum, majuscule, minuscule, chiffre et symbole ; 72 octets maximum, sans l’e-mail.";
   const categories = Object.entries(offerTypes).map(([value,[label]])=>`<option value="${value}" ${user?.supplierCategory===value?"selected":""}>${label}</option>`).join("");
-  return `<div class="form-grid"><label class="field full">Nom complet<input id="user-fullname" placeholder="Prénom Nom" maxlength="120" value="${user ? escapeHtml(user.fullName) : ""}"></label><label class="field full">Email<input id="user-email" type="email" placeholder="nom@exemple.ma" maxlength="180" value="${user ? escapeHtml(user.email) : ""}"></label><label class="field">Rôle<select id="user-role">${options}</select></label><label class="field">Mot de passe<input id="user-password" type="password" autocomplete="new-password" maxlength="100" placeholder="${user ? "Inchangé" : "Mot de passe"}"><small>${passwordHint}</small></label><label class="field full" id="supplier-category-wrap" style="display:${user?.role==="SUPPLIER"?"flex":"none"}">Spécialité du fournisseur<select id="user-supplier-category"><option value="">Sélectionner une activité</option>${categories}</select><small>Ce compte pourra créer uniquement ce type d’offre.</small></label></div>`;
+  // En modification : l'e-mail et le mot de passe appartiennent à l'utilisateur et ne sont plus modifiables par l'administrateur.
+  // Un bouton déclenche l'envoi d'un lien de réinitialisation ; l'e-mail reste en lecture seule (le changement passe par la personne elle-même).
+  const emailField = user
+    ? `<label class="field full">Email<input id="user-email" type="email" value="${escapeHtml(user.email)}" disabled readonly><small>L’e-mail ne peut être changé que par la personne depuis son profil.</small></label>`
+    : `<label class="field full">Email<input id="user-email" type="email" placeholder="nom@exemple.ma" maxlength="180" value=""></label>`;
+  const passwordField = user
+    ? `<label class="field">Mot de passe<button type="button" id="user-password-reset" data-password-reset="${user.id}" class="button button-outline" style="justify-content:center">${icon("mail")} Envoyer un lien de réinitialisation</button><small>L’administrateur ne voit jamais le mot de passe. L’utilisateur reçoit un lien à usage unique.</small></label>`
+    : `<label class="field">Mot de passe<input id="user-password" type="password" autocomplete="new-password" maxlength="100" placeholder="Mot de passe"><small>12 caractères minimum, majuscule, minuscule, chiffre et symbole ; 72 octets maximum, sans l’e-mail.</small></label>`;
+  return `<div class="form-grid"><label class="field full">Nom complet<input id="user-fullname" placeholder="Prénom Nom" maxlength="120" value="${user ? escapeHtml(user.fullName) : ""}"></label>${emailField}<label class="field">Rôle<select id="user-role">${options}</select></label>${passwordField}<label class="field full" id="supplier-category-wrap" style="display:${user?.role==="SUPPLIER"?"flex":"none"}">Spécialité du fournisseur<select id="user-supplier-category"><option value="">Sélectionner une activité</option>${categories}</select><small>Ce compte pourra créer uniquement ce type d’offre.</small></label></div>`;
 }
 
 /** Corps de requête de l'API à partir d'un code existant, avec les champs à remplacer. */
@@ -563,23 +599,43 @@ function openModal(type, extra = null) {
   
   document.querySelectorAll("[data-close-modal]").forEach(b=>b.addEventListener("click",closeModal));
   
+  // Bouton « Envoyer un lien de réinitialisation » (uniquement présent dans le modal d'édition).
+  document.querySelector("[data-password-reset]")?.addEventListener("click", async (ev) => {
+    const btn = ev.currentTarget; const uid = btn.getAttribute("data-password-reset");
+    btn.disabled = true;
+    try {
+      const resp = await api.post(`/api/users/${uid}/password-reset`, {});
+      showToast("Lien envoyé", resp?.message || "Un lien de réinitialisation a été envoyé.");
+    } catch (e) {
+      btn.disabled = false;
+      showToast("Envoi impossible", escapeHtml(e.message));
+    }
+  });
+
   document.querySelector("[data-confirm-modal]").addEventListener("click", async () => {
     if (type === "create-user" || type === "edit-user") {
       const fullName = document.querySelector("#user-fullname").value.trim();
-      const email = document.querySelector("#user-email").value.trim();
       const role = document.querySelector("#user-role").value;
-      const password = document.querySelector("#user-password").value;
       const supplierCategory = document.querySelector("#user-supplier-category")?.value || null;
-      if (!fullName || !email) {
-        showToast("Champs requis", "Le nom complet et l’email sont obligatoires.");
-        return;
-      }
-      if ((type === "create-user" && !password) || (password && AccountUI.rules(password,email).some(rule=>!rule[0]))) {
-        showToast("Mot de passe invalide", "Utilisez au moins 12 caractères, une minuscule, une majuscule, un chiffre et un symbole, sans l’e-mail (72 octets maximum).");
+      if (!fullName) {
+        showToast("Champs requis", "Le nom complet est obligatoire.");
         return;
       }
       if (role === "SUPPLIER" && !supplierCategory) { showToast("Spécialité requise", "Choisissez l’activité autorisée pour ce fournisseur."); return; }
-      const payload = { fullName, email, role, supplierCategory: role === "SUPPLIER" ? supplierCategory : null, ...(password ? { password } : {}) };
+      let payload;
+      if (type === "create-user") {
+        const email = document.querySelector("#user-email").value.trim();
+        const password = document.querySelector("#user-password").value;
+        if (!email) { showToast("Champs requis", "L’e-mail est obligatoire."); return; }
+        if (!password || AccountUI.rules(password,email).some(rule=>!rule[0])) {
+          showToast("Mot de passe invalide", "Utilisez au moins 12 caractères, une minuscule, une majuscule, un chiffre et un symbole, sans l’e-mail (72 octets maximum).");
+          return;
+        }
+        payload = { fullName, email, role, supplierCategory: role === "SUPPLIER" ? supplierCategory : null, password };
+      } else {
+        // En modification : e-mail et mot de passe sont exclus — ils restent à la main de l'utilisateur.
+        payload = { fullName, email: userObj.email, role, supplierCategory: role === "SUPPLIER" ? supplierCategory : null };
+      }
       try {
         if (type === "create-user") {
           await api.post("/api/users", payload);
@@ -1041,7 +1097,8 @@ async function initSettings(container) {
         description: "Modes de règlement acceptés (tous les montants sont en MAD).",
         iconName: "wallet-cards",
         keys: [
-          { key: "payment.cash.enabled", label: "Paiement à l'arrivée (Espèces)", icon: "banknote", type: "toggle" }
+          { key: "payment.cash.enabled", label: "Paiement à l'arrivée (Espèces)", icon: "banknote", type: "toggle" },
+          { key: "commission.rate.default", label: "Commission plateforme (%)", icon: "percent", unit: "%" }
         ]
       },
       {

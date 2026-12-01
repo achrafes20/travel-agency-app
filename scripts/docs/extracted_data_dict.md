@@ -31,6 +31,7 @@
 | `subtotal` | `BigDecimal` | Attribut de l'entité Booking |
 | `discount` | `BigDecimal` | Attribut de l'entité Booking |
 | `total` | `BigDecimal` | Attribut de l'entité Booking |
+| `packDiscount` | `BigDecimal` | Attribut de l'entité Booking |
 | `currency` | `String` | Attribut de l'entité Booking |
 | `promoCode` | `PromoCode` | Attribut de l'entité Booking |
 | `promoCodeSnapshot` | `String` | Attribut de l'entité Booking |
@@ -46,6 +47,10 @@
 | `cancelledBy` | `Long` | Attribut de l'entité Booking |
 | `contactPhone` | `String` | Attribut de l'entité Booking |
 | `notes` | `String` | Attribut de l'entité Booking |
+| `checkedInAt` | `LocalDateTime` | Attribut de l'entité Booking |
+| `noShowAt` | `LocalDateTime` | Attribut de l'entité Booking |
+| `scheduleChangedAt` | `LocalDateTime` | Attribut de l'entité Booking |
+| `returnedAt` | `LocalDateTime` | Attribut de l'entité Booking |
 | `version` | `Long` | Attribut de l'entité Booking |
 | `items` | `BookingItem[]` | Attribut de l'entité Booking |
 
@@ -58,9 +63,14 @@
 | `offer` | `Offer` | Attribut de l'entité BookingItem |
 | `bundle` | `Bundle` | Attribut de l'entité BookingItem |
 | `parentItem` | `BookingItem` | Attribut de l'entité BookingItem |
+| `hotelRoomType` | `HotelRoomType` | Attribut de l'entité BookingItem |
 | `supplier` | `User` | Attribut de l'entité BookingItem |
 | `titleSnapshot` | `String` | Attribut de l'entité BookingItem |
 | `quantity` | `Integer` | Attribut de l'entité BookingItem |
+| `rooms` | `Integer` | Attribut de l'entité BookingItem |
+| `nights` | `Integer` | Attribut de l'entité BookingItem |
+| `checkInDate` | `LocalDate` | Attribut de l'entité BookingItem |
+| `checkOutDate` | `LocalDate` | Attribut de l'entité BookingItem |
 | `unitPrice` | `BigDecimal` | Attribut de l'entité BookingItem |
 | `lineTotal` | `BigDecimal` | Attribut de l'entité BookingItem |
 | `travelCriteria` | `String` | Attribut de l'entité BookingItem |
@@ -95,6 +105,8 @@
 | `discountPercentage` | `Double` | Attribut de l'entité Bundle |
 | `offers` | `Offer[]` | Attribut de l'entité Bundle |
 | `createdBy` | `User` | Attribut de l'entité Bundle |
+| `active` | `boolean` | Attribut de l'entité Bundle |
+| `moderationReason` | `String` | Attribut de l'entité Bundle |
 
 ### Table `Car`
 
@@ -109,6 +121,17 @@
 | `allowsDifferentDropoff` | `Boolean` | Attribut de l'entité Car |
 | `minimumDriverAge` | `Integer` | Attribut de l'entité Car |
 | `maximumDriverAge` | `Integer` | Attribut de l'entité Car |
+| `fleetSize` | `Integer` | Attribut de l'entité Car |
+| `category` | `String` | Attribut de l'entité Car |
+| `fuelType` | `String` | Attribut de l'entité Car |
+| `airConditioning` | `Boolean` | Attribut de l'entité Car |
+| `doors` | `Integer` | Attribut de l'entité Car |
+| `luggage` | `Integer` | Attribut de l'entité Car |
+| `mileageLimitKm` | `Integer` | Attribut de l'entité Car |
+| `depositAmount` | `Double` | Attribut de l'entité Car |
+| `insurance` | `String` | Attribut de l'entité Car |
+| `minimumRentalDays` | `Integer` | Attribut de l'entité Car |
+| `oneWayFee` | `Double` | Attribut de l'entité Car |
 
 ### Table `Cart`
 
@@ -127,6 +150,10 @@
 | `cart` | `Cart` | Attribut de l'entité CartItem |
 | `offer` | `Offer` | Attribut de l'entité CartItem |
 | `bundle` | `Bundle` | Attribut de l'entité CartItem |
+| `hotelRoomType` | `HotelRoomType` | Attribut de l'entité CartItem |
+| `rooms` | `Integer` | Attribut de l'entité CartItem |
+| `checkInDate` | `LocalDate` | Attribut de l'entité CartItem |
+| `checkOutDate` | `LocalDate` | Attribut de l'entité CartItem |
 | `quantity` | `Integer` | Attribut de l'entité CartItem |
 | `travelCriteria` | `String` | Attribut de l'entité CartItem |
 
@@ -178,6 +205,13 @@
 | `includesGuide` | `Boolean` | Attribut de l'entité Excursion |
 | `includesTransport` | `Boolean` | Attribut de l'entité Excursion |
 | `itinerary` | `String` | Attribut de l'entité Excursion |
+| `childPrice` | `Double` | Attribut de l'entité Excursion |
+| `meetingPoint` | `String` | Attribut de l'entité Excursion |
+| `includedItems` | `String` | Attribut de l'entité Excursion |
+| `excludedItems` | `String` | Attribut de l'entité Excursion |
+| `guideLanguages` | `String` | Attribut de l'entité Excursion |
+| `difficulty` | `String` | Attribut de l'entité Excursion |
+| `minParticipants` | `Integer` | Attribut de l'entité Excursion |
 
 ### Table `Favorite`
 
@@ -207,6 +241,10 @@
 | `returnDepartureDateTime` | `LocalDateTime` | Attribut de l'entité Flight |
 | `returnArrivalDateTime` | `LocalDateTime` | Attribut de l'entité Flight |
 | `cabinClass` | `String` | Attribut de l'entité Flight |
+| `baggageAllowance` | `String` | Attribut de l'entité Flight |
+| `childPrice` | `Double` | Attribut de l'entité Flight |
+| `infantPrice` | `Double` | Attribut de l'entité Flight |
+| `stops` | `Integer` | Attribut de l'entité Flight |
 
 ### Table `Hotel`
 
@@ -215,6 +253,34 @@
 | `stars` | `Integer` | Attribut de l'entité Hotel |
 | `roomType` | `String` | Attribut de l'entité Hotel |
 | `address` | `String` | Attribut de l'entité Hotel |
+| `latitude` | `BigDecimal` | Attribut de l'entité Hotel |
+| `longitude` | `BigDecimal` | Attribut de l'entité Hotel |
+| `checkInTime` | `LocalTime` | Attribut de l'entité Hotel |
+| `checkOutTime` | `LocalTime` | Attribut de l'entité Hotel |
+| `cancellationNotes` | `String` | Attribut de l'entité Hotel |
+| `childrenPolicy` | `String` | Attribut de l'entité Hotel |
+| `roomTypes` | `HotelRoomType[]` | Attribut de l'entité Hotel |
+| `amenities` | `HotelAmenity[]` | Attribut de l'entité Hotel |
+
+### Table `HotelRoomType`
+
+| Attribut / Colonne | Type Java / SQL | Rôle / Description |
+| :--- | :--- | :--- |
+| `id` | `Long` | Attribut de l'entité HotelRoomType |
+| `hotel` | `Hotel` | Attribut de l'entité HotelRoomType |
+| `name` | `String` | Attribut de l'entité HotelRoomType |
+| `description` | `String` | Attribut de l'entité HotelRoomType |
+| `maxAdults` | `Integer` | Attribut de l'entité HotelRoomType |
+| `maxChildren` | `Integer` | Attribut de l'entité HotelRoomType |
+| `totalRooms` | `Integer` | Attribut de l'entité HotelRoomType |
+| `pricePerNight` | `BigDecimal` | Attribut de l'entité HotelRoomType |
+| `mealPlan` | `MealPlan` | Attribut de l'entité HotelRoomType |
+| `roomSizeSqm` | `Integer` | Attribut de l'entité HotelRoomType |
+| `bedType` | `String` | Attribut de l'entité HotelRoomType |
+| `active` | `Boolean` | Attribut de l'entité HotelRoomType |
+| `amenities` | `RoomAmenity[]` | Attribut de l'entité HotelRoomType |
+| `images` | `String[]` | Attribut de l'entité HotelRoomType |
+| `availabilities` | `OfferAvailability[]` | Attribut de l'entité HotelRoomType |
 
 ### Table `IdempotencyRecord`
 
@@ -280,6 +346,7 @@
 | `basePrice` | `Double` | Attribut de l'entité Offer |
 | `stock` | `Integer` | Attribut de l'entité Offer |
 | `allowsPayOnArrival` | `Boolean` | Attribut de l'entité Offer |
+| `freeCancellationHours` | `Integer` | Attribut de l'entité Offer |
 | `active` | `Boolean` | Attribut de l'entité Offer |
 | `averageRating` | `Double` | Attribut de l'entité Offer |
 | `reviewCount` | `Integer` | Attribut de l'entité Offer |
@@ -296,9 +363,12 @@
 | Attribut / Colonne | Type Java / SQL | Rôle / Description |
 | :--- | :--- | :--- |
 | `id` | `Long` | Attribut de l'entité OfferAvailability |
+| `roomType` | `HotelRoomType` | Attribut de l'entité OfferAvailability |
 | `startAt` | `LocalDateTime` | Attribut de l'entité OfferAvailability |
 | `endAt` | `LocalDateTime` | Attribut de l'entité OfferAvailability |
 | `capacity` | `Integer` | Attribut de l'entité OfferAvailability |
+| `customPricePerNight` | `BigDecimal` | Attribut de l'entité OfferAvailability |
+| `minStayNights` | `Integer` | Attribut de l'entité OfferAvailability |
 
 ### Table `OfferTranslation`
 
@@ -433,7 +503,17 @@
 | :--- | :--- | :--- |
 | `pickupLocation` | `String` | Attribut de l'entité TaxiTransfer |
 | `dropoffLocation` | `String` | Attribut de l'entité TaxiTransfer |
+| `pickupLatitude` | `Double` | Attribut de l'entité TaxiTransfer |
+| `pickupLongitude` | `Double` | Attribut de l'entité TaxiTransfer |
+| `dropoffLatitude` | `Double` | Attribut de l'entité TaxiTransfer |
+| `dropoffLongitude` | `Double` | Attribut de l'entité TaxiTransfer |
 | `vehicleType` | `String` | Attribut de l'entité TaxiTransfer |
+| `fleetSize` | `Integer` | Attribut de l'entité TaxiTransfer |
+| `maxPassengers` | `Integer` | Attribut de l'entité TaxiTransfer |
+| `maxLuggage` | `Integer` | Attribut de l'entité TaxiTransfer |
+| `roundTripPrice` | `Double` | Attribut de l'entité TaxiTransfer |
+| `tripMinutes` | `Integer` | Attribut de l'entité TaxiTransfer |
+| `waitingMinutes` | `Integer` | Attribut de l'entité TaxiTransfer |
 
 ### Table `Ticket`
 
