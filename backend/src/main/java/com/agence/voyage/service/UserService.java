@@ -2,10 +2,14 @@ package com.agence.voyage.service;
 
 import com.agence.voyage.dto.UserRequest;
 import com.agence.voyage.entity.AuditAction;
+import com.agence.voyage.entity.Offer;
 import com.agence.voyage.entity.Role;
 import com.agence.voyage.entity.User;
 import com.agence.voyage.exception.BusinessException;
 import com.agence.voyage.exception.ResourceNotFoundException;
+import com.agence.voyage.repository.BookingRepository;
+import com.agence.voyage.repository.OfferRepository;
+import com.agence.voyage.repository.TicketRepository;
 import com.agence.voyage.repository.UserRepository;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.lang.Nullable;
@@ -24,12 +28,44 @@ public class UserService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final AuditService auditService;
+    private final BookingRepository bookingRepository;
+    private final OfferRepository offerRepository;
+    private final TicketRepository ticketRepository;
 
     public UserService(UserRepository userRepository, PasswordEncoder passwordEncoder,
-                       @Nullable AuditService auditService) {
+                       @Nullable AuditService auditService,
+                       @Nullable BookingRepository bookingRepository,
+                       @Nullable OfferRepository offerRepository,
+                       @Nullable TicketRepository ticketRepository) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.auditService = auditService;
+        this.bookingRepository = bookingRepository;
+        this.offerRepository = offerRepository;
+        this.ticketRepository = ticketRepository;
+    }
+
+    /** Résumé de l'impact d'une suspension : réservations actives, offres actives, tickets ouverts.
+     *  L'écran admin l'affiche avant la confirmation pour éviter les archivages aveugles. */
+    public java.util.Map<String, Object> suspensionImpact(Long id) {
+        User user = findById(id);
+        long bookingsAsClient = bookingRepository != null ? bookingRepository.countActiveAsClient(id) : 0L;
+        long bookingsAsSupplier = bookingRepository != null ? bookingRepository.countActiveAsSupplier(id) : 0L;
+        long activeOffers = offerRepository != null
+                ? offerRepository.findBySupplierId(id).stream().filter(o -> Boolean.TRUE.equals(o.getActive())).count()
+                : 0L;
+        long openTickets = ticketRepository != null ? ticketRepository.countOpenInvolving(id) : 0L;
+        java.util.Map<String, Object> m = new LinkedHashMap<>();
+        m.put("id", id);
+        m.put("fullName", user.getFullName());
+        m.put("email", user.getEmail());
+        m.put("role", user.getRole() == null ? null : user.getRole().name());
+        m.put("archived", user.isArchived());
+        m.put("bookingsAsClient", bookingsAsClient);
+        m.put("bookingsAsSupplier", bookingsAsSupplier);
+        m.put("activeOffers", activeOffers);
+        m.put("openTickets", openTickets);
+        return m;
     }
 
     public List<User> getAllUsers() {
@@ -82,19 +118,19 @@ public class UserService {
         Map<String, Object> before = reducedUser(user);
 
         String email = request.getEmail().trim();
-        if (userRepository.existsByEmailIgnoreCaseAndIdNot(email, id)) {
-            throw new BusinessException(com.agence.voyage.exception.ErrorCode.DUPLICATE_RESOURCE, "Un utilisateur avec cet email existe déjà : " + email);
+        if (!user.getEmail().equalsIgnoreCase(email)) {
+            throw new BusinessException(com.agence.voyage.exception.ErrorCode.BAD_REQUEST,
+                    "L'adresse e-mail d'un utilisateur ne peut pas être modifiée par un administrateur. "
+                            + "Elle doit être changée par la personne elle-même depuis son profil.");
+        }
+        if (request.getPassword() != null && !request.getPassword().isBlank()) {
+            throw new BusinessException(com.agence.voyage.exception.ErrorCode.BAD_REQUEST,
+                    "Le mot de passe d'un utilisateur ne peut pas être modifié par un administrateur. "
+                            + "Déclenchez un lien de réinitialisation ou invitez la personne à utiliser « Mot de passe oublié ».");
         }
         user.setFullName(request.getFullName().trim());
-        user.setEmail(email);
         user.setRole(request.getRole());
         applySupplierCategory(user, request);
-        if (request.getPassword() != null && !request.getPassword().isBlank()) {
-            com.agence.voyage.security.PasswordPolicy.require(request.getPassword(), email);
-            user.setPassword(passwordEncoder.encode(request.getPassword()));
-            user.setTokenVersion(Math.addExact(user.getTokenVersion(), 1));
-            user.setPasswordChangedAt(java.time.LocalDateTime.now(java.time.ZoneOffset.UTC));
-        }
         user.setUpdatedAt(java.time.LocalDateTime.now(java.time.ZoneOffset.UTC));
         User saved = userRepository.save(user);
 
@@ -120,11 +156,27 @@ public class UserService {
 
         user.setArchived(true);
         user.setTokenVersion(Math.addExact(user.getTokenVersion(), 1));
+        // Suspension d'un fournisseur : ses offres actives sont retirées de la vente (plus de nouvelles réservations)
+        // tout en laissant les réservations déjà confirmées se dérouler normalement.
+        int frozenOffers = 0;
+        if (user.getRole() == Role.SUPPLIER && offerRepository != null) {
+            for (Offer o : offerRepository.findBySupplierId(id)) {
+                if (Boolean.TRUE.equals(o.getActive())) {
+                    o.setActive(false);
+                    offerRepository.save(o);
+                    frozenOffers++;
+                }
+            }
+        }
         User saved = userRepository.save(user);
 
         if (auditService != null) {
+            Map<String, Object> after = reducedUser(saved);
+            if (frozenOffers > 0) after.put("frozenOffers", frozenOffers);
             auditService.log(AuditAction.USER_ARCHIVED.name(), "USER", saved.getId(),
-                    "Archivage de l'utilisateur " + saved.getEmail(), before, reducedUser(saved));
+                    "Archivage de l'utilisateur " + saved.getEmail()
+                            + (frozenOffers > 0 ? " (" + frozenOffers + " offre(s) retirée(s) de la vente)" : ""),
+                    before, after);
         }
 
         return saved;

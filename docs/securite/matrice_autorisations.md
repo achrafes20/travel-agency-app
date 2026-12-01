@@ -45,10 +45,12 @@
 | `GET` | `/api/users` | `ADMIN` | Liste paginée de tous les utilisateurs. | Non |
 | `GET` | `/api/users/{id}` | `ADMIN` | Détail d'un utilisateur. | Non |
 | `POST` | `/api/users` | `ADMIN` | Création d'un utilisateur tous rôles avec mot de passe fort. | Oui |
-| `PUT` | `/api/users/{id}` | `ADMIN` | Modification d'un utilisateur. | Oui |
-| `POST` | `/api/users/{id}/archive` | `ADMIN` | Archivage (désactivation) d'un compte. | Oui |
-| `POST` | `/api/users/{id}/restore` | `ADMIN` | Restauration d'un compte archivé. | Oui |
-| `DELETE` | `/api/users/{id}` | `ADMIN` | Suppression physique d'un utilisateur. | Oui |
+| `PUT` | `/api/users/{id}` | `ADMIN` | Modification d'un utilisateur. **E-mail et mot de passe interdits** : un e-mail différent de l'actuel ou un mot de passe non vide renvoie 400 (`UserService.update()`). Seuls `fullName`, `role`, `supplierCategory` sont modifiables par cette route. | Oui |
+| `POST` | `/api/users/{id}/password-reset` | `ADMIN` | Déclenche l'envoi du lien de réinitialisation standard à l'utilisateur ciblé (jeton à usage unique, cf. `forgot-password`). L'administrateur ne voit jamais le nouveau mot de passe. Audit `USER_PASSWORD_RESET_TRIGGERED`. | Oui |
+| `POST` | `/api/users/{id}/archive` | `ADMIN` | Archivage (désactivation) d'un compte. Pour un `SUPPLIER`, retire automatiquement ses offres actives de la vente (`active=false`) ; les réservations déjà confirmées restent valides. Audit `USER_ARCHIVED` enrichi du compteur `frozenOffers`. | Oui |
+| `POST` | `/api/users/{id}/restore` | `ADMIN` | Restauration d'un compte archivé. Les offres automatiquement retirées lors de l'archivage ne sont pas réactivées automatiquement ; l'administrateur les ré-active offre par offre. | Oui |
+| `GET` | `/api/users/{id}/suspension-impact` | `ADMIN` | Résumé des conséquences d'un archivage : réservations actives en tant que client, réservations reçues en tant que fournisseur, offres actives, tickets ouverts. Affiché par l'UI admin dans la fenêtre de confirmation. | Non |
+| `DELETE` | `/api/users/{id}` | `ADMIN` | Suppression physique d'un utilisateur (exige un archivage préalable). | Oui |
 | `GET` | `/api/cities/**` | ANONYMOUS, TOUS | Consultation publique du référentiel des villes. | Non |
 | `POST, PUT, DELETE` | `/api/cities/**` | `ADMIN` | Administration du catalogue de villes. | Oui |
 | `GET` | `/api/offers/**` | ANONYMOUS, TOUS | Consultation des offres validées par la modération (ou de ses propres offres). | Non |

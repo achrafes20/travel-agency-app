@@ -13,7 +13,8 @@ Le tableau de bord administrateur consolide l'activité de l'ensemble de la plat
 
 ![Tableau de bord Administrateur](../assets/screenshots/admin/01-dashboard.png)
 
-- Trois indicateurs : **Utilisateurs**, **Chiffre d'affaires TTC** et **Panier moyen confirmé**, avec leur variation.
+- Quatre indicateurs : **Utilisateurs**, **Chiffre d'affaires TTC**, **Panier moyen confirmé** et **Chiffre d'affaires plateforme**, avec leur variation.
+- Le KPI **« Chiffre d'affaires plateforme »** est le revenu réel d'Atlas Voyage : commission (taux configurable dans Paramètres, 10 % par défaut) appliquée au CA TTC. Son sous-titre rappelle le taux en vigueur.
 - Répartition des utilisateurs par rôle (`CLIENT`, `SUPPLIER`, `AGENT`, `ADMIN`) et des réservations par statut.
 - Destinations et offres les plus réservées sur la période.
 - Panneau **« Exporter les données »** : export CSV des réservations (période et statut au choix).
@@ -28,8 +29,10 @@ Le tableau de bord administrateur consolide l'activité de l'ensemble de la plat
 
 Dans l'onglet **« Utilisateurs »** :
 - **Recherche & Filtrage :** Filtrez par rôle, statut de compte (`ACTIVE`, `ARCHIVED`, `LOCKED`) ou adresse email.
-- **Création d'agents et administrateurs :** Provisionnez de nouveaux collaborateurs avec affectation stricte des privilèges.
+- **Création d'agents et administrateurs :** Provisionnez de nouveaux collaborateurs avec affectation stricte des privilèges (e-mail et mot de passe initiaux fournis par l'administrateur).
+- **Modification d'un compte :** vous pouvez éditer le **nom complet**, le **rôle** et la **spécialité fournisseur**. L'**e-mail** apparaît en lecture seule et le **mot de passe** est remplacé par le bouton **« Envoyer un lien de réinitialisation du mot de passe »** (envoi du lien standard à usage unique à l'utilisateur, action tracée dans l'audit). Un utilisateur qui souhaite changer son e-mail le fait depuis son propre profil ; aucun contournement par l'administrateur n'est prévu.
 - **Déverrouillage anti-brute-force :** Si un utilisateur est bloqué suite à 5 tentatives de mot de passe infructueuses, cliquez sur le bouton **« Déverrouiller le compte »** pour réinitialiser son compteur immédiatement.
+- **Archivage d'un compte :** avant la confirmation, l'écran affiche l'**impact** (réservations actives en tant que client et en tant que fournisseur, offres actives, tickets ouverts). Pour un **fournisseur**, l'archivage retire automatiquement ses offres actives de la vente — les réservations déjà confirmées restent valides. La restauration ne réactive pas les offres : il faut les ré-activer offre par offre depuis la page Offres.
 
 ---
 
@@ -67,9 +70,9 @@ Le journal d'audit enregistre de façon irréversible (*append-only*) toute acti
 
 ![Paramètres Globaux du Système](../assets/screenshots/admin/05-parametres.png)
 
-La page **« Paramètres globaux »** regroupe six règles ; chacune s'enregistre avec « Sauvegarder », ou toutes ensemble avec « Enregistrer tout » (« Annuler » restaure les valeurs enregistrées). Chaque modification est journalisée dans l'audit et prend effet immédiatement :
+La page **« Paramètres globaux »** regroupe les règles suivantes ; chacune s'enregistre avec « Sauvegarder », ou toutes ensemble avec « Enregistrer tout » (« Annuler » restaure les valeurs enregistrées). Chaque modification est journalisée dans l'audit et prend effet immédiatement :
 - **Délai d'annulation client** (en heures, de 0 à 720) ;
 - **Paiement à l'arrivée (Espèces)** : autorise ou non ce mode de règlement ;
-- **Devise par défaut de la plateforme** ;
+- **Commission plateforme (%)** : taux retenu sur chaque réservation pour calculer le KPI « Chiffre d'affaires plateforme » du tableau de bord (0 à 100, 10 par défaut) ;
 - **Nombre maximum d'images par offre** (de 1 à 10) ;
 - **Mode maintenance global** et **message de maintenance** : en cas d'intervention technique programmée, activez le mode maintenance en 1 clic ; les utilisateurs reçoivent un écran explicatif tout en conservant l'accès d'administration.

@@ -572,7 +572,9 @@ async function fetchPacks() {
   const response = await fetch(`${apiBase()}/api/bundles?size=50`, { headers: { Accept: "application/json" } });
   if (!response.ok) return [];
   const payload = await response.json();
-  return (Array.isArray(payload) ? payload : payload.content || []).filter((b) => b.active !== false && b.offers?.length && b.offers.every((o) => o.active !== false) && b.stock > 0);
+  // Le backend expose « buyable » = pack actif + toutes les prestations actives + au moins une place restante.
+  // On garde la logique historique en secours pour les instances non encore mises à jour.
+  return (Array.isArray(payload) ? payload : payload.content || []).filter((b) => b.buyable !== false && b.active !== false && b.offers?.length && b.offers.every((o) => o.active !== false) && b.stock > 0);
 }
 const PACK_TYPE = { FLIGHT: ["Vol", "plane"], EXCURSION: ["Excursion", "compass"] };
 /** Date de départ d'un pack : celle du vol s'il y en a un, sinon le premier départ d'excursion. */
@@ -636,8 +638,9 @@ async function packsPage() {
 async function packDetail(id) {
   let b = null;
   try { const r = await fetch(`${apiBase()}/api/bundles/${id}`); if (r.ok) b = await r.json(); } catch {}
-  if (!b || b.active === false) {
-    document.getElementById("app").innerHTML = header("Packs") + `<main><div class="container"><div class="empty-state"><h2>${b ? "Pack indisponible" : "Pack introuvable"}</h2><p>Ce pack n’est plus proposé ou est complet.</p><a class="btn btn-blue" href="${packsUrl()}">Voir les packs disponibles</a></div></div></main>` + footer();
+  if (!b || b.buyable === false || b.active === false) {
+    const reason = b && b.unavailableReason ? b.unavailableReason : "Ce pack n’est plus proposé ou est complet.";
+    document.getElementById("app").innerHTML = header("Packs") + `<main><div class="container"><div class="empty-state"><h2>${b ? "Pack indisponible" : "Pack introuvable"}</h2><p>${esc(reason)}</p><a class="btn btn-blue" href="${packsUrl()}">Voir les packs disponibles</a></div></div></main>` + footer();
     return;
   }
   document.title = b.title + " | Atlas Voyage";
@@ -2191,6 +2194,22 @@ function taxiDetailSetup(d, params) {
     <li>${icon("wallet")} Prix par véhicule : ${money(d.price)} le trajet${d.roundTripPrice ? `, ${money(d.roundTripPrice)} l’aller-retour` : ", deux trajets pour un aller-retour"}.</li>
     ${d.waitingMinutes ? `<li>${icon("clock")} ${d.waitingMinutes} minutes d’attente incluses à la prise en charge ; indiquez votre numéro de vol pour que le chauffeur suive l’arrivée.</li>` : ""}
     <li>${icon("check")} ${esc(cancellationText(d.freeCancellationHours, "transfert"))}</li></ul>`);
+  // Localisation GPS : si le fournisseur a renseigné des coordonnées, on affiche une carte avec un ou deux points et les liens « Ouvrir dans un GPS ».
+  const pickCoords = d.pickupLatitude != null && d.pickupLongitude != null ? [Number(d.pickupLatitude), Number(d.pickupLongitude)] : null;
+  const dropCoords = d.dropoffLatitude != null && d.dropoffLongitude != null ? [Number(d.dropoffLatitude), Number(d.dropoffLongitude)] : null;
+  if (pickCoords || dropCoords) {
+    const gpsLink = (c, label) => c ? `<a href="https://www.google.com/maps/dir/?api=1&destination=${c[0]},${c[1]}" target="_blank" rel="noopener">${icon("pin")} ${esc(label)}</a>` : "";
+    copy.insertAdjacentHTML("beforeend", `<h2>Localisation</h2><p class="price-note">${gpsLink(pickCoords, "Ouvrir la prise en charge dans un GPS")}${pickCoords && dropCoords ? " · " : ""}${gpsLink(dropCoords, "Ouvrir la dépose dans un GPS")}</p><div id="taxi-map" style="height:260px;border-radius:12px;overflow:hidden;margin-top:10px"></div>`);
+    if (window.L) {
+      const map = L.map("taxi-map", { zoomControl: true, scrollWheelZoom: false });
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution: "© OpenStreetMap", maxZoom: 18 }).addTo(map);
+      const marks = [];
+      if (pickCoords) marks.push(L.marker(pickCoords).addTo(map).bindPopup("Prise en charge : " + esc(d.pickupLocation || "")));
+      if (dropCoords) marks.push(L.marker(dropCoords).addTo(map).bindPopup("Dépose : " + esc(d.dropoffLocation || "")));
+      if (pickCoords && dropCoords) { L.polyline([pickCoords, dropCoords], { color: "#0b3c8f", weight: 3, opacity: 0.6, dashArray: "6 6" }).addTo(map); map.fitBounds(L.latLngBounds([pickCoords, dropCoords]).pad(0.3)); }
+      else map.setView(pickCoords || dropCoords, 14);
+    }
+  }
 
   const priceLabel = box.querySelector("p");
   if (priceLabel) priceLabel.textContent = "Prix par véhicule, trajet simple";

@@ -31,6 +31,12 @@ public class BundleResponse {
     public Double getChildFinalPrice() { return childFinalPrice; }
     private Integer stock;
     private String limitingOfferTitle;
+    /** true si le pack peut être acheté maintenant : actif + toutes les prestations actives + au moins une place restante. */
+    private boolean buyable = true;
+    /** Si non réservable, texte court expliquant pourquoi (prestation désactivée, plus de départ, pack retiré). */
+    private String unavailableReason;
+    public boolean isBuyable() { return buyable; }
+    public String getUnavailableReason() { return unavailableReason; }
 
     public static class OfferSummary {
         private Long id;
@@ -157,6 +163,13 @@ public class BundleResponse {
             r.limitingOfferTitle = low == null ? null : low.getTitle();
         }
         r.limitingOfferTitle = limiting == null ? null : limiting.getTitle();
+        // Disponibilité live : chaque composante doit être active et avoir au moins une place / un départ restants.
+        if (!bundle.isActive()) { r.buyable = false; r.unavailableReason = "Pack retiré de la vente par l'administration"; }
+        else {
+            Offer inactive = bundle.getOffers().stream().filter(o -> !Boolean.TRUE.equals(o.getActive())).findFirst().orElse(null);
+            if (inactive != null) { r.buyable = false; r.unavailableReason = "Prestation désactivée : " + inactive.getTitle(); }
+            else if (r.stock == null || r.stock <= 0) { r.buyable = false; r.unavailableReason = r.limitingOfferTitle == null ? "Plus de place disponible" : "Plus de place sur « " + r.limitingOfferTitle + " »"; }
+        }
         return r;
     }
 

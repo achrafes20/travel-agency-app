@@ -289,6 +289,16 @@ public class OfferResponse {
 
     private List<String> dropoffLocations;
 
+    /** Coordonnées GPS (transfert) : carte client et lien geo: sur le voucher. */
+    private Double pickupLatitude;
+    private Double pickupLongitude;
+    private Double dropoffLatitude;
+    private Double dropoffLongitude;
+    public Double getPickupLatitude() { return pickupLatitude; }
+    public Double getPickupLongitude() { return pickupLongitude; }
+    public Double getDropoffLatitude() { return dropoffLatitude; }
+    public Double getDropoffLongitude() { return dropoffLongitude; }
+
     private String vehicleType;
 
     private Integer durationHours;
@@ -397,6 +407,10 @@ public class OfferResponse {
             r.type = OfferType.TAXI_TRANSFER;
             r.pickupLocation = t.getPickupLocation();
             r.dropoffLocation = t.getDropoffLocation();
+            r.pickupLatitude = t.getPickupLatitude();
+            r.pickupLongitude = t.getPickupLongitude();
+            r.dropoffLatitude = t.getDropoffLatitude();
+            r.dropoffLongitude = t.getDropoffLongitude();
             r.vehicleType = t.getVehicleType();
             r.fleetSize = t.getFleetSize();
             r.maxPassengers = t.getMaxPassengers();

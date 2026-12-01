@@ -620,6 +620,23 @@ public class OfferService {
             t.setPickupLocation(required(r.getPickupLocation(), "Le lieu de prise en charge est obligatoire"));
             t.setDropoffLocation(required(r.getDropoffLocation(), "Le lieu de dépose est obligatoire"));
             t.setVehicleType(blankToNull(r.getVehicleType()));
+            // Coordonnées GPS optionnelles : si deux coordonnées sont passées, elles doivent être valides.
+            if (r.getPickupLatitude() != null || r.getPickupLongitude() != null) {
+                if (r.getPickupLatitude() == null || r.getPickupLongitude() == null
+                        || r.getPickupLatitude() < -90 || r.getPickupLatitude() > 90
+                        || r.getPickupLongitude() < -180 || r.getPickupLongitude() > 180)
+                    throw new BusinessException("Coordonnées de prise en charge invalides : fournissez la latitude (-90…90) ET la longitude (-180…180).");
+            }
+            if (r.getDropoffLatitude() != null || r.getDropoffLongitude() != null) {
+                if (r.getDropoffLatitude() == null || r.getDropoffLongitude() == null
+                        || r.getDropoffLatitude() < -90 || r.getDropoffLatitude() > 90
+                        || r.getDropoffLongitude() < -180 || r.getDropoffLongitude() > 180)
+                    throw new BusinessException("Coordonnées de dépose invalides : fournissez la latitude (-90…90) ET la longitude (-180…180).");
+            }
+            t.setPickupLatitude(r.getPickupLatitude());
+            t.setPickupLongitude(r.getPickupLongitude());
+            t.setDropoffLatitude(r.getDropoffLatitude());
+            t.setDropoffLongitude(r.getDropoffLongitude());
             applyTaxiDetails(t, r, periods);
         } else if (offer instanceof Excursion e) {
             if (r.getDurationHours() == null || r.getDurationHours() < 1) {

@@ -39,6 +39,7 @@ Pour publier une nouvelle prestation, cliquez sur **« Déposer une offre »** :
 2. **Étape 2 - Tarification & Attributs Spécifiques :**
    - Prix de base en MAD TTC.
    - Attributs selon spécialité : nombre d'étoiles et type de chambre (Hôtel), aéroport et compagnie (Vol), catégorie de véhicule et carburant (Voiture), itinéraire (Taxi), durée et niveau de difficulté (Excursion).
+   - **Transferts (facultatif) :** un bloc **« Coordonnées GPS »** accepte les latitudes et longitudes de la prise en charge et de la dépose. Si renseignées, elles affichent une carte sur la fiche publique du transfert et ajoutent un lien « Ouvrir dans un GPS » (Google Maps) pour le client. Format décimal (ex. `33.3675`, `-7.5898`).
 3. **Étape 3 - Galerie Photos & Médias :**
    - Téléversement d'images haute définition (max 5 Mo par photo).
 4. **Étape 4 - Périodes de Disponibilité :**

@@ -23,11 +23,12 @@ const SPECIFIC_FIELDS = [
   "brand", "model", "transmission", "seats", "allowsDifferentDropoff", "minimumDriverAge", "maximumDriverAge",
   "fleetSize", "maxPassengers", "maxLuggage", "roundTripPrice", "tripMinutes", "waitingMinutes", "category", "fuelType", "airConditioning", "doors", "luggage", "mileageLimitKm", "depositAmount", "insurance", "minimumRentalDays", "oneWayFee",
   "pickupLocation", "dropoffLocation", "dropoffLocations", "vehicleType",
+  "pickupLatitude", "pickupLongitude", "dropoffLatitude", "dropoffLongitude",
   "durationHours", "includesGuide", "includesTransport", "itinerary",
   "meetingPoint", "includedItems", "excludedItems", "guideLanguages", "difficulty", "minParticipants",
 ];
 const REQUEST_FIELDS = ["type", "title", "description", "basePrice", "availabilities", "allowsPayOnArrival", "active", "freeCancellationHours", "childPrice", "infantPrice", "images", "cityId", "cityName", "cityLatitude", "cityLongitude", "cityCountry", "cityCountryCode", "cityHasAirport", "supplierId", ...SPECIFIC_FIELDS];
-const NUMERIC_FIELDS = ["basePrice", "childPrice", "infantPrice", "freeCancellationHours", "stars", "stops", "seats", "minimumDriverAge", "maximumDriverAge", "fleetSize", "maxPassengers", "maxLuggage", "roundTripPrice", "tripMinutes", "waitingMinutes", "minParticipants", "doors", "luggage", "mileageLimitKm", "depositAmount", "minimumRentalDays", "oneWayFee", "durationHours", "cityId", "cityLatitude", "cityLongitude"];
+const NUMERIC_FIELDS = ["basePrice", "childPrice", "infantPrice", "freeCancellationHours", "stars", "stops", "seats", "minimumDriverAge", "maximumDriverAge", "fleetSize", "maxPassengers", "maxLuggage", "roundTripPrice", "tripMinutes", "waitingMinutes", "minParticipants", "doors", "luggage", "mileageLimitKm", "depositAmount", "minimumRentalDays", "oneWayFee", "durationHours", "cityId", "cityLatitude", "cityLongitude", "pickupLatitude", "pickupLongitude", "dropoffLatitude", "dropoffLongitude"];
 const MAX_IMAGES = 5;
 let offerUploader=null;
 
@@ -1244,6 +1245,12 @@ function specificFields(type) {
       offerPlaceField("Lieu de dépose", "dropoffLocation", "dropoff", "Ville ou destination"),
       bound("Type de véhicule", "vehicleType", { kind: "select", options: [["", "Non précisé"], ...TAXI_VEHICLES.map(v => [v, v])] }),
       bound("Durée du trajet (minutes)", "tripMinutes", { kind: "number", placeholder: "45" }),
+      // Coordonnées GPS optionnelles : si renseignées, le client voit la prise en charge et la dépose sur une carte et obtient un lien geo:.
+      `<div class="col-span-2 mt-2 border-t border-atlas-border pt-4"><strong class="text-[13px]">Coordonnées GPS (facultatif)</strong><p class="mt-1 text-[12px] text-atlas-muted">Précise la prise en charge sur la carte du client et imprime un lien ouvrable dans son GPS sur le voucher.</p></div>`,
+      bound("Latitude prise en charge", "pickupLatitude", { kind: "number", step: "any", placeholder: "33.5731" }),
+      bound("Longitude prise en charge", "pickupLongitude", { kind: "number", step: "any", placeholder: "-7.5898" }),
+      bound("Latitude dépose", "dropoffLatitude", { kind: "number", step: "any", placeholder: "33.3650" }),
+      bound("Longitude dépose", "dropoffLongitude", { kind: "number", step: "any", placeholder: "-7.5900" }),
       `<div class="col-span-2 mt-2 border-t border-atlas-border pt-4"><strong class="text-[13px]">Véhicules et capacité</strong><p class="mt-1 text-[12px] text-atlas-muted">Un véhicule est réservé par tranche de « passagers max » ; il est occupé pendant le trajet (et le retour pour un aller-retour), plus 30 minutes.</p></div>`,
       bound("Véhicules dans la flotte", "fleetSize", { kind: "number", placeholder: "3" }),
       bound("Passagers max par véhicule", "maxPassengers", { kind: "number", placeholder: "4" }),

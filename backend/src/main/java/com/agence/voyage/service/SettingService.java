@@ -237,6 +237,7 @@ public class SettingService {
             case SettingKeys.MAINTENANCE_ENABLED -> "false";
             case SettingKeys.MAINTENANCE_MESSAGE -> "Atlas Voyage est actuellement en maintenance. Nous serons de retour très bientôt.";
             case SettingKeys.HOTEL_MAX_STAY_NIGHTS -> "30";
+            case SettingKeys.COMMISSION_RATE_DEFAULT -> "10";
             default -> "";
         };
     }

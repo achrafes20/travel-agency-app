@@ -45,7 +45,17 @@ public class AccountSecurityService {
         // Même résultat HTTP, même texte, aucun compte ni jeton dans les journaux de production.
         User found=users.findByEmailIgnoreCase(email.strip()).orElse(null);
         if(found==null||found.isArchived())return;
-        User u=users.lockNotificationRecipient(found.getId()).orElse(null);if(u==null||u.isArchived())return;
+        issueReset(found.getId(),ip);
+    }
+    /** Émet un lien de réinitialisation pour un compte connu (déclenché par un administrateur) ; renvoie l'utilisateur ciblé. */
+    public User triggerResetForUser(Long userId){
+        User u=users.lockNotificationRecipient(userId).orElseThrow(()->new com.agence.voyage.exception.ResourceNotFoundException("Utilisateur introuvable : id="+userId));
+        if(u.isArchived())throw new BusinessException(ErrorCode.BAD_REQUEST,"Impossible d'envoyer un lien à un compte archivé.");
+        issueReset(u.getId(),null);
+        return u;
+    }
+    private void issueReset(Long userId,String ip){
+        User u=users.lockNotificationRecipient(userId).orElse(null);if(u==null||u.isArchived())return;
         resets.invalidate(u.getId(),now());String token=AccountTokens.create();
         PasswordResetToken saved=new PasswordResetToken();saved.user=u;saved.tokenHash=AccountTokens.hash(token);saved.createdAt=now();saved.expiresAt=now().plusMinutes(properties.resetTokenTtlMinutes());
         saved.requestIp=ip==null?null:ip.substring(0,Math.min(64,ip.length()));resets.save(saved);

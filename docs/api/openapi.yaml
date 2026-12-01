@@ -216,11 +216,87 @@ paths:
           description: Limite de débit dépassée (Rate limit) - Consulter Retry-After
         500:
           description: Erreur interne du serveur Atlas Voyage
+  /api/agent/clients:
+    get:
+      tags:
+        - AgentClientController
+      summary: Rechercher des clients
+      description: Endpoint contrôlé par `AgentClientController.search()`.
+      operationId: AgentClientController_search_get__api_agent_clients
+      security:
+        - 
+        - 
+      responses:
+        200:
+          description: Opération réalisée avec succès
+        401:
+          description: Non authentifié - Jeton absent ou expiré
+        403:
+          description: Accès refusé - Privilèges insuffisants pour cette ressource
+        429:
+          description: Limite de débit dépassée (Rate limit) - Consulter Retry-After
+        500:
+          description: Erreur interne du serveur Atlas Voyage
+    post:
+      tags:
+        - AgentClientController
+      summary: Créer un compte client au guichet
+      description: Endpoint contrôlé par `AgentClientController.create()`.
+      operationId: AgentClientController_create_post__api_agent_clients
+      security:
+        - 
+        - 
+      responses:
+        201:
+          description: Opération réalisée avec succès
+        400:
+          description: Requête invalide ou corps non conforme
+        401:
+          description: Non authentifié - Jeton absent ou expiré
+        403:
+          description: Accès refusé - Privilèges insuffisants pour cette ressource
+        422:
+          description: Erreur métier ou validation de règle échouée
+        429:
+          description: Limite de débit dépassée (Rate limit) - Consulter Retry-After
+        500:
+          description: Erreur interne du serveur Atlas Voyage
+  /api/agent/clients/{id}:
+    get:
+      tags:
+        - AgentClientController
+      summary: Fiche d
+      description: Endpoint contrôlé par `AgentClientController.get()`.
+      operationId: AgentClientController_get_get__api_agent_clients__id_
+      parameters:
+        - 
+            name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: Identifiant id
+      security:
+        - 
+        - 
+      responses:
+        200:
+          description: Opération réalisée avec succès
+        401:
+          description: Non authentifié - Jeton absent ou expiré
+        403:
+          description: Accès refusé - Privilèges insuffisants pour cette ressource
+        404:
+          description: Ressource introuvable
+        429:
+          description: Limite de débit dépassée (Rate limit) - Consulter Retry-After
+        500:
+          description: Erreur interne du serveur Atlas Voyage
   /api/audit:
     get:
       tags:
         - Journal d'Audit
-      summary: Lister les entrǸes du journal d
+      summary: Lister les entrées du journal d
       description: Endpoint contrôlé par `AuditController.list()`.
       operationId: AuditController_list_get__api_audit
       security:
@@ -241,7 +317,7 @@ paths:
     get:
       tags:
         - Journal d'Audit
-      summary: Obtenir le dǸtail complet d
+      summary: Obtenir le détail complet d
       description: Endpoint contrôlé par `AuditController.getById()`.
       operationId: AuditController_getById_get__api_audit__id_
       parameters:
@@ -602,6 +678,206 @@ paths:
           description: Limite de débit dépassée (Rate limit) - Consulter Retry-After
         500:
           description: Erreur interne du serveur Atlas Voyage
+  /api/bookings/{id}/accept-schedule-change:
+    post:
+      tags:
+        - Réservations
+      summary: Accepter le nouvel horaire d’un vol
+      description: Endpoint contrôlé par `BookingController.acceptScheduleChange()`.
+      operationId: BookingController_acceptScheduleChange_post__api_bookings__id__accept_schedule_change
+      parameters:
+        - 
+            name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: Identifiant id
+      security:
+        - 
+        - 
+      responses:
+        200:
+          description: Opération réalisée avec succès
+        400:
+          description: Requête invalide ou corps non conforme
+        401:
+          description: Non authentifié - Jeton absent ou expiré
+        403:
+          description: Accès refusé - Privilèges insuffisants pour cette ressource
+        404:
+          description: Ressource introuvable
+        422:
+          description: Erreur métier ou validation de règle échouée
+        429:
+          description: Limite de débit dépassée (Rate limit) - Consulter Retry-After
+        500:
+          description: Erreur interne du serveur Atlas Voyage
+  /api/bookings/{id}/check-in:
+    post:
+      tags:
+        - Réservations
+      summary: Enregistrer l’arrivée du client
+      description: Endpoint contrôlé par `BookingController.checkIn()`.
+      operationId: BookingController_checkIn_post__api_bookings__id__check_in
+      parameters:
+        - 
+            name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: Identifiant id
+      security:
+        - 
+        - 
+      responses:
+        200:
+          description: Opération réalisée avec succès
+        400:
+          description: Requête invalide ou corps non conforme
+        401:
+          description: Non authentifié - Jeton absent ou expiré
+        403:
+          description: Accès refusé - Privilèges insuffisants pour cette ressource
+        404:
+          description: Ressource introuvable
+        422:
+          description: Erreur métier ou validation de règle échouée
+        429:
+          description: Limite de débit dépassée (Rate limit) - Consulter Retry-After
+        500:
+          description: Erreur interne du serveur Atlas Voyage
+  /api/bookings/{id}/vehicle-returned:
+    post:
+      tags:
+        - Réservations
+      summary: Enregistrer la restitution du véhicule
+      description: Endpoint contrôlé par `BookingController.vehicleReturned()`.
+      operationId: BookingController_vehicleReturned_post__api_bookings__id__vehicle_returned
+      parameters:
+        - 
+            name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: Identifiant id
+      security:
+        - 
+        - 
+      responses:
+        200:
+          description: Opération réalisée avec succès
+        400:
+          description: Requête invalide ou corps non conforme
+        401:
+          description: Non authentifié - Jeton absent ou expiré
+        403:
+          description: Accès refusé - Privilèges insuffisants pour cette ressource
+        404:
+          description: Ressource introuvable
+        422:
+          description: Erreur métier ou validation de règle échouée
+        429:
+          description: Limite de débit dépassée (Rate limit) - Consulter Retry-After
+        500:
+          description: Erreur interne du serveur Atlas Voyage
+  /api/bookings/for-client:
+    post:
+      tags:
+        - Réservations
+      summary: Réserver au guichet pour un client
+      description: Endpoint contrôlé par `BookingController.forClient()`.
+      operationId: BookingController_forClient_post__api_bookings_for_client
+      security:
+        - 
+        - 
+      responses:
+        200:
+          description: Opération réalisée avec succès
+        400:
+          description: Requête invalide ou corps non conforme
+        401:
+          description: Non authentifié - Jeton absent ou expiré
+        403:
+          description: Accès refusé - Privilèges insuffisants pour cette ressource
+        422:
+          description: Erreur métier ou validation de règle échouée
+        429:
+          description: Limite de débit dépassée (Rate limit) - Consulter Retry-After
+        500:
+          description: Erreur interne du serveur Atlas Voyage
+  /api/bookings/departures/{periodId}/cancel:
+    post:
+      tags:
+        - Réservations
+      summary: Annuler un départ d
+      description: Endpoint contrôlé par `BookingController.noShow()`.
+      operationId: BookingController_noShow_post__api_bookings_departures__periodId__cancel
+      parameters:
+        - 
+            name: periodId
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: Identifiant periodId
+      security:
+        - 
+        - 
+      responses:
+        200:
+          description: Opération réalisée avec succès
+        400:
+          description: Requête invalide ou corps non conforme
+        401:
+          description: Non authentifié - Jeton absent ou expiré
+        403:
+          description: Accès refusé - Privilèges insuffisants pour cette ressource
+        404:
+          description: Ressource introuvable
+        422:
+          description: Erreur métier ou validation de règle échouée
+        429:
+          description: Limite de débit dépassée (Rate limit) - Consulter Retry-After
+        500:
+          description: Erreur interne du serveur Atlas Voyage
+  /api/bookings/{id}/no-show:
+    post:
+      tags:
+        - Réservations
+      summary: Déclarer le client non présenté
+      description: Endpoint contrôlé par `BookingController.noShow()`.
+      operationId: BookingController_noShow_post__api_bookings__id__no_show
+      parameters:
+        - 
+            name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: Identifiant id
+      security:
+        - 
+        - 
+      responses:
+        200:
+          description: Opération réalisée avec succès
+        400:
+          description: Requête invalide ou corps non conforme
+        401:
+          description: Non authentifié - Jeton absent ou expiré
+        403:
+          description: Accès refusé - Privilèges insuffisants pour cette ressource
+        404:
+          description: Ressource introuvable
+        422:
+          description: Erreur métier ou validation de règle échouée
+        429:
+          description: Limite de débit dépassée (Rate limit) - Consulter Retry-After
+        500:
+          description: Erreur interne du serveur Atlas Voyage
   /api/bookings/{id}/voucher:
     get:
       tags:
@@ -755,6 +1031,41 @@ paths:
           description: Accès refusé - Privilèges insuffisants pour cette ressource
         404:
           description: Ressource introuvable
+        429:
+          description: Limite de débit dépassée (Rate limit) - Consulter Retry-After
+        500:
+          description: Erreur interne du serveur Atlas Voyage
+  /api/bundles/{id}/moderation:
+    post:
+      tags:
+        - Bundles & Forfaits
+      summary: moderate sur BundleController
+      description: Endpoint contrôlé par `BundleController.moderate()`.
+      operationId: BundleController_moderate_post__api_bundles__id__moderation
+      parameters:
+        - 
+            name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: Identifiant id
+      security:
+        - 
+        - 
+      responses:
+        200:
+          description: Opération réalisée avec succès
+        400:
+          description: Requête invalide ou corps non conforme
+        401:
+          description: Non authentifié - Jeton absent ou expiré
+        403:
+          description: Accès refusé - Privilèges insuffisants pour cette ressource
+        404:
+          description: Ressource introuvable
+        422:
+          description: Erreur métier ou validation de règle échouée
         429:
           description: Limite de débit dépassée (Rate limit) - Consulter Retry-After
         500:
@@ -1097,7 +1408,7 @@ paths:
     get:
       tags:
         - Favoris
-      summary: Lister les offres favorites du client connectǸ (paginǸe)
+      summary: Lister les offres favorites du client connecté (paginée)
       description: Endpoint contrôlé par `FavoriteController.list()`.
       operationId: FavoriteController_list_get__api_favorites
       security:
@@ -1118,7 +1429,7 @@ paths:
     get:
       tags:
         - Favoris
-      summary: Obtenir la liste des IDs des offres favorites du client connectǸ
+      summary: Obtenir la liste des IDs des offres favorites du client connecté
       description: Endpoint contrôlé par `FavoriteController.listIds()`.
       operationId: FavoriteController_listIds_get__api_favorites_ids
       security:
@@ -1263,6 +1574,304 @@ paths:
           schema:
             type: string
           description: Identifiant name
+      security:
+        - 
+        - 
+      responses:
+        204:
+          description: Opération réalisée avec succès
+        401:
+          description: Non authentifié - Jeton absent ou expiré
+        403:
+          description: Accès refusé - Privilèges insuffisants pour cette ressource
+        404:
+          description: Ressource introuvable
+        429:
+          description: Limite de débit dépassée (Rate limit) - Consulter Retry-After
+        500:
+          description: Erreur interne du serveur Atlas Voyage
+  /api/offers/{hotelId}/room-types:
+    get:
+      tags:
+        - HotelRoomTypeController
+      summary: Lister les types de chambre d
+      description: Endpoint contrôlé par `HotelRoomTypeController.deletePeriod()`.
+      operationId: HotelRoomTypeController_deletePeriod_get__api_offers__hotelId__room_types
+      parameters:
+        - 
+            name: hotelId
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: Identifiant hotelId
+      security:
+        - 
+        - 
+      responses:
+        200:
+          description: Opération réalisée avec succès
+        401:
+          description: Non authentifié - Jeton absent ou expiré
+        403:
+          description: Accès refusé - Privilèges insuffisants pour cette ressource
+        404:
+          description: Ressource introuvable
+        429:
+          description: Limite de débit dépassée (Rate limit) - Consulter Retry-After
+        500:
+          description: Erreur interne du serveur Atlas Voyage
+    post:
+      tags:
+        - HotelRoomTypeController
+      summary: Créer un type de chambre pour un hôtel
+      description: Endpoint contrôlé par `HotelRoomTypeController.deletePeriod()`.
+      operationId: HotelRoomTypeController_deletePeriod_post__api_offers__hotelId__room_types
+      parameters:
+        - 
+            name: hotelId
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: Identifiant hotelId
+      security:
+        - 
+        - 
+      responses:
+        200:
+          description: Opération réalisée avec succès
+        400:
+          description: Requête invalide ou corps non conforme
+        401:
+          description: Non authentifié - Jeton absent ou expiré
+        403:
+          description: Accès refusé - Privilèges insuffisants pour cette ressource
+        404:
+          description: Ressource introuvable
+        422:
+          description: Erreur métier ou validation de règle échouée
+        429:
+          description: Limite de débit dépassée (Rate limit) - Consulter Retry-After
+        500:
+          description: Erreur interne du serveur Atlas Voyage
+  /api/offers/{hotelId}/occupancy:
+    get:
+      tags:
+        - HotelRoomTypeController
+      summary: Planning d
+      description: Endpoint contrôlé par `HotelRoomTypeController.deletePeriod()`.
+      operationId: HotelRoomTypeController_deletePeriod_get__api_offers__hotelId__occupancy
+      parameters:
+        - 
+            name: hotelId
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: Identifiant hotelId
+      security:
+        - 
+        - 
+      responses:
+        200:
+          description: Opération réalisée avec succès
+        401:
+          description: Non authentifié - Jeton absent ou expiré
+        403:
+          description: Accès refusé - Privilèges insuffisants pour cette ressource
+        404:
+          description: Ressource introuvable
+        429:
+          description: Limite de débit dépassée (Rate limit) - Consulter Retry-After
+        500:
+          description: Erreur interne du serveur Atlas Voyage
+  /api/room-types/{roomTypeId}/nights:
+    put:
+      tags:
+        - HotelRoomTypeController
+      summary: Ouvrir, fermer ou modifier des nuits d
+      description: Endpoint contrôlé par `HotelRoomTypeController.deletePeriod()`.
+      operationId: HotelRoomTypeController_deletePeriod_put__api_room_types__roomTypeId__nights
+      parameters:
+        - 
+            name: roomTypeId
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: Identifiant roomTypeId
+      security:
+        - 
+        - 
+      responses:
+        200:
+          description: Opération réalisée avec succès
+        400:
+          description: Requête invalide ou corps non conforme
+        401:
+          description: Non authentifié - Jeton absent ou expiré
+        403:
+          description: Accès refusé - Privilèges insuffisants pour cette ressource
+        404:
+          description: Ressource introuvable
+        422:
+          description: Erreur métier ou validation de règle échouée
+        429:
+          description: Limite de débit dépassée (Rate limit) - Consulter Retry-After
+        500:
+          description: Erreur interne du serveur Atlas Voyage
+  /api/room-types/{roomTypeId}/quote:
+    get:
+      tags:
+        - HotelRoomTypeController
+      summary: Devis dynamique d
+      description: Endpoint contrôlé par `HotelRoomTypeController.deletePeriod()`.
+      operationId: HotelRoomTypeController_deletePeriod_get__api_room_types__roomTypeId__quote
+      parameters:
+        - 
+            name: roomTypeId
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: Identifiant roomTypeId
+      security:
+        - 
+        - 
+      responses:
+        200:
+          description: Opération réalisée avec succès
+        401:
+          description: Non authentifié - Jeton absent ou expiré
+        403:
+          description: Accès refusé - Privilèges insuffisants pour cette ressource
+        404:
+          description: Ressource introuvable
+        429:
+          description: Limite de débit dépassée (Rate limit) - Consulter Retry-After
+        500:
+          description: Erreur interne du serveur Atlas Voyage
+  /api/room-types/{roomTypeId}:
+    put:
+      tags:
+        - HotelRoomTypeController
+      summary: Modifier un type de chambre
+      description: Endpoint contrôlé par `HotelRoomTypeController.deletePeriod()`.
+      operationId: HotelRoomTypeController_deletePeriod_put__api_room_types__roomTypeId_
+      parameters:
+        - 
+            name: roomTypeId
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: Identifiant roomTypeId
+      security:
+        - 
+        - 
+      responses:
+        200:
+          description: Opération réalisée avec succès
+        400:
+          description: Requête invalide ou corps non conforme
+        401:
+          description: Non authentifié - Jeton absent ou expiré
+        403:
+          description: Accès refusé - Privilèges insuffisants pour cette ressource
+        404:
+          description: Ressource introuvable
+        422:
+          description: Erreur métier ou validation de règle échouée
+        429:
+          description: Limite de débit dépassée (Rate limit) - Consulter Retry-After
+        500:
+          description: Erreur interne du serveur Atlas Voyage
+  /api/room-types/{roomTypeId}/toggle:
+    patch:
+      tags:
+        - HotelRoomTypeController
+      summary: Activer ou désactiver un type de chambre
+      description: Endpoint contrôlé par `HotelRoomTypeController.deletePeriod()`.
+      operationId: HotelRoomTypeController_deletePeriod_patch__api_room_types__roomTypeId__toggle
+      parameters:
+        - 
+            name: roomTypeId
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: Identifiant roomTypeId
+      security:
+        - 
+        - 
+      responses:
+        200:
+          description: Opération réalisée avec succès
+        400:
+          description: Requête invalide ou corps non conforme
+        401:
+          description: Non authentifié - Jeton absent ou expiré
+        403:
+          description: Accès refusé - Privilèges insuffisants pour cette ressource
+        404:
+          description: Ressource introuvable
+        422:
+          description: Erreur métier ou validation de règle échouée
+        429:
+          description: Limite de débit dépassée (Rate limit) - Consulter Retry-After
+        500:
+          description: Erreur interne du serveur Atlas Voyage
+  /api/room-types/{roomTypeId}/periods:
+    post:
+      tags:
+        - HotelRoomTypeController
+      summary: Ajouter une période de disponibilité pour un type de chambre
+      description: Endpoint contrôlé par `HotelRoomTypeController.deletePeriod()`.
+      operationId: HotelRoomTypeController_deletePeriod_post__api_room_types__roomTypeId__periods
+      parameters:
+        - 
+            name: roomTypeId
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: Identifiant roomTypeId
+      security:
+        - 
+        - 
+      responses:
+        200:
+          description: Opération réalisée avec succès
+        400:
+          description: Requête invalide ou corps non conforme
+        401:
+          description: Non authentifié - Jeton absent ou expiré
+        403:
+          description: Accès refusé - Privilèges insuffisants pour cette ressource
+        404:
+          description: Ressource introuvable
+        422:
+          description: Erreur métier ou validation de règle échouée
+        429:
+          description: Limite de débit dépassée (Rate limit) - Consulter Retry-After
+        500:
+          description: Erreur interne du serveur Atlas Voyage
+  /api/room-types/periods/{periodId}:
+    delete:
+      tags:
+        - HotelRoomTypeController
+      summary: Supprimer une période de disponibilité
+      description: Endpoint contrôlé par `HotelRoomTypeController.deletePeriod()`.
+      operationId: HotelRoomTypeController_deletePeriod_delete__api_room_types_periods__periodId_
+      parameters:
+        - 
+            name: periodId
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: Identifiant periodId
       security:
         - 
         - 
@@ -1505,6 +2114,250 @@ paths:
       responses:
         200:
           description: Opération réalisée avec succès
+        429:
+          description: Limite de débit dépassée (Rate limit) - Consulter Retry-After
+        500:
+          description: Erreur interne du serveur Atlas Voyage
+  /api/offers/{id}/departures:
+    get:
+      tags:
+        - Offres Touristiques
+      summary: get sur OfferController
+      description: Endpoint contrôlé par `OfferController.get()`.
+      operationId: OfferController_get_get__api_offers__id__departures
+      parameters:
+        - 
+            name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: Identifiant id
+      responses:
+        200:
+          description: Opération réalisée avec succès
+        404:
+          description: Ressource introuvable
+        429:
+          description: Limite de débit dépassée (Rate limit) - Consulter Retry-After
+        500:
+          description: Erreur interne du serveur Atlas Voyage
+    post:
+      tags:
+        - Offres Touristiques
+      summary: get sur OfferController
+      description: Endpoint contrôlé par `OfferController.get()`.
+      operationId: OfferController_get_post__api_offers__id__departures
+      parameters:
+        - 
+            name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: Identifiant id
+      security:
+        - 
+        - 
+      responses:
+        200:
+          description: Opération réalisée avec succès
+        400:
+          description: Requête invalide ou corps non conforme
+        401:
+          description: Non authentifié - Jeton absent ou expiré
+        403:
+          description: Accès refusé - Privilèges insuffisants pour cette ressource
+        404:
+          description: Ressource introuvable
+        422:
+          description: Erreur métier ou validation de règle échouée
+        429:
+          description: Limite de débit dépassée (Rate limit) - Consulter Retry-After
+        500:
+          description: Erreur interne du serveur Atlas Voyage
+  /api/offers/{id}/departures/{periodId}:
+    put:
+      tags:
+        - Offres Touristiques
+      summary: get sur OfferController
+      description: Endpoint contrôlé par `OfferController.get()`.
+      operationId: OfferController_get_put__api_offers__id__departures__periodId_
+      parameters:
+        - 
+            name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: Identifiant id
+        - 
+            name: periodId
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: Identifiant periodId
+      security:
+        - 
+        - 
+      responses:
+        200:
+          description: Opération réalisée avec succès
+        400:
+          description: Requête invalide ou corps non conforme
+        401:
+          description: Non authentifié - Jeton absent ou expiré
+        403:
+          description: Accès refusé - Privilèges insuffisants pour cette ressource
+        404:
+          description: Ressource introuvable
+        422:
+          description: Erreur métier ou validation de règle échouée
+        429:
+          description: Limite de débit dépassée (Rate limit) - Consulter Retry-After
+        500:
+          description: Erreur interne du serveur Atlas Voyage
+    delete:
+      tags:
+        - Offres Touristiques
+      summary: get sur OfferController
+      description: Endpoint contrôlé par `OfferController.get()`.
+      operationId: OfferController_get_delete__api_offers__id__departures__periodId_
+      parameters:
+        - 
+            name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: Identifiant id
+        - 
+            name: periodId
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: Identifiant periodId
+      security:
+        - 
+        - 
+      responses:
+        204:
+          description: Opération réalisée avec succès
+        401:
+          description: Non authentifié - Jeton absent ou expiré
+        403:
+          description: Accès refusé - Privilèges insuffisants pour cette ressource
+        404:
+          description: Ressource introuvable
+        429:
+          description: Limite de débit dépassée (Rate limit) - Consulter Retry-After
+        500:
+          description: Erreur interne du serveur Atlas Voyage
+  /api/offers/{id}/taxi-quote:
+    get:
+      tags:
+        - Offres Touristiques
+      summary: get sur OfferController
+      description: Endpoint contrôlé par `OfferController.get()`.
+      operationId: OfferController_get_get__api_offers__id__taxi_quote
+      parameters:
+        - 
+            name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: Identifiant id
+      responses:
+        200:
+          description: Opération réalisée avec succès
+        404:
+          description: Ressource introuvable
+        429:
+          description: Limite de débit dépassée (Rate limit) - Consulter Retry-After
+        500:
+          description: Erreur interne du serveur Atlas Voyage
+  /api/offers/{id}/car-quote:
+    get:
+      tags:
+        - Offres Touristiques
+      summary: get sur OfferController
+      description: Endpoint contrôlé par `OfferController.get()`.
+      operationId: OfferController_get_get__api_offers__id__car_quote
+      parameters:
+        - 
+            name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: Identifiant id
+      responses:
+        200:
+          description: Opération réalisée avec succès
+        404:
+          description: Ressource introuvable
+        429:
+          description: Limite de débit dépassée (Rate limit) - Consulter Retry-After
+        500:
+          description: Erreur interne du serveur Atlas Voyage
+  /api/offers/{id}/fleet:
+    get:
+      tags:
+        - Offres Touristiques
+      summary: get sur OfferController
+      description: Endpoint contrôlé par `OfferController.get()`.
+      operationId: OfferController_get_get__api_offers__id__fleet
+      parameters:
+        - 
+            name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: Identifiant id
+      responses:
+        200:
+          description: Opération réalisée avec succès
+        404:
+          description: Ressource introuvable
+        429:
+          description: Limite de débit dépassée (Rate limit) - Consulter Retry-After
+        500:
+          description: Erreur interne du serveur Atlas Voyage
+  /api/offers/{id}/fleet/days:
+    put:
+      tags:
+        - Offres Touristiques
+      summary: get sur OfferController
+      description: Endpoint contrôlé par `OfferController.get()`.
+      operationId: OfferController_get_put__api_offers__id__fleet_days
+      parameters:
+        - 
+            name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: Identifiant id
+      security:
+        - 
+        - 
+      responses:
+        200:
+          description: Opération réalisée avec succès
+        400:
+          description: Requête invalide ou corps non conforme
+        401:
+          description: Non authentifié - Jeton absent ou expiré
+        403:
+          description: Accès refusé - Privilèges insuffisants pour cette ressource
+        404:
+          description: Ressource introuvable
+        422:
+          description: Erreur métier ou validation de règle échouée
         429:
           description: Limite de débit dépassée (Rate limit) - Consulter Retry-After
         500:
@@ -1899,6 +2752,41 @@ paths:
           schema:
             type: integer
           description: Identifiant id
+      security:
+        - 
+        - 
+      responses:
+        200:
+          description: Opération réalisée avec succès
+        400:
+          description: Requête invalide ou corps non conforme
+        401:
+          description: Non authentifié - Jeton absent ou expiré
+        403:
+          description: Accès refusé - Privilèges insuffisants pour cette ressource
+        404:
+          description: Ressource introuvable
+        422:
+          description: Erreur métier ou validation de règle échouée
+        429:
+          description: Limite de débit dépassée (Rate limit) - Consulter Retry-After
+        500:
+          description: Erreur interne du serveur Atlas Voyage
+  /api/payments/for-booking/{bookingId}/collect-cash:
+    post:
+      tags:
+        - Paiements & Caisse
+      summary: Encaisser le paiement à l’arrivée d’une réservation
+      description: Endpoint contrôlé par `PaymentController.collectForBooking()`.
+      operationId: PaymentController_collectForBooking_post__api_payments_for_booking__bookingId__collect_cash
+      parameters:
+        - 
+            name: bookingId
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: Identifiant bookingId
       security:
         - 
         - 
@@ -2560,7 +3448,7 @@ paths:
     get:
       tags:
         - Paramètres Système
-      summary: Obtenir la liste complte des paramtres systme (ADMIN)
+      summary: Obtenir la liste complète des paramètres système (ADMIN)
       description: Endpoint contrôlé par `SettingController.getAll()`.
       operationId: SettingController_getAll_get__api_settings
       security:
@@ -2580,7 +3468,7 @@ paths:
     put:
       tags:
         - Paramètres Système
-      summary: Mise jour groupe et atomique des paramtres (ADMIN)
+      summary: Mise à jour groupée et atomique des paramètres (ADMIN)
       description: Endpoint contrôlé par `SettingController.updateAll()`.
       operationId: SettingController_updateAll_put__api_settings
       security:
@@ -2640,7 +3528,7 @@ paths:
     get:
       tags:
         - Paramètres Système
-      summary: Obtenir les paramtres publics non sensibles
+      summary: Obtenir les paramètres publics non sensibles
       description: Endpoint contrôlé par `SettingController.getPublicSettings()`.
       operationId: SettingController_getPublicSettings_get__api_settings_public
       responses:
@@ -2657,6 +3545,48 @@ paths:
       summary: Dashboard administrateur
       description: Endpoint contrôlé par `StatsController.admin()`.
       operationId: StatsController_admin_get__api_stats_admin
+      security:
+        - 
+        - 
+      responses:
+        200:
+          description: Opération réalisée avec succès
+        401:
+          description: Non authentifié - Jeton absent ou expiré
+        403:
+          description: Accès refusé - Privilèges insuffisants pour cette ressource
+        429:
+          description: Limite de débit dépassée (Rate limit) - Consulter Retry-After
+        500:
+          description: Erreur interne du serveur Atlas Voyage
+  /api/stats/supplier/excursions:
+    get:
+      tags:
+        - Statistiques & KPIs
+      summary: Départs à venir d
+      description: Endpoint contrôlé par `StatsController.supplierExcursions()`.
+      operationId: StatsController_supplierExcursions_get__api_stats_supplier_excursions
+      security:
+        - 
+        - 
+      responses:
+        200:
+          description: Opération réalisée avec succès
+        401:
+          description: Non authentifié - Jeton absent ou expiré
+        403:
+          description: Accès refusé - Privilèges insuffisants pour cette ressource
+        429:
+          description: Limite de débit dépassée (Rate limit) - Consulter Retry-After
+        500:
+          description: Erreur interne du serveur Atlas Voyage
+  /api/stats/supplier/flights:
+    get:
+      tags:
+        - Statistiques & KPIs
+      summary: Départs à venir d
+      description: Endpoint contrôlé par `StatsController.supplierFlights()`.
+      operationId: StatsController_supplierFlights_get__api_stats_supplier_flights
       security:
         - 
         - 
@@ -3299,6 +4229,37 @@ paths:
           description: Limite de débit dépassée (Rate limit) - Consulter Retry-After
         500:
           description: Erreur interne du serveur Atlas Voyage
+  /api/users/{id}/suspension-impact:
+    get:
+      tags:
+        - Utilisateurs & RGPD
+      summary: suspensionImpact sur UserController
+      description: Endpoint contrôlé par `UserController.suspensionImpact()`.
+      operationId: UserController_suspensionImpact_get__api_users__id__suspension_impact
+      parameters:
+        - 
+            name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: Identifiant id
+      security:
+        - 
+        - 
+      responses:
+        200:
+          description: Opération réalisée avec succès
+        401:
+          description: Non authentifié - Jeton absent ou expiré
+        403:
+          description: Accès refusé - Privilèges insuffisants pour cette ressource
+        404:
+          description: Ressource introuvable
+        429:
+          description: Limite de débit dépassée (Rate limit) - Consulter Retry-After
+        500:
+          description: Erreur interne du serveur Atlas Voyage
   /api/users/{id}/restore:
     post:
       tags:
@@ -3341,6 +4302,41 @@ paths:
       summary: unlock sur UserController
       description: Endpoint contrôlé par `UserController.unlock()`.
       operationId: UserController_unlock_post__api_users__id__unlock
+      parameters:
+        - 
+            name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: Identifiant id
+      security:
+        - 
+        - 
+      responses:
+        200:
+          description: Opération réalisée avec succès
+        400:
+          description: Requête invalide ou corps non conforme
+        401:
+          description: Non authentifié - Jeton absent ou expiré
+        403:
+          description: Accès refusé - Privilèges insuffisants pour cette ressource
+        404:
+          description: Ressource introuvable
+        422:
+          description: Erreur métier ou validation de règle échouée
+        429:
+          description: Limite de débit dépassée (Rate limit) - Consulter Retry-After
+        500:
+          description: Erreur interne du serveur Atlas Voyage
+  /api/users/{id}/password-reset:
+    post:
+      tags:
+        - Utilisateurs & RGPD
+      summary: triggerPasswordReset sur UserController
+      description: Endpoint contrôlé par `UserController.triggerPasswordReset()`.
+      operationId: UserController_triggerPasswordReset_post__api_users__id__password_reset
       parameters:
         - 
             name: id
