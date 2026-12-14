@@ -8,7 +8,6 @@ const pages = {
   users: "Utilisateurs",
   promos: "Codes promo",
   offers: "Supervision des offres",
-  bundles: "Packs",
   bookings: "Réservations",
   payments: "Paiements",
   tickets: "Tickets de support",
@@ -20,7 +19,7 @@ const pages = {
 
 const navGroups = [
   { label: "Pilotage", items: [["dashboard", "layout-dashboard", "Tableau de bord"]] },
-  { label: "Gestion", items: [["users", "users", "Utilisateurs"], ["promos", "tags", "Codes promo"], ["offers", "briefcase-business", "Offres"], ["bundles", "gift", "Packs"]] },
+  { label: "Gestion", items: [["users", "users", "Utilisateurs"], ["promos", "tags", "Codes promo"], ["offers", "briefcase-business", "Offres"]] },
   { label: "Activité", items: [["bookings", "calendar-days", "Réservations"], ["payments", "credit-card", "Paiements"], ["tickets", "messages-square", "Tickets"], ["audit", "history", "Journal d’audit"]] },
   { label: "Système", items: [["settings", "settings", "Paramètres"]] },
 ];
@@ -153,51 +152,6 @@ async function offersPage() {
   const content = adminOffers.length ? table(["Offre","Type","Fournisseur","Prix de base","Capacité","Statut","Actions"], rows, "") : `<div class="empty-state card"><span class="round-icon">${icon("package-open")}</span><h2>Aucune offre</h2><p>Les offres créées par les fournisseurs apparaîtront ici.</p></div>`;
   return `<div class="page-actions"><p>Consultez et modérez toutes les offres publiées par les fournisseurs.</p>${button("Actualiser", "refresh-cw", "secondary", 'data-action="refresh-offers"')}</div>${kpis}${filterHtml}${content}`;
 }
-let adminBundles = [];
-const bundleStatus = (b) => b.active === false ? "Retiré" : !b.stock ? "Complet" : "En vente";
-async function bundlesPage() {
-  try { const r = await api.get("/api/bundles?size=200"); adminBundles = Array.isArray(r) ? r : (r.content || []); }
-  catch (err) { adminBundles = []; return `${apiErrorBanner(err.message)}<div class="empty-state"><span class="round-icon">${icon("gift")}</span><h2>Packs indisponibles</h2><p>Impossible de charger les packs depuis l’API.</p>${button("Réessayer", "refresh-cw", "primary", 'data-action="refresh-bundles"')}</div>`; }
-  const count = (st) => adminBundles.filter(b => bundleStatus(b) === st).length;
-  const agents = [...new Set(adminBundles.map(b => b.createdByName).filter(Boolean))].sort((a, c) => a.localeCompare(c, "fr"));
-  const rows = adminBundles.map(b => {
-    const status = bundleStatus(b), tone = status === "En vente" ? "green" : status === "Complet" ? "amber" : "red";
-    const parts = (b.offers || []).map(o => `<li>${icon(o.type === "FLIGHT" ? "plane" : "compass")} ${escapeHtml(o.title)}${o.active === false ? " " + badge("offre désactivée", "red") : ""}</li>`).join("");
-    const search = `${b.title} ${b.createdByName || ""} ${(b.cities || []).join(" ")} ${(b.offers || []).map(o => o.title).join(" ")}`.toLowerCase();
-    return `<tr data-search="${escapeHtml(search)}" data-bundle-status="${status}" data-bundle-agent="${escapeHtml(b.createdByName || "")}"><td><div class="offer-cell"><img src="${escapeHtml(offerImage((b.offers || []).find(o => o.image)?.image))}" alt=""><div><strong>${escapeHtml(b.title)}</strong><span>#${b.id} · ${escapeHtml((b.cities || []).join(" · ") || "—")}</span></div></div></td>
-      <td>${escapeHtml(b.createdByName || "—")}</td><td><ul class="bundle-parts">${parts}</ul></td><td><strong>${b.discountPercentage ? "−" + Number(b.discountPercentage) + " %" : "—"}</strong></td>
-      <td><div class="bundle-price">${b.discountPercentage ? `<s>${offerMoney(b.sumPrice)}</s>` : ""}<strong>${offerMoney(b.finalPrice)}</strong></div></td><td>${Number(b.stock || 0)}</td>
-      <td>${badge(status, tone)}${b.active === false && b.moderationReason ? `<small class="bundle-reason" title="${escapeHtml(b.moderationReason)}">${escapeHtml(b.moderationReason)}</small>` : ""}</td>
-      <td class="table-actions-cell"><div class="row-actions-group"><a class="action-btn action-view" href="../offre.html?pack=${b.id}" target="_blank" rel="noopener" title="Voir la fiche publique" aria-label="Voir la fiche publique">${icon("eye")}</a><button type="button" class="action-btn ${b.active === false ? "action-edit" : "action-delete"}" data-bundle-moderate="${b.id}" title="${b.active === false ? "Remettre en vente" : "Retirer de la vente"}" aria-label="${b.active === false ? "Remettre en vente" : "Retirer de la vente"}">${icon(b.active === false ? "circle-play" : "circle-pause")}</button><button type="button" class="action-btn action-delete" data-bundle-remove="${b.id}" title="Supprimer" aria-label="Supprimer">${icon("trash-2")}</button></div></td></tr>`;
-  }).join("");
-  const kpis = `<div class="offer-kpis"><div class="offer-kpi"><span>${icon("gift")}</span><div><small>Total</small><strong>${adminBundles.length}</strong></div></div><div class="offer-kpi success"><span>${icon("circle-check")}</span><div><small>En vente</small><strong>${count("En vente")}</strong></div></div><div class="offer-kpi warning"><span>${icon("calendar-x")}</span><div><small>Complets</small><strong>${count("Complet")}</strong></div></div><div class="offer-kpi danger"><span>${icon("circle-pause")}</span><div><small>Retirés</small><strong>${count("Retiré")}</strong></div></div></div>`;
-  const content = adminBundles.length ? table(["Pack", "Agent", "Prestations", "Remise", "Prix adulte", "Places", "Statut", "Actions"], rows, "")
-    : `<div class="empty-state card"><span class="round-icon">${icon("gift")}</span><h2>Aucun pack</h2><p>Les packs créés par les agents apparaîtront ici.</p></div>`;
-  return `<div class="page-actions"><p>Supervisez les packs créés par les agents. La remise d’un pack est prise en charge par Atlas Voyage : chaque fournisseur reçoit son prix habituel.</p>${button("Actualiser", "refresh-cw", "secondary", 'data-action="refresh-bundles"')}</div>${kpis}${filters("Titre, agent, ville ou prestation...", [["Tous les statuts", "En vente", "Complet", "Retiré"], ["Tous les agents", ...agents]])}${content}`;
-}
-
-function openBundleModeration(b) {
-  if (!b) return;
-  const activate = b.active === false;
-  const pills = ["Remise trop élevée", "Prestation indisponible", "Prix incohérent", "Contenu à revoir"];
-  document.querySelector("#modal-root").innerHTML = `<div class="modal-backdrop"><div class="modal"><header class="modal-header"><span class="modal-symbol ${activate ? "" : "danger"}">${icon(activate ? "circle-play" : "triangle-alert")}</span><div><h2>${activate ? "Remettre en vente" : "Retirer de la vente"}</h2><p>${escapeHtml(b.title)} · ${escapeHtml(b.createdByName || "Agent")}</p></div><button data-close-modal>${icon("x")}</button></header>
-    <div class="modal-body">${activate ? "" : `<div class="modal-warning">${icon("triangle-alert")}Le pack disparaîtra du site et ne pourra plus être réservé. Les réservations déjà faites ne sont pas modifiées.</div>`}
-    <label class="field">Motif ${activate ? "(facultatif)" : "(obligatoire, transmis à l’agent)"}<textarea id="bundle-moderation-reason" rows="3" maxlength="500" placeholder="${activate ? "Ex. : remise corrigée" : "Expliquez à l’agent pourquoi le pack est retiré"}"></textarea></label>
-    ${activate ? "" : `<div class="reason-pills">${pills.map(p => `<button type="button">${p}</button>`).join("")}</div>`}</div>
-    <footer class="modal-actions">${button("Annuler", "", "ghost", "data-close-modal")}${button(activate ? "Remettre en vente" : "Retirer le pack", activate ? "circle-play" : "circle-pause", activate ? "primary" : "danger", "data-confirm-bundle-moderation")}</footer></div></div>`;
-  lucide.createIcons();
-  document.querySelectorAll("[data-close-modal]").forEach(x => x.addEventListener("click", closeModal));
-  document.querySelector(".modal-backdrop").addEventListener("click", (e) => { if (e.target === e.currentTarget) closeModal(); });
-  document.querySelectorAll(".reason-pills button").forEach(x => x.addEventListener("click", () => { document.querySelector("#bundle-moderation-reason").value = x.textContent; }));
-  document.querySelector("[data-confirm-bundle-moderation]").addEventListener("click", async (event) => {
-    const reason = document.querySelector("#bundle-moderation-reason").value.trim();
-    if (!activate && !reason) { showToast("Motif requis", "Indiquez pourquoi ce pack est retiré de la vente."); return; }
-    event.currentTarget.disabled = true;
-    try { await api.post(`/api/bundles/${b.id}/moderation`, { active: activate, reason: reason || null }); }
-    catch (err) { event.currentTarget.disabled = false; showToast("Action impossible", err.message); return; }
-    closeModal(); showToast(activate ? "Pack remis en vente" : "Pack retiré", `« ${b.title} » a été mis à jour. L’agent est prévenu.`); renderPage("bundles");
-  });
-}
 
 function bookingsPage() { return '<div class="page-actions"><p>Toutes les réservations des clients, tous fournisseurs confondus.</p></div><div id="booking-module" class="embedded-module"></div>';
 }
@@ -207,7 +161,7 @@ function settingsPage() { return '<div id="settings-module"></div>'; }
 function notificationsPage() { return '<div id="notification-module" class="embedded-module"></div>'; }
 function profilePage() { return '<div id="profile-module" class="embedded-module"></div>'; }
 
-const renderers={dashboard:dashboardPage,users:usersPage,promos:promosPage,offers:offersPage,bundles:bundlesPage,bookings:bookingsPage,payments:()=>'<div id="payment-module"></div>',tickets:ticketsPage,audit:auditPage,settings:settingsPage,notifications:notificationsPage,profile:profilePage};
+const renderers={dashboard:dashboardPage,users:usersPage,promos:promosPage,offers:offersPage,bookings:bookingsPage,payments:()=>'<div id="payment-module"></div>',tickets:ticketsPage,audit:auditPage,settings:settingsPage,notifications:notificationsPage,profile:profilePage};
 
 async function renderPage(page) {
   StatsUI.dispose(); AccountUI.dispose();
@@ -375,9 +329,6 @@ function bindDynamicEvents() {
     const isUsersPage = state.page === "users";
     const isPromosPage = state.page === "promos";
     const isOffersPage = state.page === "offers";
-    const isBundlesPage = state.page === "bundles";
-    const bundleStatusFilter = isBundlesPage && filterSelects[0] ? filterSelects[0].value : "Tous les statuts";
-    const bundleAgent = isBundlesPage && filterSelects[1] ? filterSelects[1].value : "Tous les agents";
     const role = isUsersPage && filterSelects[0] ? filterSelects[0].value : "Tous les rôles";
     const status = isUsersPage && filterSelects[1] ? filterSelects[1].value : "Tous les statuts";
     const promoStatus = isPromosPage && filterSelects[0] ? filterSelects[0].value : "Tous les statuts";
@@ -410,9 +361,7 @@ function bindDynamicEvents() {
         && (offerSupplier === "Tous les fournisseurs" || row.dataset.offerSupplier === offerSupplier)
         && matchOfferStatus;
 
-      const matchBundle = (bundleStatusFilter === "Tous les statuts" || row.dataset.bundleStatus === bundleStatusFilter)
-        && (bundleAgent === "Tous les agents" || row.dataset.bundleAgent === bundleAgent);
-      if (matchQ && matchRole && matchStatus && matchPromo && matchOffer && matchBundle) {
+      if (matchQ && matchRole && matchStatus && matchPromo && matchOffer) {
         matchedRows.push(row);
       } else {
         row.classList.add("hidden");
@@ -469,13 +418,6 @@ function bindDynamicEvents() {
   document.querySelectorAll('[data-action="refresh"]').forEach(b=>b.addEventListener("click",()=>showToast("Données actualisées","Les indicateurs sont à jour.")));
   document.querySelectorAll('[data-action="refresh-offers"]').forEach(b=>b.addEventListener("click",()=>renderPage("offers")));
   document.querySelectorAll("[data-offer-view]").forEach(b=>b.addEventListener("click",()=>openOfferDetail(adminOffers.find(o=>String(o.id)===b.dataset.offerView))));
-  document.querySelectorAll("[data-action='refresh-bundles'],[data-action=\"refresh-bundles\"]").forEach(b=>b.addEventListener("click",()=>renderPage("bundles")));
-  document.querySelectorAll("[data-bundle-moderate]").forEach(b=>b.addEventListener("click",()=>openBundleModeration(adminBundles.find(x=>String(x.id)===b.dataset.bundleModerate))));
-  document.querySelectorAll("[data-bundle-remove]").forEach(btn=>btn.addEventListener("click",()=>{
-    const b=adminBundles.find(x=>String(x.id)===btn.dataset.bundleRemove); if(!b) return;
-    confirmModal({ title:"Supprimer ce pack ?", message:`« ${escapeHtml(b.title)} » sera supprimé définitivement. Un pack déjà réservé ne peut pas être supprimé : retirez-le plutôt de la vente.`, label:"Supprimer", icon:"trash-2", danger:true,
-      onConfirm: async ()=>{ try { await api.delete(`/api/bundles/${b.id}`); showToast("Pack supprimé", `« ${b.title} » a été supprimé.`); renderPage("bundles"); } catch(err) { showToast("Suppression impossible", err.message); } } });
-  }));
   document.querySelectorAll("[data-offer-moderate]").forEach(b=>b.addEventListener("click",()=>openOfferModeration(adminOffers.find(o=>String(o.id)===b.dataset.offerModerate))));
 }
 
@@ -590,7 +532,7 @@ function openModal(type, extra = null) {
     "edit-user":{title:`Modifier ${userObj ? escapeHtml(userObj.fullName) : "l’utilisateur"}`,subtitle:"Mettez à jour les informations et le rôle du compte.",icon:"pencil",large:true,body:userFormBody(userObj),confirm:"Enregistrer"},    city:{title:"Ajouter une ville",subtitle:"Tapez une ville : le pays, le code pays et les coordonnées se remplissent automatiquement via l’API.",icon:"map-pin",large:true,body:`<div class="form-grid"><label class="field full" style="position:relative;"><div style="display:flex;justify-content:space-between;align-items:center;"><span>Nom de la ville</span><span style="font-size:8px;color:var(--primary-700);font-weight:600;">✨ Recherche & Remplissage auto via API</span></div><div class="city-input-wrap"><input id="modal-city-name" placeholder="Ex. Marrakech, Agadir, Tanger, Paris, Madrid..." autocomplete="off" required><span id="modal-city-api-spinner" class="city-spinner hidden">${icon("loader-2")}</span></div><div id="modal-city-suggestions" class="city-suggestions hidden"></div></label><label class="field"><span>Pays (rempli automatiquement)</span><input id="modal-city-country" placeholder="Rempli via l'API" value="Maroc"></label><label class="field"><span>Code pays ISO-2 (rempli automatiquement)</span><input id="modal-city-code" placeholder="Ex. MA" value="MA" maxlength="4" style="text-transform:uppercase;"></label><label class="field"><span>Aéroport</span><select id="modal-city-airport"><option selected>Oui</option><option>Non</option></select></label><label class="field"><span>Latitude</span><input id="modal-city-lat" type="number" step="any" placeholder="31.6342"></label><label class="field"><span>Longitude</span><input id="modal-city-lng" type="number" step="any" placeholder="-7.9999"></label><div class="map-placeholder full" id="modal-city-geo-preview">${icon("map-pin")}<strong id="modal-city-geo-status">Coordonnées géographiques automatiques</strong><span id="modal-city-geo-desc">Tapez un nom de ville pour auto-compléter le pays, le code et la géolocalisation</span></div></div>`,confirm:"Ajouter la ville",message:"La ville a été ajoutée."},
     "create-promo":{title:"Créer un code promo",subtitle:"Le code s’applique au montant total du panier du client.",icon:"tags",large:true,body:promoFormBody(),confirm:"Créer le code"},
     "edit-promo":{title:`Modifier ${promoObj ? escapeHtml(promoObj.code) : "le code"}`,subtitle:"Mettez à jour la réduction, l’expiration ou le statut.",icon:"pencil",large:true,body:promoFormBody(promoObj),confirm:"Enregistrer"},
-    offer:{title:"Désactiver l’offre",subtitle:"Cette action a un impact immédiat.",icon:"triangle-alert",danger:true,body:`<div class="modal-warning">${icon("triangle-alert")}Le fournisseur sera notifié. Les bundles contenant cette offre seront dépubliés automatiquement.</div><label class="field">Motif obligatoire<textarea placeholder="Décrivez précisément le motif..."></textarea></label><div class="reason-pills"><button>Contenu inexact</button><button>Prix abusif</button><button>Signalement client</button><button>Autre</button></div>`,confirm:"Désactiver",message:"L’offre a été désactivée et le fournisseur notifié."},
+    offer:{title:"Désactiver l’offre",subtitle:"Cette action a un impact immédiat.",icon:"triangle-alert",danger:true,body:`<div class="modal-warning">${icon("triangle-alert")}Le fournisseur sera notifié.</div><label class="field">Motif obligatoire<textarea placeholder="Décrivez précisément le motif..."></textarea></label><div class="reason-pills"><button>Contenu inexact</button><button>Prix abusif</button><button>Signalement client</button><button>Autre</button></div>`,confirm:"Désactiver",message:"L’offre a été désactivée et le fournisseur notifié."},
   };
   const c=configs[type]||actionConfig;
   const actionsHtml = `${button("Annuler", "", "ghost", "data-close-modal")}${button(c.confirm, "", c.danger ? "danger" : "primary", 'data-confirm-modal')}`;
@@ -716,7 +658,7 @@ let auditState = {
 };
 
 const AUDIT_ACTIONS = [["LOGIN_SUCCESS", "Connexion réussie"], ["LOGIN_FAILURE", "Échec de connexion"], ["LOGOUT", "Déconnexion"], ["USER_CREATED", "Création utilisateur"], ["USER_UPDATED", "Mise à jour utilisateur"], ["USER_ARCHIVED", "Archivage utilisateur"], ["USER_RESTORED", "Restauration utilisateur"], ["USER_DELETED", "Suppression utilisateur"],
-  ["OFFER_MODERATED", "Modération d’offre"], ["OFFER_DELETED", "Suppression d’offre"], ["BUNDLE_MODERATED", "Retrait / remise en vente d’un pack"], ["BUNDLE_DELETED", "Suppression d’un pack"], ["REVIEW_MODERATED", "Modération d’avis"],
+  ["OFFER_MODERATED", "Modération d’offre"], ["OFFER_DELETED", "Suppression d’offre"], ["REVIEW_MODERATED", "Modération d’avis"],
   ["PROMO_CREATED", "Création code promo"], ["PROMO_UPDATED", "Mise à jour code promo"], ["PROMO_DELETED", "Suppression code promo"], ["PAYMENT_CREATED", "Paiement créé"], ["PAYMENT_STATUS_CHANGED", "Statut de paiement modifié"], ["PAYMENT_REFUND_REQUESTED", "Remboursement demandé"], ["PAYMENT_REFUNDED", "Remboursement effectué"], ["CASH_COLLECTED", "Encaissement au guichet"],
   ["SETTING_UPDATED", "Paramètre modifié"], ["AUDIT_EXPORTED", "Export du journal"]];
 const auditLabel = (code) => (AUDIT_ACTIONS.find(([v]) => v === code) || [null, code])[1];
@@ -751,7 +693,6 @@ async function initAudit(container) {
               <option value="">Tous les types</option>
               <option value="USER" ${auditState.resourceType === "USER" ? "selected" : ""}>Utilisateurs (USER)</option>
               <option value="OFFER" ${auditState.resourceType === "OFFER" ? "selected" : ""}>Offres (OFFER)</option>
-              <option value="BUNDLE" ${auditState.resourceType === "BUNDLE" ? "selected" : ""}>Packs (BUNDLE)</option>
               <option value="REVIEW" ${auditState.resourceType === "REVIEW" ? "selected" : ""}>Avis (REVIEW)</option>
               <option value="PROMO_CODE" ${auditState.resourceType === "PROMO_CODE" ? "selected" : ""}>Codes promo (PROMO_CODE)</option>
               <option value="SETTING" ${auditState.resourceType === "SETTING" ? "selected" : ""}>Paramètres (SETTING)</option>

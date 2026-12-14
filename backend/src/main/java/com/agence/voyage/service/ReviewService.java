@@ -81,9 +81,7 @@ public class ReviewService {
         }
 
         boolean containsOffer = booking.getItems().stream().anyMatch(item ->
-                (item.getOffer() != null && item.getOffer().getId().equals(offerId)) ||
-                (item.getBundle() != null && item.getBundle().getOffers() != null &&
-                        item.getBundle().getOffers().stream().anyMatch(o -> o.getId().equals(offerId)))
+                item.getOffer() != null && item.getOffer().getId().equals(offerId)
         );
 
         if (!containsOffer) {

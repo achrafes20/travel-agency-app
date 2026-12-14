@@ -46,7 +46,7 @@ Atlas Voyage propose une interface moderne aux couleurs marocaines (Bleu Majorel
     ▼                          ▼                         ▼                             ▼
 [Espace Client]      [Espace Fournisseur]         [Espace Agent]               [Espace Admin]
 - Réservations       - Wizard 4 étapes            - Encaissement espèces       - Modération offres
-- Téléchargement PDF - Calendrier disponibilités  - Composition de bundles     - Gestion utilisateurs
+- Téléchargement PDF - Calendrier disponibilités  - Clients & guichet          - Gestion utilisateurs
 - Billetterie SAV    - Statistiques de ventes     - Support client             - Audit & Paramètres
 ```
 
@@ -71,7 +71,6 @@ Atlas Voyage propose une interface moderne aux couleurs marocaines (Bleu Majorel
 | **Fournisseurs Spécialisés** | Validation stricte par catégorie (`HOTEL`, `FLIGHT`, `CAR`, `TAXI`, `ACTIVITY`) | `✅ Implémenté` | [`ADR-0003`](docs/adr/0003-fournisseurs-specialises-par-categorie.md) |
 | **Catalogue & Recherche** | Recherche multi-critères, filtres à facettes, tri dynamique, pagination | `✅ Implémenté` | [`ADR-0008`](docs/adr/0008-catalogue-public-unique.md) |
 | **Panier & Promotions** | Panier réservé aux clients connectés (un invité est redirigé vers la connexion puis ramené sur l'offre), fusion d'items, calculs TTC en MAD, codes promotionnels | `✅ Implémenté` | [`docs/regles_metier.md#5-panier-et-codes-promotionnels`](docs/regles_metier.md) |
-| **Packages / Bundles** | Composition de packs dynamiques multi-offres par les agents, prix remisé | `✅ Implémenté` | [`docs/regles_metier.md#4-packages-touristiques-bundles`](docs/regles_metier.md) |
 | **Réservations** | Réservation transactionnelle atomique, verrouillage, voucher PDF avec QR code | `✅ Implémenté` | [`docs/regles_metier.md#6-cycle-de-vie-dune-réservation`](docs/regles_metier.md) |
 | **Annulation & Indemnités** | Barème automatisé : gratuit >48h, 50% entre 24h et 48h, 0% <24h | `✅ Implémenté` | [`docs/regles_metier.md#7-politique-dannulation-et-restitution`](docs/regles_metier.md) |
 | **Paiements (Sandbox & Cash)** | Carte bancaire sandbox (idempotence HTTP), encaissement espèces agent, webhook HMAC | `✅ Implémenté` | [`docs/regles_metier.md#8-système-de-paiement--idempotence`](docs/regles_metier.md) |
@@ -254,8 +253,8 @@ En profil `dev`, les seeders du backend créent au démarrage les comptes, les v
 
 | Rôle | Nom & spécialité | Adresse e-mail | Ce qu'il permet de montrer |
 |---|---|---|---|
-| **ADMIN** | Omar Tazi | `omar.tazi@atlasvoyage.ma` | Tableau de bord, packs, offres, paiements (onglet « À rembourser »), audit |
-| **AGENT** | Nadia El Fassi | `nadia.elfassi@atlasvoyage.ma` | Guichet, packs, paiements à l'arrivée, tickets |
+| **ADMIN** | Omar Tazi | `omar.tazi@atlasvoyage.ma` | Tableau de bord, offres, paiements (onglet « À rembourser »), audit |
+| **AGENT** | Nadia El Fassi | `nadia.elfassi@atlasvoyage.ma` | Guichet, paiements à l'arrivée, tickets |
 | **AGENT** | Hicham Amrani | `hicham.amrani@atlasvoyage.ma` | Second agent (assignation des tickets) |
 | **SUPPLIER** | Karim Riads (**Hôtels & riads**) | `karim.idrissi@atlasvoyage.ma` | Arrivée du jour, chambres, avis et réponses |
 | **SUPPLIER** | Yassine Aviation (**Vols**) | `vols@atlasvoyage.ma` | Passagers, places restantes |
@@ -264,7 +263,7 @@ En profil `dev`, les seeders du backend créent au démarrage les comptes, les v
 | **SUPPLIER** | Leila Expériences (**Excursions**) | `excursions@atlasvoyage.ma` | Départs et participants |
 | **CLIENT** | Sarah Benali | `sarah.benali@example.com` | Historique complet, vol avec enfant, favoris, avis |
 | **CLIENT** | Youssef Alaoui | `youssef.alaoui@example.com` | Séjour avec code promo, réservation au guichet, ticket traité |
-| **CLIENT** | Inès Martin | `ines.martin@example.com` | Pack vol + excursion, ticket en attente |
+| **CLIENT** | Inès Martin | `ines.martin@example.com` | Vol + excursion dans une même réservation, ticket en attente |
 | **CLIENT** | Mehdi Bennani | `mehdi.bennani@example.com` | Voiture payée à l'agence, annulation remboursée automatiquement |
 | **CLIENT** | Claire Dubois | `claire.dubois@example.com` | Transfert aéroport et excursion payés |
 | **CLIENT** | Yasmine Amrani | `yasmine.amrani@example.com` | Arrivée aujourd'hui au riad (paiement à l'arrivée) |
@@ -278,7 +277,7 @@ docker compose up -d --build              # le backend recrée la base et les do
 npm run demo:seed                         # ajoute l'activité de démonstration par l'API
 ```
 
-`npm run demo:seed` (`scripts/demo/peupler-demo.mjs`) passe par l'API, donc par toutes les règles métier : il crée le pack « Pack Marrakech vol + désert », le code promo `ETE2027`, une réservation de chaque type et de chaque état (payée en ligne, à l'arrivée, au guichet, annulée puis remboursée, arrivée du jour), des avis avec réponse du fournisseur, des favoris et des tickets. Il ne fait rien si la démonstration est déjà en place. Les dates sont calculées à partir du jour du lancement : refaites la préparation la veille ou le jour de la présentation. Évitez ensuite de lancer la recette E2E (`e2e/recette`), qui ajoute ses propres offres de test.
+`npm run demo:seed` (`scripts/demo/peupler-demo.mjs`) passe par l'API, donc par toutes les règles métier : il crée le code promo `ETE2027`, une réservation de chaque type et de chaque état (payée en ligne, à l'arrivée, au guichet, annulée puis remboursée, arrivée du jour), des avis avec réponse du fournisseur, des favoris et des tickets. Il ne fait rien si la démonstration est déjà en place. Les dates sont calculées à partir du jour du lancement : refaites la préparation la veille ou le jour de la présentation. Évitez ensuite de lancer la recette E2E (`e2e/recette`), qui ajoute ses propres offres de test.
 
 ---
 

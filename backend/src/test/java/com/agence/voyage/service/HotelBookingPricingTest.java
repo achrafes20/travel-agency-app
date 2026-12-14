@@ -266,7 +266,7 @@ class HotelBookingPricingTest {
     }
 
     @Test
-    @DisplayName("Non-régression des autres catégories : vols, voitures, bundles, codes promos")
+    @DisplayName("Non-régression des autres catégories : vols, voitures, codes promos")
     void testNonRegressionOtherCategories() {
         // Vol
         Flight flight = new Flight();
@@ -278,11 +278,6 @@ class HotelBookingPricingTest {
         car.setBasePrice(450.0);
         assertEquals(new BigDecimal("450.00"), BookingPricing.offer(car));
 
-        // Bundle (1250 + 450 = 1700, -10% = 1530.00)
-        Bundle bundle = new Bundle();
-        bundle.setOffers(List.of(flight, car));
-        bundle.setDiscountPercentage(10.0);
-        assertEquals(new BigDecimal("1530.00"), BookingPricing.bundle(bundle));
 
         // Code promo (-200 MAD)
         PromoCode promo = new PromoCode();

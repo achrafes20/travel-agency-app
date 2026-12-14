@@ -1,8 +1,8 @@
 # Répertoire Exhaustif des Points d'Accès de l'API (Endpoints) — Atlas Voyage
 
-> **Objet :** Catalogue exhaustif de référence des 126 routes d'API REST implémentées dans le backend Atlas Voyage.  
+> **Objet :** Catalogue exhaustif de référence des 120 routes d'API REST implémentées dans le backend Atlas Voyage.  
 > **Public visé :** Développeurs frontend, intégrateurs, testeurs API et auditeurs techniques.  
-> **Dernière mise à jour :** 1er novembre 2026 | **Version de référence :** 3.0.0 (126 endpoints réels)  
+> **Dernière mise à jour :** 1er novembre 2026 | **Version de référence :** 3.0.0 (120 endpoints réels)  
 > **Statut :** ✅ Stable (100% vérifié dans le code) | **Source :** Extraction automatique depuis les contrôleurs Spring Boot
 
 ---
@@ -18,22 +18,21 @@
 | 5. Administration des Utilisateurs & RGPD | `UserController` | **13** | Divers (voir détails) |
 | 6. Villes Touristiques & Territoires | `CityController` | **5** | Divers (voir détails) |
 | 7. Offres Touristiques, Disponibilités & Modération | `OfferController` | **18** | Divers (voir détails) |
-| 8. Bundles & Packs Forfaits | `BundleController` | **6** | Divers (voir détails) |
-| 9. Panier d'Achats | `CartController` | **7** | Divers (voir détails) |
-| 10. Codes Promotionnels | `PromoCodeController` | **5** | Divers (voir détails) |
-| 11. Réservations & Bons de Séjour (Vouchers) | `BookingController` | **14** | Divers (voir détails) |
-| 12. Paiements Sandbox, Caisse & Webhooks | `PaymentController`, `PaymentWebhookController` | **12** | Divers (voir détails) |
-| 13. Notifications In-App & Préférences | `NotificationController` | **7** | Divers (voir détails) |
-| 14. Favoris Voyageurs | `FavoriteController` | **4** | Divers (voir détails) |
-| 15. Tickets de Support & Assistance | `TicketController` | **9** | Divers (voir détails) |
-| 16. Avis & Notations Vérifiées | `ReviewController` | **9** | Divers (voir détails) |
-| 17. Contact Public & Pot de Miel | `ContactController` | **1** | Divers (voir détails) |
-| 18. Paramètres Globaux & Maintenance | `SettingController` | **4** | Divers (voir détails) |
-| 19. Statistiques, KPIs & Exports CSV | `StatsController` | **8** | Divers (voir détails) |
-| 20. Devises Indicatives & Taux de Change | `CurrencyController` | **1** | Divers (voir détails) |
-| 21. Fichiers & Images | `FileController` | **3** | Divers (voir détails) |
-| 22. Journal d'Audit Immuable | `AuditController` | **3** | Divers (voir détails) |
-| **TOTAL GÉNÉRAL** | **23 contrôleurs** | **146 endpoints** | — |
+| 8. Panier d'Achats | `CartController` | **7** | Divers (voir détails) |
+| 9. Codes Promotionnels | `PromoCodeController` | **5** | Divers (voir détails) |
+| 10. Réservations & Bons de Séjour (Vouchers) | `BookingController` | **14** | Divers (voir détails) |
+| 11. Paiements Sandbox, Caisse & Webhooks | `PaymentController`, `PaymentWebhookController` | **12** | Divers (voir détails) |
+| 12. Notifications In-App & Préférences | `NotificationController` | **7** | Divers (voir détails) |
+| 13. Favoris Voyageurs | `FavoriteController` | **4** | Divers (voir détails) |
+| 14. Tickets de Support & Assistance | `TicketController` | **9** | Divers (voir détails) |
+| 15. Avis & Notations Vérifiées | `ReviewController` | **9** | Divers (voir détails) |
+| 16. Contact Public & Pot de Miel | `ContactController` | **1** | Divers (voir détails) |
+| 17. Paramètres Globaux & Maintenance | `SettingController` | **4** | Divers (voir détails) |
+| 18. Statistiques, KPIs & Exports CSV | `StatsController` | **8** | Divers (voir détails) |
+| 19. Devises Indicatives & Taux de Change | `CurrencyController` | **1** | Divers (voir détails) |
+| 20. Fichiers & Images | `FileController` | **3** | Divers (voir détails) |
+| 21. Journal d'Audit Immuable | `AuditController` | **3** | Divers (voir détails) |
+| **TOTAL GÉNÉRAL** | **22 contrôleurs** | **140 endpoints** | — |
 
 ---
 
@@ -125,18 +124,7 @@
 | `DELETE /api/offers/{id}` | `SUPPLIER (propriétaire), ADMIN` | `OfferController.delete()` | delete |
 | `POST /api/offers/{id}/moderation` | `ADMIN` | `OfferController.moderate()` | moderate |
 
-## 8. Bundles & Packs Forfaits (5 endpoints)
-
-| Méthode & Chemin | Accès Requis | Méthode Java & Contrôleur | Description / Rôle |
-| :--- | :--- | :--- | :--- |
-| `GET /api/bundles` | `Public` | `BundleController.list()` | list |
-| `GET /api/bundles/{id}` | `Public` | `BundleController.get()` | get |
-| `POST /api/bundles` | `AGENT, ADMIN` | `BundleController.create()` | create |
-| `PUT /api/bundles/{id}` | `AGENT, ADMIN` | `BundleController.update()` | update |
-| `DELETE /api/bundles/{id}` | `AGENT, ADMIN` | `BundleController.delete()` | delete |
-| `POST /api/bundles/{id}/moderation` | `AGENT, ADMIN` | `BundleController.moderate()` | moderate |
-
-## 9. Panier d'Achats (7 endpoints)
+## 8. Panier d'Achats (7 endpoints)
 
 | Méthode & Chemin | Accès Requis | Méthode Java & Contrôleur | Description / Rôle |
 | :--- | :--- | :--- | :--- |
@@ -148,7 +136,7 @@
 | `POST /api/cart/promo` | `Authentifié` | `CartController.applyPromo()` | applyPromo |
 | `DELETE /api/cart/promo` | `Authentifié` | `CartController.removePromo()` | removePromo |
 
-## 10. Codes Promotionnels (5 endpoints)
+## 9. Codes Promotionnels (5 endpoints)
 
 | Méthode & Chemin | Accès Requis | Méthode Java & Contrôleur | Description / Rôle |
 | :--- | :--- | :--- | :--- |
@@ -158,7 +146,7 @@
 | `PUT /api/promo-codes/{id}` | `ADMIN` | `PromoCodeController.update()` | update |
 | `DELETE /api/promo-codes/{id}` | `ADMIN` | `PromoCodeController.delete()` | delete |
 
-## 11. Réservations & Bons de Séjour (Vouchers) (8 endpoints)
+## 10. Réservations & Bons de Séjour (Vouchers) (8 endpoints)
 
 | Méthode & Chemin | Accès Requis | Méthode Java & Contrôleur | Description / Rôle |
 | :--- | :--- | :--- | :--- |
@@ -177,7 +165,7 @@
 | `POST /api/bookings/{id}/no-show` | `CLIENT, AGENT, ADMIN` | `BookingController.noShow()` | Déclarer le client non présenté |
 | `GET /api/bookings/{id}/voucher` | `CLIENT, AGENT, ADMIN` | `BookingController.voucher()` | Télécharger le voucher PDF avec QR signé |
 
-## 12. Paiements Sandbox, Caisse & Webhooks (11 endpoints)
+## 11. Paiements Sandbox, Caisse & Webhooks (11 endpoints)
 
 | Méthode & Chemin | Accès Requis | Méthode Java & Contrôleur | Description / Rôle |
 | :--- | :--- | :--- | :--- |
@@ -194,7 +182,7 @@
 | `GET /api/payments/cash-history` | `AGENT, ADMIN` | `PaymentController.list()` | Liste paginée des paiements |
 | `POST /api/payments/webhook` | `Public` | `PaymentWebhookController.()` | Recevoir un événement sandbox signé |
 
-## 13. Notifications In-App & Préférences (7 endpoints)
+## 12. Notifications In-App & Préférences (7 endpoints)
 
 | Méthode & Chemin | Accès Requis | Méthode Java & Contrôleur | Description / Rôle |
 | :--- | :--- | :--- | :--- |
@@ -206,7 +194,7 @@
 | `GET /api/notifications/preferences` | `Authentifié` | `NotificationController.preferences()` | Mes préférences de notifications |
 | `PUT /api/notifications/preferences` | `Authentifié` | `NotificationController.update()` | Enregistrer mes préférences |
 
-## 14. Favoris Voyageurs (4 endpoints)
+## 13. Favoris Voyageurs (4 endpoints)
 
 | Méthode & Chemin | Accès Requis | Méthode Java & Contrôleur | Description / Rôle |
 | :--- | :--- | :--- | :--- |
@@ -215,7 +203,7 @@
 | `POST /api/favorites/{offerId}` | `CLIENT` | `FavoriteController.add()` | Ajouter une offre aux favoris |
 | `DELETE /api/favorites/{offerId}` | `CLIENT` | `FavoriteController.remove()` | Retirer une offre des favoris |
 
-## 15. Tickets de Support & Assistance (9 endpoints)
+## 14. Tickets de Support & Assistance (9 endpoints)
 
 | Méthode & Chemin | Accès Requis | Méthode Java & Contrôleur | Description / Rôle |
 | :--- | :--- | :--- | :--- |
@@ -229,7 +217,7 @@
 | `PATCH /api/tickets/{id}/priority` | `CLIENT, AGENT, ADMIN` | `TicketController.updatePriority()` | Modifier la priorité d |
 | `DELETE /api/tickets/{id}` | `ADMIN, AGENT` | `TicketController.delete()` | Supprimer un ticket définitivement (administrateurs uniquement) |
 
-## 16. Avis & Notations Vérifiées (9 endpoints)
+## 15. Avis & Notations Vérifiées (9 endpoints)
 
 | Méthode & Chemin | Accès Requis | Méthode Java & Contrôleur | Description / Rôle |
 | :--- | :--- | :--- | :--- |
@@ -243,13 +231,13 @@
 | `GET /api/reviews/moderation` | `ADMIN` | `ReviewController.getReviewsForModeration()` | Lister les avis pour la file de modération administrateur |
 | `POST /api/reviews/{reviewId}/moderate` | `ADMIN` | `ReviewController.moderateReview()` | Modérer un avis (approuver ou rejeter) |
 
-## 17. Contact Public & Pot de Miel (1 endpoint)
+## 16. Contact Public & Pot de Miel (1 endpoint)
 
 | Méthode & Chemin | Accès Requis | Méthode Java & Contrôleur | Description / Rôle |
 | :--- | :--- | :--- | :--- |
 | `POST /api/contact` | `Public` | `ContactController.submitContact()` | submitContact |
 
-## 18. Paramètres Globaux & Maintenance (4 endpoints)
+## 17. Paramètres Globaux & Maintenance (4 endpoints)
 
 | Méthode & Chemin | Accès Requis | Méthode Java & Contrôleur | Description / Rôle |
 | :--- | :--- | :--- | :--- |
@@ -258,7 +246,7 @@
 | `PUT /api/settings` | `ADMIN` | `SettingController.updateAll()` | Mise à jour groupée et atomique des paramètres (ADMIN) |
 | `GET /api/settings/public` | `Public` | `SettingController.getPublicSettings()` | Obtenir les paramètres publics non sensibles |
 
-## 19. Statistiques, KPIs & Exports CSV (6 endpoints)
+## 18. Statistiques, KPIs & Exports CSV (6 endpoints)
 
 | Méthode & Chemin | Accès Requis | Méthode Java & Contrôleur | Description / Rôle |
 | :--- | :--- | :--- | :--- |
@@ -271,13 +259,13 @@
 | `GET /api/stats/admin/export/bookings.csv` | `ADMIN` | `StatsController.bookings()` | Exporter les réservations CSV |
 | `GET /api/stats/admin/export/revenue.csv` | `ADMIN` | `StatsController.revenue()` | Exporter le chiffre d |
 
-## 20. Devises Indicatives & Taux de Change (1 endpoint)
+## 19. Devises Indicatives & Taux de Change (1 endpoint)
 
 | Méthode & Chemin | Accès Requis | Méthode Java & Contrôleur | Description / Rôle |
 | :--- | :--- | :--- | :--- |
 | `GET /api/currencies/rates` | `Public` | `CurrencyController.getRates()` | Obtenir les taux de change indicatifs par rapport au MAD |
 
-## 21. Fichiers & Images (3 endpoints)
+## 20. Fichiers & Images (3 endpoints)
 
 | Méthode & Chemin | Accès Requis | Méthode Java & Contrôleur | Description / Rôle |
 | :--- | :--- | :--- | :--- |
@@ -285,7 +273,7 @@
 | `GET /api/files/{name}` | `Public` | `FileController.read()` | Lire une image ou sa miniature |
 | `DELETE /api/files/{name}` | `Authentifié` | `FileController.delete()` | Supprimer une image temporaire |
 
-## 22. Journal d'Audit Immuable (3 endpoints)
+## 21. Journal d'Audit Immuable (3 endpoints)
 
 | Méthode & Chemin | Accès Requis | Méthode Java & Contrôleur | Description / Rôle |
 | :--- | :--- | :--- | :--- |

@@ -74,7 +74,7 @@ let er = 'erDiagram\n';
 const mainEntities = [
   'User', 'Offer', 'Hotel', 'Flight', 'Car', 'TaxiTransfer', 'Excursion',
   'OfferAvailability', 'OfferTranslation', 'City', 'CityTranslation',
-  'Cart', 'CartItem', 'PromoCode', 'Bundle',
+  'Cart', 'CartItem', 'PromoCode',
   'Booking', 'BookingItem', 'BookingItemAllocation',
   'Payment', 'PaymentEvent',
   'Notification', 'NotificationPreference',

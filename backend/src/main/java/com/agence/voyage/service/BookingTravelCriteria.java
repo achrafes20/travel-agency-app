@@ -13,21 +13,16 @@ public class BookingTravelCriteria {
  private final ObjectMapper mapper;
  public BookingTravelCriteria(ObjectMapper mapper){this.mapper=mapper;}
  public record Period(LocalDateTime start,LocalDateTime end,int people) {}
+ /** Critères de la ligne, normalisés (JSON valide obligatoire). */
  public String scope(Offer offer,String json) {
   try {
-   JsonNode n=mapper.readTree(json==null?"{}":json);
-   JsonNode own=n.path("offers").path(String.valueOf(offer.getId()));
-   if(own.isObject())return mapper.writeValueAsString(own);
-   if(n.isObject())((com.fasterxml.jackson.databind.node.ObjectNode)n).remove("offers");
-   return mapper.writeValueAsString(n);
+   return mapper.writeValueAsString(mapper.readTree(json==null?"{}":json));
   } catch(Exception e){throw invalid();}
  }
  public Period parse(Offer offer,String json,LocalDateTime now) {
   try {
    JsonNode n=mapper.readTree(json==null?"{}":json);
    if(!n.isObject()) throw invalid();
-   // Un bundle peut fournir des critères propres à chaque offre via offers.<id>.
-   JsonNode own=n.path("offers").path(String.valueOf(offer.getId())); if(own.isObject()) n=own;
    String start=value(n,"startDate","start","hotelArrival","flightDepart","pickupDate","taxiDeparture","excursionDate","departDate","dateFrom","date");
    String end=value(n,"endDate","end","hotelDeparture","flightReturn","returnDate","taxiReturn","dateTo");
    LocalDateTime from=date(start,value(n,"pickupTime","departureTime"));

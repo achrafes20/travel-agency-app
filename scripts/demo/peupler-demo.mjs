@@ -5,7 +5,7 @@
  * Crée, par l'API de l'application (donc en respectant toutes les règles métier :
  * disponibilités, paiements sandbox, remboursements, notifications), une activité réaliste
  * par-dessus les données créées au démarrage du backend (comptes, villes, offres, historique) :
- *   - un pack de l'agence, un code promo, des réservations de chaque type et de chaque état
+ *   - un code promo, des réservations de chaque type et de chaque état
  *     (payée en ligne, à l'arrivée, au guichet, annulée et remboursée, arrivée du jour),
  *   - des avis clients avec réponse du fournisseur, des favoris, des tickets de support.
  *
@@ -14,13 +14,13 @@
  *   API_URL=http://localhost:8080 DEMO_PASSWORD=password123 node scripts/demo/peupler-demo.mjs
  *
  * Le script s'arrête sans rien modifier si la démonstration est déjà en place
- * (pack « Pack Marrakech vol + désert » présent).
+ * (code promo « ETE2027 » présent).
  */
 import { randomUUID } from "node:crypto";
 
 const API = process.env.API_URL || "http://localhost:8080";
 const PASSWORD = process.env.DEMO_PASSWORD || "password123";
-const PACK_TITLE = "Pack Marrakech vol + désert";
+const DEMO_PROMO = "ETE2027";
 
 // ---------- Outils ----------
 const tokens = new Map();
@@ -139,9 +139,9 @@ async function main() {
   console.log(`Atlas Voyage — peuplement de démonstration (${API})\n`);
   try { await fetch(`${API}/api/offers?size=1`); } catch { console.error("Le backend ne répond pas. Démarrez la pile : docker compose up -d --build"); process.exit(1); }
 
-  const existing = list(await call(null, "GET", "/api/bundles?size=50"));
-  if (existing.some((b) => b.title === PACK_TITLE)) {
-    console.log("La démonstration est déjà en place (pack présent) : rien à faire.");
+  const existing = list(await call(ACCOUNTS.admin, "GET", "/api/promo-codes?size=200"));
+  if (existing.some((p) => p.code === DEMO_PROMO)) {
+    console.log(`La démonstration est déjà en place (code ${DEMO_PROMO} présent) : rien à faire.`);
     console.log("Pour repartir de zéro : docker compose down, docker volume rm atlas-voyage_db-data, docker compose up -d --build, puis relancer ce script.");
     return;
   }
@@ -153,22 +153,17 @@ async function main() {
 
   console.log("— Agence et administration");
   const agent = (await login(ACCOUNTS.agent)).user;
-  const pack = await step(`Pack « ${PACK_TITLE} » créé par l'agence (−10 %)`, () => call(ACCOUNTS.agent, "POST", "/api/bundles", {
-    title: PACK_TITLE, description: "Vol Casablanca → Marrakech et journée dans le désert d'Agafay et les kasbahs, réservés en une fois.",
-    discountPercentage: 10, offerIds: [flightMarrakech.id, desert.id], createdById: agent.id,
-  }));
-  await step("Code promo ETE2027 (−15 %, valable 6 mois)", () => call(ACCOUNTS.admin, "POST", "/api/promo-codes", { code: "ETE2027", discountType: "PERCENTAGE", value: 15, expiryDate: day(180), active: true }));
+  await step(`Code promo ${DEMO_PROMO} (−15 %, valable 6 mois)`, () => call(ACCOUNTS.admin, "POST", "/api/promo-codes", { code: DEMO_PROMO, discountType: "PERCENTAGE", value: 15, expiryDate: day(180), active: true }));
 
   console.log("\n— Réservations des clients");
   const youssefStay = await step("Youssef : 2 nuits au Dar Echchaouen, payées par carte avec le code BIENVENUE10", () =>
     book(ACCOUNTS.youssef, [hotelItem(chaouen, "Chambre Bleue", day(20), day(22), 2)], { promo: "BIENVENUE10", phone: "+212662345671", notes: "Arrivée prévue vers 18 h." }));
-  await step("Inès : pack Marrakech vol + désert pour 2 adultes, payé par carte", async () => {
-    const flightDay = flightMarrakech.departureDateTime.slice(0, 10), excursionDeparture = departureAfter(desert, flightDay);
-    const criteria = { adults: 2, children: 0, participants: 2, travelers: 2, offers: {
-      [flightMarrakech.id]: { startDate: flightDay, trip: "oneway", cabinClass: flightMarrakech.cabinClass, adults: 2, children: 0, passengers: 2, travelers: 2,
-        passengerNames: ["Inès Martin", "Lucas Martin"], passengerDetails: [{ name: "Inès Martin", category: "ADULT", birthDate: "1991-04-12", documentNumber: "18AB34567" }, { name: "Lucas Martin", category: "ADULT", birthDate: "1989-09-03", documentNumber: "17CD98765" }] },
-      [desert.id]: { startDate: excursionDeparture, excursionDate: excursionDeparture.slice(0, 10), adults: 2, children: 0, participants: 2, travelers: 2 } } };
-    return book(ACCOUNTS.ines, [{ bundleId: pack.id, quantity: 2, travelCriteria: JSON.stringify(criteria) }], { phone: "+33612345678" });
+  const inesTrip = await step("Inès : vol Casablanca → Marrakech et journée désert pour 2 adultes (une seule réservation), payés par carte", () => {
+    const excursionDeparture = departureAfter(desert, flightMarrakech.departureDateTime.slice(0, 10));
+    return book(ACCOUNTS.ines, [flightItem(flightMarrakech, [
+      { name: "Inès Martin", category: "ADULT", birthDate: "1991-04-12", documentNumber: "18AB34567" },
+      { name: "Lucas Martin", category: "ADULT", birthDate: "1989-09-03", documentNumber: "17CD98765" }]),
+      excursionItem(desert, excursionDeparture, 2)], { phone: "+33612345678" });
   });
   await step("Sarah : vol Casablanca → Agadir pour 1 adulte et 1 enfant, payé par carte", () => book(ACCOUNTS.sarah, [flightItem(flightAgadir, [
     { name: "Sarah Benali", category: "ADULT", birthDate: "1990-06-21", documentNumber: "BK123456" },
@@ -210,7 +205,7 @@ async function main() {
     const done = list(await call(email, "GET", "/api/bookings?status=COMPLETED&size=50"));
     for (const b of done) {
       const detail = await call(email, "GET", `/api/bookings/${b.id}`);
-      const item = (detail.items || []).find((i) => i.offerId && !i.parentItemId);
+      const item = (detail.items || []).find((i) => i.offerId);
       if (!item || reviewed.has(item.offerId) || reviewIndex >= 8) continue;
       reviewed.add(item.offerId);
       const [rating, title, comment] = reviewTexts[reviewIndex++ % reviewTexts.length];
@@ -238,9 +233,9 @@ async function main() {
       await step("Nadia répond au client", () => call(ACCOUNTS.agent, "POST", `/api/tickets/${ticket.id}/messages`, { content: "Bonjour Youssef, aucun souci : la réception est ouverte jusqu'à 23 h. Bon voyage !", internalNote: false }));
     }
   }
-  await step("Inès ouvre un ticket sur son pack (en attente de prise en charge)", () => call(ACCOUNTS.ines, "POST", "/api/tickets", {
-    subject: "Transfert depuis l'aéroport de Marrakech", category: "OFFER", priority: "LOW",
-    message: "Bonjour, le pack comprend-il le transfert entre l'aéroport et notre hôtel ? Sinon, pouvez-vous nous en proposer un ?" }));
+  await step("Inès ouvre un ticket sur son voyage à Marrakech (en attente de prise en charge)", () => call(ACCOUNTS.ines, "POST", "/api/tickets", {
+    subject: "Transfert depuis l'aéroport de Marrakech", category: "BOOKING", priority: "LOW", bookingId: inesTrip?.id ?? null,
+    message: "Bonjour, notre réservation comprend-elle le transfert entre l'aéroport et notre hôtel ? Sinon, pouvez-vous nous en proposer un ?" }));
 
   // Paniers vides pour démarrer la présentation proprement
   for (const email of Object.values(ACCOUNTS).filter((e) => !e.endsWith("atlasvoyage.ma"))) await call(email, "DELETE", "/api/cart").catch(() => {});

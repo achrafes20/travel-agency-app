@@ -23,7 +23,7 @@
 | **`auth`** | 20 | 20 | 20 | Validé | À relire natif | À relire natif | Connexion, inscription, sécurité mot de passe |
 | **`client`** | 20 | 20 | 20 | Validé | À relire natif | À relire natif | Réservations, tickets support, profil, préférences |
 | **`supplier`** | 20 | 20 | 20 | Validé | À relire natif | À relire natif | Wizard d'offres, disponibilités, traductions d'offres |
-| **`agent`** | 8 | 8 | 8 | Validé | À relire natif | À relire natif | Bundles, validation réservations, clients |
+| **`agent`** | 8 | 8 | 8 | Validé | À relire natif | À relire natif | Validation réservations, clients |
 | **`admin`** | 15 | 15 | 15 | Validé | À relire natif | À relire natif | Modération offres/avis, audit log, paramètres système |
 | **`errors`** | 14 | 14 | 14 | Validé | À relire natif | À relire natif | Codes d'erreurs techniques et métier, HTTP 404/500 |
 | **`status`** | 20 | 20 | 20 | Validé | À relire natif | À relire natif | Libellés des statuts de réservation, paiement, avis |

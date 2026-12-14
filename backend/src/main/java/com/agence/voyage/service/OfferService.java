@@ -481,7 +481,7 @@ public class OfferService {
             }
         } catch (DataIntegrityViolationException ex) {
             throw new BusinessException(
-                    "Impossible de supprimer cette offre : elle est utilisée dans des paniers, bundles ou réservations. "
+                    "Impossible de supprimer cette offre : elle est utilisée dans des paniers ou réservations. "
                             + "Désactivez-la à la place.");
         }
     }

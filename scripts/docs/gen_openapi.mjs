@@ -11,7 +11,6 @@ const tagMapping = {
   UserController: { tag: 'Utilisateurs & RGPD', desc: 'Administration des comptes, archivage, export RGPD et droit à l\'oubli' },
   CityController: { tag: 'Villes & Géocodage', desc: 'Villes touristiques marocaines et coordonnées géographiques' },
   OfferController: { tag: 'Offres Touristiques', desc: 'Hébergements, vols, voitures, transferts et excursions' },
-  BundleController: { tag: 'Bundles & Forfaits', desc: 'Packs promotionnels et forfaits combinés par les agents' },
   CartController: { tag: 'Panier', desc: 'Gestion du panier d\'achats, articles et validation des dates' },
   PromoCodeController: { tag: 'Codes Promo', desc: 'Gestion des réductions promotionnelles' },
   BookingController: { tag: 'Réservations', desc: 'Conversion du panier en réservation, annulation et bons d\'échange (vouchers)' },
@@ -63,7 +62,7 @@ endpoints.forEach(ep => {
     (ep.controller === 'PaymentWebhookController') ||
     (ep.controller === 'FileController' && ep.verb === 'GET') ||
     (ep.controller === 'SettingController' && ep.methodName === 'getPublicSettings') ||
-    (ep.verb === 'GET' && ['OfferController', 'CityController', 'BundleController'].includes(ep.controller) && !p.includes('/moderation') && !p.includes('/translations')) ||
+    (ep.verb === 'GET' && ['OfferController', 'CityController'].includes(ep.controller) && !p.includes('/moderation') && !p.includes('/translations')) ||
     (ep.controller === 'ReviewController' && ep.verb === 'GET' && !p.includes('/moderation'))
   );
 

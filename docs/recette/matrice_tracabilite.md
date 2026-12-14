@@ -78,7 +78,7 @@ La présente matrice assure la traçabilité complète de chaque exigence foncti
 | :--- | :--- | :--- | :---: | :---: | :--- |
 | **REQ-AGE-01** | Tableau de bord Agent avec indicateurs d'encaissement, réservations récentes et paiements à venir. | `REC-AGE-01` | `✅ Réussi` | E2E Automatisé | `docs/recette/preuves/REC-AGE-01-dashboard.png` |
 | **REQ-AGE-02** | Guichet d'encaissement d'espèces avec émission de reçu numéroté immédiat. | `REC-AGE-02` | `✅ Réussi` | E2E Automatisé | `docs/recette/preuves/REC-AGE-02-encaissement.png` |
-| **REQ-AGE-03** | Composition et gestion des packages touristiques (Bundles) multi-offres. | `REC-AGE-03` | `✅ Réussi` | E2E Automatisé | `docs/recette/preuves/REC-AGE-03-bundles.png` |
+| **REQ-AGE-03** | Recherche d'un client et réservation au guichet en son nom. | `REC-AGE-03` | `✅ Réussi` | E2E Automatisé | `docs/recette/preuves/REC-AGE-03-clients.png` |
 | **REQ-AGE-04** | Consultation et assistance à la réservation au comptoir de l'agence. | `REC-AGE-04` | `✅ Réussi` | E2E Automatisé | `docs/recette/preuves/REC-AGE-04-reservations-agence.png` |
 | **REQ-AGE-05** | Prise en charge, escalade et résolution des tickets de support client. | `REC-AGE-05` | `✅ Réussi` | E2E Automatisé | `docs/recette/preuves/REC-AGE-05-tickets-agent.png` |
 

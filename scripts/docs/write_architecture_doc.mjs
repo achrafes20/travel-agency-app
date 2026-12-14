@@ -57,7 +57,7 @@ flowchart TB
     Guest -->|Consulte le catalogue et remplit son panier| App
     ClientUser -->|Réserve, paie, consulte ses billets et avis| App
     SupplierUser -->|Publie ses offres, disponibilités et répond aux avis| App
-    AgentUser -->|Compose des bundles et encaisse les espèces| App
+    AgentUser -->|Réserve au guichet pour les clients et encaisse les espèces| App
     AdminUser -->|Modère les offres, administre les comptes et audite| App
 
     App -->|Recherche de coordonnées GPS| OpenMeteo

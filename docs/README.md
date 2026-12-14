@@ -91,7 +91,7 @@ flowchart TD
   - [`invite.md`](manuel/invite.md) : Visiteur non connecté (catalogue, consultation d'une offre, devise, connexion et création de compte).
   - [`client.md`](manuel/client.md) : Voyageur client (réservation, paiement, suivi, avis, tickets, favoris, profil).
   - [`fournisseur.md`](manuel/fournisseur.md) : Prestataire partenaire (création d'offres en 4 étapes par spécialité, calendrier de capacité).
-  - [`agent.md`](manuel/agent.md) : Agent d'agence (gestion des bundles, encaissement espèces, traitement des tickets).
+  - [`agent.md`](manuel/agent.md) : Agent d'agence (clients et guichet, encaissement espèces, traitement des tickets).
   - [`admin.md`](manuel/admin.md) : Administrateur système (utilisateurs, modération des offres et avis, paramètres, audit, KPIs).
 
 ### 2.7 Documentation Transverse Spécialisée

@@ -31,7 +31,7 @@ L'objectif de la **Phase 14** est de transformer la plateforme en une applicatio
 | **Pages Légales** | `cgu.html`, `confidentialite.html` | ~60 | Conditions d'utilisation, politique CNDP / RGPD |
 | **Espace Client** | `client/index.html`, `client/js/app.js` | ~90 | Réservations, tickets, favoris, historique paiements, profil |
 | **Espace Fournisseur** | `supplier/index.html`, `supplier/js/app.js` | ~110 | Wizard 4 étapes d'offres, disponibilités, statistiques, réservations reçues |
-| **Espace Agent** | `agent/index.html`, `agent/js/app.js` | ~80 | Bundles, gestion des réservations, validation |
+| **Espace Agent** | `agent/index.html`, `agent/js/app.js` | ~80 | Clients et guichet, gestion des réservations, validation |
 | **Espace Admin** | `admin/index.html`, `admin/js/app.js` | ~130 | Gestion utilisateurs, villes, modération offres/avis, audit log, paramètres système |
 | **Composants transverses** | `toast.js`, `modal.js`, `states.js`, `reviews.js`, `format.js` | ~75 | Messages d'état, boutons d'action modales, badges de statut, notations |
 | **Total Estimé Frontend** | — | **~870 chaînes** | — |

@@ -12,7 +12,7 @@ import java.util.List;
 
 public interface BookingItemRepository extends JpaRepository<BookingItem, Long> {
 
-    @EntityGraph(attributePaths = {"offer", "bundle", "supplier", "parentItem"})
+    @EntityGraph(attributePaths = {"offer", "supplier"})
     List<BookingItem> findByBookingIdIn(Collection<Long> ids);
 
     @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)

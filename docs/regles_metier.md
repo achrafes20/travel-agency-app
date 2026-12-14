@@ -24,7 +24,6 @@ Atlas Voyage gère 4 rôles d'utilisateurs distincts. L'accès est contrôlé pa
 | Rembourser un paiement | ❌ | ❌ | ❌ | ❌ | ✅ | `PaymentController.refund()` |
 | Créer / Modifier ses offres | ❌ | ❌ | ✅ (propriétaire) | ❌ | ✅ | `OfferController.create()`, `update()` |
 | Modérer une offre (activer/suspendre) | ❌ | ❌ | ❌ | ❌ | ✅ | `OfferController.moderate()` |
-| Créer / Modifier des Bundles | ❌ | ❌ | ❌ | ✅ | ✅ | `BundleController` |
 | Déposer un avis certifié | ❌ | ✅ (après séjour) | ❌ | ❌ | ❌ | `ReviewController.create()` |
 | Répondre à un avis client | ❌ | ❌ | ✅ (offre propre) | ❌ | ✅ | `ReviewController.reply()` |
 | Modérer les avis clients | ❌ | ❌ | ❌ | ❌ | ✅ | `ReviewController.moderate()` |
@@ -88,7 +87,7 @@ Atlas Voyage gère 4 rôles d'utilisateurs distincts. L'accès est contrôlé pa
 
 ---
 
-## 3. Panier, Codes Promotionnels & Bundles
+## 3. Panier & Codes Promotionnels
 
 ### 3.1 Panier d'Achats (`Cart.java` & `CartItem.java`)
 - **Panier réservé aux clients :** Il n'existe pas de panier invité. L'API `/api/cart/**` n'est accessible qu'au rôle `CLIENT` (*Source : `SecurityConfig`*), et le lien « Panier » n'est affiché qu'aux clients connectés. Un invité qui clique sur « Ajouter au panier » ou « Réserver maintenant » est envoyé vers `connexion.html?redirect=…` ; après connexion ou inscription, il est ramené sur la même offre, avec les dates et le nombre de voyageurs saisis (paramètres `start`, `end`, `travelers`). Les rôles `SUPPLIER`, `AGENT` et `ADMIN` reçoivent un message d'information. Le paramètre `redirect` n'accepte qu'un nom de page du site (`^[\w-]+\.html(\?…)?$`), jamais une URL externe (*Source : `frontend/js/pages/connexion.page.js`*).
@@ -103,16 +102,6 @@ Atlas Voyage gère 4 rôles d'utilisateurs distincts. L'accès est contrôlé pa
   - Nombre maximum d'utilisations : `usageCount < maxUsages`.
   - Unicité : Un seul code promo applicable par panier (*Source : `CartService.applyPromo()`*).
 - **Arrondis :** Calcul en mode `BigDecimal.ROUND_HALF_UP` à 2 décimales. La réduction ne peut jamais excéder le sous-total.
-
-### 3.3 Packs & Bundles (`Bundle.java`)
-- Créés par les agents d'agence pour composer des offres combinées à date fixe (vols et excursions uniquement).
-- Applique une remise globale sur le total combiné. La remise est **financée par Atlas Voyage** (colonne `bookings.pack_discount`) : les lignes des fournisseurs restent au plein tarif.
-- **Disponibilité live au moment de la lecture** : `BundleResponse.from()` calcule `buyable` (booléen) et `unavailableReason` (texte court) à partir de l'état réel des composantes. Le pack n'est réservable que si :
-  - le pack lui-même est actif (`bundle.active`) — sinon « Pack retiré de la vente par l'administration » ;
-  - **toutes** les prestations composantes sont actives — sinon « Prestation désactivée : *titre* » ;
-  - il reste au moins une place sur la composante la plus contrainte — sinon « Plus de place sur *titre* ».
-- **Pré-contrôle à la réservation** (*Source : `BookingService.create()`, branche bundle*) : avant l'allocation, la liste des prestations est parcourue. Si l'une est inactive au moment du paiement (vol retiré, offre modérée), la création est refusée avec `OFFER_INACTIVE` et le nom précis de la prestation fautive.
-- **Cascade des horaires** : un changement d'horaire de vol embarqué dans un pack lève `scheduleChangedAt` sur la réservation de pack (par la jointure `bi.offer.id` de `BookingRepository.findActiveByOffer`). L'annulation d'un départ d'excursion par le prestataire annule aussi les réservations de pack qui occupaient ce départ (via `allocations.bookingIdsOn(periodId)`).
 
 ---
 

@@ -3,12 +3,12 @@
 ## 1. Présentation du projet
 
 ### 1.1 Contexte
-Projet scolaire réalisé en binôme (2 personnes) consistant à développer une plateforme web pour une agence de voyage. La plateforme permet la réservation en ligne de prestations touristiques individuelles ou groupées (bundles), avec un focus sur le marché marocain tout en offrant des destinations internationales.
+Projet scolaire réalisé en binôme (2 personnes) consistant à développer une plateforme web pour une agence de voyage. La plateforme permet la réservation en ligne de prestations touristiques (une ou plusieurs prestations par réservation), avec un focus sur le marché marocain tout en offrant des destinations internationales.
 
 ### 1.2 Objectifs
 - Fournir aux clients une plateforme intuitive pour rechercher et réserver des offres de voyage.
 - Permettre aux fournisseurs (hôtels, compagnies, prestataires) de gérer leurs propres offres et inventaires.
-- Donner aux agents de l'agence les outils pour composer des bundles et gérer le service client.
+- Donner aux agents de l'agence les outils pour réserver au guichet pour les clients et gérer le service client.
 - Offrir à l'administration un contrôle global sur la plateforme.
 
 ### 1.3 Équipe
@@ -27,7 +27,7 @@ La plateforme propose 5 catégories d'offres :
 - **Taxis aéroport** (transferts)
 - **Excursions guidées** (day trips avec transport + guide, ex : Chefchaouen → Tanger)
 
-Chaque type d'offre peut être réservé **individuellement** ou intégré à un **bundle** (package composé par un agent).
+Chaque type d'offre se réserve **individuellement** ; un client peut regrouper plusieurs prestations dans un même panier et les réserver en une seule fois.
 
 ### 2.2 Portée géographique
 - **Destination principale : Le Maroc** (Chefchaouen, Tanger, Marrakech, Casablanca, etc.).
@@ -59,7 +59,7 @@ La plateforme gère **4 rôles** distincts :
 - Consulte les réservations effectuées sur ses offres.
 
 ### 3.3 Agent
-- Compose des **bundles** à partir des offres des fournisseurs (avec calcul dynamique des prix/stocks).
+- Réserve **au guichet** au nom d'un client (paiement sur place).
 - Gère les réservations : validation manuelle si nécessaire, annulations, remboursements.
 - Assure le support client (traitement des demandes).
 - Marque les paiements « pay-on-arrival » comme effectués.
@@ -76,14 +76,13 @@ La plateforme gère **4 rôles** distincts :
 
 1. **Authentification & gestion des utilisateurs** — inscription, connexion, gestion de profil, contrôle d'accès basé sur les rôles.
 2. **Catalogue d'offres** — affichage avec **pagination**, tri, et gestion des 5 types d'offres.
-3. **Bundles** — création et gestion par les agents.
-4. **Recherche & filtres** — par ville, dates, prix, type d'offre.
-5. **Panier & Réductions** — ajout d'offres avant paiement et application de **codes promo**.
-6. **Réservation** — workflow complet avec gestion du cycle de vie.
-7. **Paiement** — paiement simulé (formulaire fake) et paiement à l'arrivée.
-8. **Notifications** — alertes in-app (icône cloche) et **envois d'emails automatiques** (confirmation, annulation).
-9. **Dashboards** — un tableau de bord par rôle (Client, Supplier, Agent, Admin).
-10. **Carte géographique** — affichage de la localisation des offres via Leaflet (Vanilla JS).
+3. **Recherche & filtres** — par ville, dates, prix, type d'offre.
+4. **Panier & Réductions** — ajout d'offres avant paiement et application de **codes promo**.
+5. **Réservation** — workflow complet avec gestion du cycle de vie.
+6. **Paiement** — paiement simulé (formulaire fake) et paiement à l'arrivée.
+7. **Notifications** — alertes in-app (icône cloche) et **envois d'emails automatiques** (confirmation, annulation).
+8. **Dashboards** — un tableau de bord par rôle (Client, Supplier, Agent, Admin).
+9. **Carte géographique** — affichage de la localisation des offres via Leaflet (Vanilla JS).
 
 ---
 
@@ -100,21 +99,16 @@ La plateforme gère **4 rôles** distincts :
 - À la finalisation : si tous les articles du panier autorisent le pay-on-arrival, le client a le choix. Sinon, paiement simulé obligatoire.
 - Le **paiement à l'arrivée** est marqué comme effectué par un agent.
 
-### 5.3 Les Bundles
-- Toujours en **pay-now** (paiement simulé obligatoire).
-- **Prix :** L'agent peut appliquer une réduction globale au bundle par rapport à la somme des offres individuelles.
-- **Stock :** Le stock d'un bundle est calculé dynamiquement en fonction du stock le plus bas parmi ses offres.
-
-### 5.4 Codes Promo et Réductions
+### 5.3 Codes Promo et Réductions
 - Un code promo peut offrir une réduction en pourcentage (ex: -10%) ou une valeur fixe.
 - Il est validé au niveau du panier et s'applique sur le montant total.
 - Il possède une date d'expiration et peut être désactivé par l'Admin.
 
-### 5.5 Cycle de vie d'une réservation
+### 5.4 Cycle de vie d'une réservation
 États : `PENDING`, `CONFIRMED`, `COMPLETED`, `CANCELLED`.
 Transitions gérées automatiquement ou manuellement (par l'agent ou le client jusqu'à 48h avant).
 
-### 5.6 Publication et médias
+### 5.5 Publication et médias
 - Les offres des fournisseurs sont **publiées immédiatement**.
 - **Images :** Les images des offres sont stockées localement sur le système de fichiers du serveur (dossier dédié) et leurs chemins sont enregistrés en BDD.
 
@@ -125,8 +119,7 @@ Transitions gérées automatiquement ou manuellement (par l'agent ou le client j
 - **`User`** — avec un champ `role` (CLIENT, SUPPLIER, AGENT, ADMIN).
 - **`Offer`** — classe parent abstraite (héritage `SINGLE_TABLE`). Champs : `id`, `title`, `description`, `basePrice`, `stock`, `images` (chemins), etc.
   - Sous-classes : `Flight`, `Hotel`, `Car`, `TaxiTransfer`, `Excursion`.
-- **`Bundle`** — contient plusieurs `Offer`.
-- **`Booking`** — lien entre un `Client` et des Offres/Bundles.
+- **`Booking`** — lien entre un `Client` et une ou plusieurs offres (lignes `BookingItem`).
 - **`Cart` / `CartItem`** — panier du client.
 - **`PromoCode`** — entité pour les réductions (`code`, `discountType`, `value`, `expiryDate`).
 - **`Payment`** — lié à une `Booking`.
@@ -172,7 +165,7 @@ Transitions gérées automatiquement ou manuellement (par l'agent ou le client j
 **Personne 2 — Catalogue & modules staff-facing :**
 - Catalogue HTML/JS (avec **pagination**) et carte Leaflet.
 - Module Supplier (CRUD offres, inventaire).
-- Module Agent (Bundles).
+- Module Agent (guichet, clients).
 - Module Admin (Users, Villes, **CRUD des Codes Promo**).
 
 ### Phase 5 — Intégration & finalisation *(les deux)*
@@ -208,7 +201,7 @@ Transitions gérées automatiquement ou manuellement (par l'agent ou le client j
 - **Toutes les entités JPA du modèle de données (§6) sont créées**, avec un repository Spring Data pour chacune :
   - `User` (rôles CLIENT/SUPPLIER/AGENT/ADMIN)
   - `Offer` (classe abstraite, héritage `SINGLE_TABLE`) + sous-classes `Flight`, `Hotel`, `Car`, `TaxiTransfer`, `Excursion`
-  - `Bundle`, `Cart` / `CartItem`, `PromoCode`, `Booking`, `Payment`, `Notification`, `City`
+  - `Cart` / `CartItem`, `PromoCode`, `Booking`, `Payment`, `Notification`, `City`
 - **Script SQL** généré (dump du schéma via `mysqldump`) et conservé hors du dépôt Git (stocké séparément par l'équipe). La création/mise à jour des tables en local se fait uniquement via Hibernate (`spring.jpa.hibernate.ddl-auto=update`) à partir des entités JPA — pas de script `schema.sql` dans `backend/src/main/resources/`.
 - Premier bout-en-bout validé : entité `User` → repository → contrôleur REST (`GET /api/users`) → CORS → `fetch()` frontend → tableau affiché dans l'onglet « Utilisateurs » de l'espace agent, avec 4 comptes de test (un par rôle) insérés via un `CommandLineRunner`.
 - Endpoint de vérification `GET /api/status`. Page d’accueil : `frontend/accueil.html` (plus de page `index.html` séparée).
@@ -243,15 +236,8 @@ Transitions gérées automatiquement ou manuellement (par l'agent ou le client j
 - ✅ Le fournisseur est l'utilisateur connecté (jeton JWT) : il ne peut modifier, supprimer ni rattacher d'offre qu'à son propre compte (`403` sinon).
 - ⚠️ Limites connues : les images sont saisies par URL (pas d'upload) ; le stock réservé / disponible n'existe pas encore (réservations non implémentées).
 
-### Module Agent — Gestion des bundles
-✅ **Terminé** (page `agent/index.html?page=bundles`), branché sur l'API :
-- ✅ API REST `/api/bundles` : liste (filtre agent), détail, création, modification, suppression — voir `architecture.md`, « Module Bundles ».
-- ✅ Prix final et stock dynamique (stock le plus bas des offres, §5.3) sont calculés par l'API.
-- ✅ Couche métier `BundleService` : 2 offres minimum, remise 0–100 %, créateur de rôle `AGENT`.
-- ✅ Test unitaire `BundleServiceTest` (prix et stock dynamiques, validations, modification, filtre agent, suppression).
-- ✅ Interface : liste (recherche), éditeur en 3 sections avec sélecteur d'offres, récapitulatif en temps réel (somme, remise, prix final, stock dynamique) et suppression avec confirmation.
-- ✅ L'agent est l'utilisateur connecté (jeton JWT) : il ne peut modifier ni supprimer que ses propres bundles (`403` sinon).
-- ⚠️ Limites connues : remise en pourcentage uniquement ; pas encore de réservation de bundle (panier / réservations non implémentés) ; le tableau de bord, les réservations, paiements et tickets de l'espace agent restent en données démo.
+### Module Agent — Packs (bundles)
+🗑️ **Retiré** : le module packs (création par l'agent, vente sur le site, modération admin) a été supprimé du périmètre. Les réservations de pack passées sont conservées comme réservations multi-prestations (migration `V26__remove_bundles.sql`).
 
 ### Catalogue de l'espace client
 ✅ **Terminé** (`client/index.html?page=catalogue`, fiche : `?page=offre&id=…`), branché sur l'API :
@@ -259,31 +245,31 @@ Transitions gérées automatiquement ou manuellement (par l'agent ou le client j
 - ✅ Interface : liste de cartes avec vraie photo, ville, prix et unité selon le type ; filtres latéraux avec compteurs réels ; pastilles de filtres actifs supprimables ; menu des catégories de l'en-tête ; états « chargement », « aucun résultat » et « erreur ».
 - ✅ **Fiche d'une offre** : galerie de photos, description, détails propres à chaque type (étoiles, vol, véhicule, durée…), fournisseur, disponibilité et paiement à l'arrivée ; rechargement direct par l'URL et message si l'offre n'existe pas.
 - ✅ Test unitaire `OfferSearchTest` (offres inactives ou épuisées masquées, filtres, tris, pagination, compteurs par type).
-- ✅ **Données de démonstration** : `scripts/seed_demo_data.py` crée villes, comptes, 26 offres (les 5 types, avec photos adaptées au type), 7 bundles, 5 codes promo et un panier prérempli (Lina) en passant par l'API ; relançable sans doublon (voir `README.md`).
-- ⚠️ Limites connues : pas de carte Leaflet ; les bundles n'apparaissent pas encore dans le catalogue ; le filtrage serveur reste adapté au volume actuel.
+- ✅ **Données de démonstration** : `scripts/seed_demo_data.py` crée villes, comptes, 26 offres (les 5 types, avec photos adaptées au type), 5 codes promo et un panier prérempli (Lina) en passant par l'API ; relançable sans doublon (voir `README.md`).
+- ⚠️ Limites connues : pas de carte Leaflet ; le filtrage serveur reste adapté au volume actuel.
 
 ### Panier et codes promo
 ✅ **Terminé** (client : `client/index.html?page=panier` ; admin : `admin/index.html?page=promos`), branchés sur l'API :
 - ✅ API REST `/api/cart` (7 endpoints) et `/api/promo-codes` (CRUD, 5 endpoints) — voir `api_endpoints.md` §6 et §7 et `architecture.md`, « Module Panier et codes promo ».
-- ✅ Couche métier `CartService` et `PromoCodeService` : une ligne par offre ou bundle (fusion des ajouts), contrôle « active + en stock » à l'ajout **sans réserver le stock** (§5.1), totaux recalculés à chaque lecture, `payOnArrivalAllowed` (§5.2 : tous les articles l'acceptent, jamais pour un bundle), code promo en pourcentage ou montant fixe plafonné au sous-total (§5.4), code retiré du panier avec un avertissement s'il devient expiré ou désactivé.
+- ✅ Couche métier `CartService` et `PromoCodeService` : une ligne par offre (fusion des ajouts), contrôle « active + en stock » à l'ajout **sans réserver le stock** (§5.1), totaux recalculés à chaque lecture, `payOnArrivalAllowed` (§5.2 : tous les articles l'acceptent), code promo en pourcentage ou montant fixe plafonné au sous-total (§5.3), code retiré du panier avec un avertissement s'il devient expiré ou désactivé.
 - ✅ Admin : codes enregistrés en majuscules, uniques sans tenir compte de la casse, pourcentage ≤ 100, date d'expiration non passée (jour d'expiration inclus), activation / désactivation ; suppression refusée (`400`) si une réservation l'a utilisé, sinon le code est retiré des paniers.
 - ✅ Accès : `/api/cart/**` réservé au rôle `CLIENT` (le panier est celui du jeton), `/api/promo-codes/**` au rôle `ADMIN`.
 - ✅ Tests : `CartServiceTest` (16), `PromoCodeServiceTest` (7), 2 tests de droits dans `SecurityRulesTest` (total : 67 tests) ; dossier Postman « 05 - Panier et codes promo » (46 requêtes, 65 vérifications).
 - ✅ Interface client : bouton « Ajouter au panier » actif sur la fiche d'une offre (sélecteur de quantité), page panier (quantités, suppression, panier vidé, champ code promo avec les erreurs de l'API, récapitulatif), pastille du nombre d'articles dans l'en-tête, le menu latéral et le dashboard.
-- ✅ Interface admin : tableau des codes (recherche, filtres statut / type, interrupteur actif), création / modification en fenêtre modale, suppression avec confirmation. Les colonnes « Montant minimum » et « Utilisations » de la maquette ont été retirées : le cahier des charges (§5.4) ne les prévoit pas.
+- ✅ Interface admin : tableau des codes (recherche, filtres statut / type, interrupteur actif), création / modification en fenêtre modale, suppression avec confirmation. Les colonnes « Montant minimum » et « Utilisations » de la maquette ont été retirées : le cahier des charges (§5.3) ne les prévoit pas.
 - ✅ Données de démonstration : `scripts/seed_demo_data.py` crée `BIENVENUE10` (−10 %), `AUTOMNE25` (−25 %), `RIAD200` (−200 MAD), `VIP50` (désactivé) et `ETE2026` (expiré par `scripts/demo_expire_promo.sql`).
 - ⚠️ Limites connues : « Passer au paiement » est désactivé tant que les réservations n'existent pas (le stock sera revérifié à ce moment-là) ; la page `checkout` et la confirmation restent en données démo ; l'API refuse de créer un code déjà expiré (pour tester ce cas, modifier `expiry_date` en base) ; le panier **public** (`panier.html`, `offre.html`, `js/app.js`) garde son propre panier de démonstration en `localStorage`, séparé du panier de l'API *(ce panier invité a été supprimé le 9 novembre 2026)* ; le tableau de bord admin affiche encore des codes promo fictifs ; les bundles ne peuvent pas encore être ajoutés depuis l'interface (ils ne sont pas dans le catalogue), seulement par l'API.
 
 ### Séance 3 & 4 — Modèle de données (JPA/Hibernate), CRUD et API REST
 ✅ **Terminée.**
-- ✅ **Entités JPA et mappings** : 15 entités et 6 énumérations, avec `@ManyToOne`, `@OneToMany`, `@OneToOne`, `@ManyToMany` (`bundle_offers`) et héritage `SINGLE_TABLE` pour les offres — voir `architecture.md`, §3.
+- ✅ **Entités JPA et mappings** : 15 entités et 6 énumérations, avec `@ManyToOne`, `@OneToMany`, `@OneToOne`, et héritage `SINGLE_TABLE` pour les offres — voir `architecture.md`, §3.
 - ✅ **Base MySQL fonctionnelle** : tables générées par Hibernate (`ddl-auto=update`), persistance vérifiée.
-- ✅ **CRUD complet (Repository, Service, Controller) pour 4 entités** : `User`, `City`, `Offer` (5 sous-types) et `Bundle`.
+- ✅ **CRUD complet (Repository, Service, Controller) pour 4 entités** : `User`, `City`, `Offer` (5 sous-types) et `PromoCode`.
 - ✅ **Liste des endpoints** : [`api_endpoints.md`](api_endpoints.md) — 39 endpoints (dont panier et codes promo ajoutés ensuite), champs, règles, droits d'accès et codes de retour.
-- ✅ **Tests Postman** : `docs/postman/` — collection de 101 requêtes et 169 vérifications (utilisateurs, offres, bundles, authentification et droits, panier et codes promo) ; chaque dossier est autonome (il se connecte lui-même avec les comptes de test) et nettoie ses données.
-- ✅ **Interfaces CRUD** : Admin (utilisateurs), Fournisseur (offres, stock et villes automatiques), Agent (bundles).
+- ✅ **Tests Postman** : `docs/postman/` — collection de 101 requêtes et 169 vérifications (utilisateurs, offres, authentification et droits, panier et codes promo) ; chaque dossier est autonome (il se connecte lui-même avec les comptes de test) et nettoie ses données.
+- ✅ **Interfaces CRUD** : Admin (utilisateurs), Fournisseur (offres, stock et villes automatiques), Agent (clients et guichet).
 - ✅ **Harmonisation de l'interface** : menus latéraux repliables dans les quatre espaces ; retrait des mentions « Version 2 », des liens « Voir le site public » et des cartes « Besoin d'aide » des menus.
-- ✅ **Tests automatisés** : 42 tests à l'époque, 67 depuis le panier (`CityServiceTest`, `UserServiceTest`, `OfferServiceTest`, `OfferSearchTest`, `BundleServiceTest`, `AuthServiceTest`, `SecurityRulesTest` pour les règles d'accès par route, et `SchemaCreationTest` pour la création du schéma).
+- ✅ **Tests automatisés** : 42 tests à l'époque, 67 depuis le panier (`CityServiceTest`, `UserServiceTest`, `OfferServiceTest`, `OfferSearchTest`, `AuthServiceTest`, `SecurityRulesTest` pour les règles d'accès par route, et `SchemaCreationTest` pour la création du schéma).
 - ✅ Suppression d'une ville refusée (`400`) si des offres l'utilisent.
 - ✅ **Diagramme de classes** : `docs/diagrammes/diagramme-classes-complet-atlas-voyage.png`.
 
@@ -293,17 +279,17 @@ Transitions gérées automatiquement ou manuellement (par l'agent ou le client j
 - ✅ **Authentification complète (Spring Security + JWT)**, sans session serveur :
   - API `/api/auth` : `register` (inscription publique, rôle toujours `CLIENT`), `login` (jeton JWT valable 24 h) et `me` ; mot de passe haché en BCrypt, même message d'erreur pour un email inconnu et un mauvais mot de passe.
   - Compte archivé refusé à la connexion ; son jeton est aussi rejeté immédiatement (l'utilisateur est rechargé en base à chaque requête).
-  - **Contrôle d'accès par rôle** (`SecurityConfig`) : `/api/users` et écriture sur `/api/cities` = `ADMIN` ; écriture sur `/api/offers` = `SUPPLIER` ; écriture sur `/api/bundles` = `AGENT` ; lecture du catalogue (offres, villes, bundles) publique. `401` sans jeton valide, `403` si le rôle ne convient pas.
-  - **Propriété des ressources** : le fournisseur d'une offre et le créateur d'un bundle sont pris dans le jeton ; modifier ou supprimer la ressource d'un autre utilisateur renvoie `403`.
-  - Tests : `AuthServiceTest` (connexion, inscription, jeton falsifié, compte archivé), `SecurityRulesTest` (règles par route avec MockMvc), tests de propriété dans `OfferServiceTest` / `BundleServiceTest`, et dossier Postman « 04 - Authentification et droits ».
+  - **Contrôle d'accès par rôle** (`SecurityConfig`) : `/api/users` et écriture sur `/api/cities` = `ADMIN` ; écriture sur `/api/offers` = `SUPPLIER` ; lecture du catalogue (offres, villes) publique. `401` sans jeton valide, `403` si le rôle ne convient pas.
+  - **Propriété des ressources** : le fournisseur d'une offre est pris dans le jeton ; modifier ou supprimer la ressource d'un autre utilisateur renvoie `403`.
+  - Tests : `AuthServiceTest` (connexion, inscription, jeton falsifié, compte archivé), `SecurityRulesTest` (règles par route avec MockMvc), tests de propriété dans `OfferServiceTest`, et dossier Postman « 04 - Authentification et droits ».
   - **Frontend** : écran unique `connexion.html` (connexion + création de compte client) qui remplace les anciens écrans de connexion fictifs ; `js/core/auth.js` (session, garde par rôle) ; chaque espace (admin, fournisseur, agent, client) redirige vers la connexion sans session ou avec un autre rôle, et propose une déconnexion ; l'en-tête public affiche « Se connecter » ou l'espace du rôle.
   - Les espaces Fournisseur et Agent n'utilisent plus « le premier compte actif du rôle » : ils agissent avec le compte connecté.
 - ⚠️ Limites connues : pas de renouvellement ni de révocation de jeton avant expiration (déconnexion côté navigateur uniquement) ; « Mot de passe oublié » et changement de mot de passe par l'utilisateur ne sont pas implémentés ; la clé `jwt.secret` est une valeur de développement dans `application.properties`.
 
 ### Phase 4 — Développement des modules
-⚠️ **Partiellement commencée** : les modules Admin **Villes** (Séance 2), **Utilisateurs** et **Codes promo**, le module Fournisseur **Offres**, le module Agent **Bundles**, le **catalogue de l'espace client** et le **panier** (voir ci-dessus) sont terminés. Restent à faire :
+⚠️ **Partiellement commencée** : les modules Admin **Villes** (Séance 2), **Utilisateurs** et **Codes promo**, le module Fournisseur **Offres**, le **catalogue de l'espace client** et le **panier** (voir ci-dessus) sont terminés. Restent à faire :
 - **Modules transactionnels** (Personne 1) : workflow réservation/paiement, notifications in-app et envoi d'emails (SMTP), dashboard client. *(Panier + codes promo : terminés.)* Les entités `Booking`, `Payment` et `Notification` existent, mais aucune logique métier ni endpoint n'a été écrit.
-- **Catalogue & modules staff** (Personne 2) : catalogue **public** (`accueil.html`, `catalogue.html`, `offre.html`, encore en données statiques dans `js/app.js`) à brancher sur la même API, carte Leaflet, bundles dans le catalogue. *(Modules Admin **Villes**, **Utilisateurs** et **Codes promo** : terminés.)*
+- **Catalogue & modules staff** (Personne 2) : catalogue **public** (`accueil.html`, `catalogue.html`, `offre.html`, encore en données statiques dans `js/app.js`) à brancher sur la même API, carte Leaflet. *(Modules Admin **Villes**, **Utilisateurs** et **Codes promo** : terminés.)*
 
 ### Phase 5 — Intégration & finalisation
 ❌ **Non commencée** — bloquée tant que la Phase 4 n'est pas avancée.

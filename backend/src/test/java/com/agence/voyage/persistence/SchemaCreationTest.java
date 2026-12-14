@@ -24,8 +24,6 @@ class SchemaCreationTest {
 
     private static final Set<String> EXPECTED_TABLES = Set.of(
             "BOOKINGS",
-            "BUNDLE_OFFERS",
-            "BUNDLES",
             "CART_ITEMS",
             "CARTS",
             "CITIES",

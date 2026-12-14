@@ -12,7 +12,7 @@ Tous les comptes ci-dessous sont injectés de manière reproductible et idempote
 | :--- | :--- | :--- | :--- | :--- |
 | **Administrateur** | `omar.tazi@atlasvoyage.ma` | `password123` | **Omar Tazi** | Direction des Opérations Atlas Voyage — Droits totaux de supervision, modération et audit. |
 | **Fournisseur** | `karim.idrissi@atlasvoyage.ma` | `password123` | **Karim Idrissi** | Gérant « Atlas Hospitality Group » (Riads & Hôtels à Marrakech et Fès). |
-| **Agent de Voyage** | `nadia.elfassi@atlasvoyage.ma` | `password123` | **Nadia El Fassi** | Conseillère Comptoir — Agence Centrale Casablanca (Encaissements espèces, bundles). |
+| **Agent de Voyage** | `nadia.elfassi@atlasvoyage.ma` | `password123` | **Nadia El Fassi** | Conseillère Comptoir — Agence Centrale Casablanca (Encaissements espèces, guichet). |
 | **Client Voyageur** | `sarah.benali@example.com` | `password123` | **Sarah Benali** | Voyageuse enregistrée (Historique de réservations actives, favoris enregistrés). |
 
 > [!NOTE]

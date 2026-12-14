@@ -23,7 +23,7 @@ class PaginationContractTest {
     @Autowired ObjectMapper mapper;
     @Autowired UserRepository users;
     @Test void allListRoutesSupportBothContracts() throws Exception {
-        for (String path : new String[]{"/api/users","/api/cities","/api/offers","/api/bundles","/api/promo-codes"}) {
+        for (String path : new String[]{"/api/users","/api/cities","/api/offers","/api/promo-codes"}) {
             var raw = mvc.perform(get(path).with(user("admin").roles("ADMIN"))).andReturn();
             assertEquals(200, raw.getResponse().getStatus());
             assertTrue(mapper.readTree(raw.getResponse().getContentAsString()).isArray());

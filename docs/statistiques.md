@@ -9,7 +9,7 @@ Les pages Réservations conservent leurs listes complètes et leurs actions.
 
 | GET | Accès | Résultat |
 |---|---|---|
-| /api/stats/admin | ADMIN | Utilisateurs, réservations, CA, tops, promos, alertes, `packs` (remises packs offertes et nombre de réservations de pack, confirmées ou terminées) |
+| /api/stats/admin | ADMIN | Utilisateurs, réservations, CA, tops, promos, alertes |
 | /api/stats/supplier | SUPPLIER | Offres et lignes du sujet JWT uniquement |
 | /api/stats/agent | AGENT ou ADMIN | Réservations et encaissements opérationnels |
 | /api/stats/client | CLIENT | Voyages, dépenses et notifications personnels |
@@ -90,7 +90,7 @@ graphique, cartes et listes conservées. Tickets : `available:false`, zéro,
 liste vide et **Bientôt disponible** car aucune entité Ticket n'existe (ce panneau n'est plus affiché depuis le 10 novembre 2026, voir ci-dessous).
 Notifications : `available:true`, vraies données du module Phase 4.
 
-Tableau de bord **administrateur** (1er décembre 2026) : une carte supplémentaire « Chiffre d'affaires plateforme » s'affiche entre « Panier moyen confirmé » et « Remises packs offertes » dès que `revenue.commissionRevenue` est renseigné ; son sous-titre rappelle le taux courant (« Commission de N % sur chaque réservation · configurable dans Paramètres »). Le graphique du CA et les autres panneaux restent masqués comme dans la version allégée du 10 novembre 2026.
+Tableau de bord **administrateur** (1er décembre 2026) : une carte supplémentaire « Chiffre d'affaires plateforme » s'affiche après « Panier moyen confirmé » dès que `revenue.commissionRevenue` est renseigné ; son sous-titre rappelle le taux courant (« Commission de N % sur chaque réservation · configurable dans Paramètres »). Le graphique du CA et les autres panneaux restent masqués comme dans la version allégée du 10 novembre 2026.
 
 Tableau de bord **client** (9 novembre 2026) : l'écran n'affiche que les quatre cartes
 d'indicateurs et la liste « Mes dernières réservations » en pleine largeur. La ligne

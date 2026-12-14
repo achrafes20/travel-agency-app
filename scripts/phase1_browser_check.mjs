@@ -21,7 +21,7 @@ try {
     ["voitures@atlasvoyage.ma", "supplier", ["offers","new-offer"]],
     ["transferts@atlasvoyage.ma", "supplier", ["offers","new-offer"]],
     ["excursions@atlasvoyage.ma", "supplier", ["offers","new-offer"]],
-    ["nadia.elfassi@atlasvoyage.ma", "agent", ["bundles"]],
+    ["nadia.elfassi@atlasvoyage.ma", "agent", ["clients"]],
     ["sarah.benali@example.com", "client", ["panier"]]
   ];
   for (const [email, area, pages] of cases) {

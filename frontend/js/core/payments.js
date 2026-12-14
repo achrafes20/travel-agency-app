@@ -50,7 +50,7 @@ const PaymentsUI = (() => {
       const expired = booking.status === "EXPIRED" || booking.expiresAt && utc(booking.expiresAt) <= Date.now();
       const publicRoot = location.pathname.includes("/client/") ? "../" : "./";
       root.innerHTML = banner + `<h1>Régler votre réservation</h1><div class="pm-checkout"><section class="pm-panel"><h2>${esc(booking.reference)}</h2>
-        ${booking.items.filter(i => !i.parentItemId).map(i => `<div class="bk-item"><div><strong>${esc(i.title)}</strong><p>${esc(when(i.serviceStartAt))} → ${esc(when(i.serviceEndAt))}</p></div><strong>${money(i.lineTotal)}</strong></div>`).join("")}
+        ${booking.items.map(i => `<div class="bk-item"><div><strong>${esc(i.title)}</strong><p>${esc(when(i.serviceStartAt))} → ${esc(when(i.serviceEndAt))}</p></div><strong>${money(i.lineTotal)}</strong></div>`).join("")}
         <div class="bk-totals"><p>Sous-total TTC <strong>${money(booking.subtotal)}</strong></p><p>Remise <strong>− ${money(booking.discount)}</strong></p><p class="bk-total">Total TTC <strong>${money(booking.total)}</strong></p></div><p class="pm-countdown" role="timer"></p>
         <div class="pm-recent">${last ? receipt(last) : ""}</div></section><section class="pm-panel pm-payment-form"></section></div>`;
       const container = root.querySelector(".pm-payment-form");

@@ -1,6 +1,5 @@
 package com.agence.voyage.dto;
 
-import com.agence.voyage.entity.Bundle;
 import com.agence.voyage.entity.Cart;
 import com.agence.voyage.entity.CartItem;
 import com.agence.voyage.entity.DiscountType;
@@ -13,7 +12,6 @@ import com.agence.voyage.service.OfferService;
 
 import java.math.BigDecimal;
 import java.util.List;
-import java.util.Objects;
 
 /** Panier avec prix recalculés et capacités résiduelles ; les snapshots définitifs appartiennent à Booking. */
 public class CartResponse {
@@ -24,10 +22,7 @@ public class CartResponse {
     private Double subtotal;
     private Promo promo;
     private Double discount;
-    private Double packDiscount;
     private Double total;
-    /** Remise des packs du panier, financée par Atlas Voyage. */
-    public Double getPackDiscount() { return packDiscount; }
     private boolean payOnArrivalAllowed;
     private boolean hasUnavailableItems;
     private String promoWarning;
@@ -36,7 +31,6 @@ public class CartResponse {
         private Long id;
         private String kind;
         private Long offerId;
-        private Long bundleId;
         private OfferType type;
         private String title;
         private String cityName;
@@ -50,11 +44,6 @@ public class CartResponse {
         private String unavailableReason;
         private String travelCriteria;
         private Integer rentalDays;
-        private int packChildren;
-        private double packDiscount;
-        public int getPackChildren() { return packChildren; }
-        /** Remise du pack sur cette ligne, prise en charge par Atlas Voyage. */
-        public double getPackDiscount() { return packDiscount; }
 
         static Line from(CartItem item) { return from(item, null); }
 
@@ -63,7 +52,7 @@ public class CartResponse {
             l.id = item.getId();
             l.quantity = item.getQuantity();
             l.travelCriteria = item.getTravelCriteria();
-            if (item.getOffer() != null) {
+            {
                 Offer offer = item.getOffer();
                 l.kind = "OFFER";
                 l.offerId = offer.getId();
@@ -88,26 +77,8 @@ public class CartResponse {
                 l.unavailableReason = reason(Boolean.TRUE.equals(offer.getActive()), l.stock, l.quantity);
                 if (offer.getAvailabilities().isEmpty() && l.unavailableReason != null && Boolean.TRUE.equals(offer.getActive()))
                     l.unavailableReason = l.stock == 0 ? "Épuisé" : "Stock insuffisant : " + l.stock + " disponible(s)";
-            } else {
-                Bundle bundle = item.getBundle();
-                BundleResponse view = BundleResponse.from(bundle);
-                boolean allActive = bundle.getOffers().stream().allMatch(o -> Boolean.TRUE.equals(o.getActive()));
-                l.kind = "BUNDLE";
-                l.bundleId = bundle.getId();
-                l.title = bundle.getTitle();
-                l.cityName = String.join(", ", view.getCities());
-                l.image = bundle.getOffers().stream()
-                        .map(o -> o.getImages().isEmpty() ? null : o.getImages().get(0))
-                        .filter(Objects::nonNull).findFirst().orElse(null);
-                l.unitPrice = com.agence.voyage.service.BookingPricing.bundle(bundle).doubleValue();
-                var party = com.agence.voyage.service.ExcursionFares.party(item.getTravelCriteria());
-                l.packChildren = party.seats() == item.getQuantity() && party.children() > 0 && party.children() < item.getQuantity() ? party.children() : 0;
-                l.stock = bundle.getOffers().stream().mapToInt(o -> remainingCapacity(o, com.agence.voyage.service.CartService.scopedCriteria(item.getTravelCriteria(), o.getId()))).min().orElse(0);
-                l.allowsPayOnArrival = bundle.getOffers().stream().allMatch(o -> Boolean.TRUE.equals(o.getAllowsPayOnArrival()));
-                l.available = allActive && l.stock >= l.quantity;
-                l.unavailableReason = reason(allActive, l.stock, l.quantity);
             }
-            if (cars != null && item.getOffer() != null && (org.hibernate.Hibernate.unproxy(item.getOffer()) instanceof com.agence.voyage.entity.Car
+            if (cars != null && (org.hibernate.Hibernate.unproxy(item.getOffer()) instanceof com.agence.voyage.entity.Car
                     || org.hibernate.Hibernate.unproxy(item.getOffer()) instanceof com.agence.voyage.entity.TaxiTransfer)) {
                 CarLine car = cars.apply(item);
                 if (car != null) {
@@ -119,16 +90,10 @@ public class CartResponse {
                 }
             }
             l.lineTotal = money(l.unitPrice * l.quantity);
-            if (item.getBundle() != null) {
-                int adults = l.quantity - l.packChildren;
-                l.unitPrice = com.agence.voyage.service.BookingPricing.bundleFull(item.getBundle(), 1, 0).doubleValue();
-                l.lineTotal = money(com.agence.voyage.service.BookingPricing.bundleFull(item.getBundle(), adults, l.packChildren).doubleValue());
-                l.packDiscount = money(com.agence.voyage.service.BookingPricing.bundleDiscount(item.getBundle(), adults, l.packChildren).doubleValue());
-            }
-            if (item.getOffer() != null && org.hibernate.Hibernate.unproxy(item.getOffer()) instanceof com.agence.voyage.entity.Excursion excursion) {
+            if (org.hibernate.Hibernate.unproxy(item.getOffer()) instanceof com.agence.voyage.entity.Excursion excursion) {
                 l.lineTotal = money(com.agence.voyage.service.ExcursionFares.total(excursion, com.agence.voyage.service.ExcursionFares.party(item.getTravelCriteria())).doubleValue());
             }
-            if (item.getOffer() != null && org.hibernate.Hibernate.unproxy(item.getOffer()) instanceof com.agence.voyage.entity.Flight flight) {
+            if (org.hibernate.Hibernate.unproxy(item.getOffer()) instanceof com.agence.voyage.entity.Flight flight) {
                 l.lineTotal = money(com.agence.voyage.service.FlightFares.total(flight, com.agence.voyage.service.FlightFares.party(item.getTravelCriteria())).doubleValue());
             }
             return l;
@@ -154,10 +119,6 @@ public class CartResponse {
 
         public Long getOfferId() {
             return offerId;
-        }
-
-        public Long getBundleId() {
-            return bundleId;
         }
 
         public OfferType getType() {
@@ -276,9 +237,8 @@ public class CartResponse {
         r.items = cart.getItems().stream().map(i -> Line.from(i, cars)).toList();
         r.itemCount = r.items.stream().mapToInt(Line::getQuantity).sum();
         r.subtotal = money(r.items.stream().mapToDouble(Line::getLineTotal).sum());
-        r.packDiscount = money(r.items.stream().mapToDouble(Line::getPackDiscount).sum());
         r.hasUnavailableItems = r.items.stream().anyMatch(l -> !l.isAvailable());
-        // Paiement à l'arrivée : chaque offre, y compris les composants des bundles, doit l'accepter.
+        // Paiement à l'arrivée : chaque offre du panier doit l'accepter.
         r.payOnArrivalAllowed = !r.items.isEmpty() && r.items.stream().allMatch(Line::isAllowsPayOnArrival);
 
         PromoCode code = cart.getPromoCode();
@@ -287,11 +247,11 @@ public class CartResponse {
             r.promo.code = code.getCode();
             r.promo.discountType = code.getDiscountType();
             r.promo.value = code.getValue();
-            r.discount = discount(code, r.subtotal - r.packDiscount);
+            r.discount = discount(code, r.subtotal);
         } else {
             r.discount = 0.0;
         }
-        r.total = money(r.subtotal - r.packDiscount - r.discount);
+        r.total = money(r.subtotal - r.discount);
         r.promoWarning = promoWarning;
         return r;
     }

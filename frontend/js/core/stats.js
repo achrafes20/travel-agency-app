@@ -89,7 +89,6 @@ const StatsUI = (() => {
    kpi(cards,"Chiffre d’affaires plateforme",data.revenue.commissionRevenue,money);
    cards.lastElementChild.append(el("small","st-muted","Commission de "+Number(data.revenue.commissionRate||0)+" % sur chaque réservation · configurable dans Paramètres"));
   }
-  if(data.packs){kpi(cards,"Remises packs offertes",data.packs.discount,money);cards.lastElementChild.append(el("small","st-muted",number(data.packs.bookings.value)+" réservation"+(data.packs.bookings.value>1?"s":"")+" de pack · à la charge d’Atlas Voyage"));}
   const users=panel("Utilisateurs par rôle",data.users.active+" actifs · "+data.users.archived+" archivés");
   chart(users,"doughnut",Object.keys(data.users.byRole).map(k=>labels[k]||k),Object.values(data.users.byRole),"Utilisateurs par rôle");charts.append(users);
   const statuses=panel("Réservations par statut");chart(statuses,"doughnut",Object.keys(data.bookings.byStatus).map(k=>labels[k]||k),Object.values(data.bookings.byStatus),"Réservations par statut");charts.append(statuses);

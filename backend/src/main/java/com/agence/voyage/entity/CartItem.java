@@ -2,12 +2,10 @@ package com.agence.voyage.entity;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
-import org.hibernate.annotations.Check;
 import java.time.LocalDate;
 
 @Entity
 @Table(name = "cart_items")
-@Check(constraints = "(offer_id is not null and bundle_id is null) or (offer_id is null and bundle_id is not null)")
 public class CartItem {
 
     @Id
@@ -22,10 +20,6 @@ public class CartItem {
     @ManyToOne
     @JoinColumn(name = "offer_id")
     private Offer offer;
-
-    @ManyToOne
-    @JoinColumn(name = "bundle_id")
-    private Bundle bundle;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "hotel_room_type_id")
@@ -68,14 +62,6 @@ public class CartItem {
 
     public void setOffer(Offer offer) {
         this.offer = offer;
-    }
-
-    public Bundle getBundle() {
-        return bundle;
-    }
-
-    public void setBundle(Bundle bundle) {
-        this.bundle = bundle;
     }
 
     public HotelRoomType getHotelRoomType() {

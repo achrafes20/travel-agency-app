@@ -469,15 +469,15 @@ try {
     recordTest('REC-AGE-02', 'Guichet encaissement', 'AGENT', '❌ Échoué', null, err.message);
   }
 
-  // REC-AGE-03 : Packages touristiques (Bundles)
+  // REC-AGE-03 : Annuaire clients et guichet
   try {
-    await page.goto(`${baseUrl}/agent/index.html?page=bundles`, { waitUntil: 'domcontentloaded' });
+    await page.goto(`${baseUrl}/agent/index.html?page=clients`, { waitUntil: 'domcontentloaded' });
     await new Promise(r => setTimeout(r, 800));
-    const proof = 'REC-AGE-03-bundles.png';
+    const proof = 'REC-AGE-03-clients.png';
     await page.screenshot({ path: path.join(preuvesDir, proof) });
-    recordTest('REC-AGE-03', 'Composition et tarification remisée des bundles multi-offres', 'AGENT', '✅ Réussi', proof);
+    recordTest('REC-AGE-03', 'Recherche d’un client et accès au guichet', 'AGENT', '✅ Réussi', proof);
   } catch (err) {
-    recordTest('REC-AGE-03', 'Composition bundles', 'AGENT', '❌ Échoué', null, err.message);
+    recordTest('REC-AGE-03', 'Clients et guichet', 'AGENT', '❌ Échoué', null, err.message);
   }
 
   // REC-AGE-04 : Réservations et gestion agence

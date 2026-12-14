@@ -32,63 +32,59 @@ const domainGroups = [
     controllers: ['OfferController']
   },
   {
-    title: '8. Bundles & Packs Forfaits (5 endpoints)',
-    controllers: ['BundleController']
-  },
-  {
-    title: '9. Panier d\'Achats (7 endpoints)',
+    title: '8. Panier d\'Achats (7 endpoints)',
     controllers: ['CartController']
   },
   {
-    title: '10. Codes Promotionnels (5 endpoints)',
+    title: '9. Codes Promotionnels (5 endpoints)',
     controllers: ['PromoCodeController']
   },
   {
-    title: '11. Réservations & Bons de Séjour (Vouchers) (8 endpoints)',
+    title: '10. Réservations & Bons de Séjour (Vouchers) (8 endpoints)',
     controllers: ['BookingController']
   },
   {
-    title: '12. Paiements Sandbox, Caisse & Webhooks (11 endpoints)',
+    title: '11. Paiements Sandbox, Caisse & Webhooks (11 endpoints)',
     controllers: ['PaymentController', 'PaymentWebhookController']
   },
   {
-    title: '13. Notifications In-App & Préférences (7 endpoints)',
+    title: '12. Notifications In-App & Préférences (7 endpoints)',
     controllers: ['NotificationController']
   },
   {
-    title: '14. Favoris Voyageurs (4 endpoints)',
+    title: '13. Favoris Voyageurs (4 endpoints)',
     controllers: ['FavoriteController']
   },
   {
-    title: '15. Tickets de Support & Assistance (9 endpoints)',
+    title: '14. Tickets de Support & Assistance (9 endpoints)',
     controllers: ['TicketController']
   },
   {
-    title: '16. Avis & Notations Vérifiées (9 endpoints)',
+    title: '15. Avis & Notations Vérifiées (9 endpoints)',
     controllers: ['ReviewController']
   },
   {
-    title: '17. Contact Public & Pot de Miel (1 endpoint)',
+    title: '16. Contact Public & Pot de Miel (1 endpoint)',
     controllers: ['ContactController']
   },
   {
-    title: '18. Paramètres Globaux & Maintenance (4 endpoints)',
+    title: '17. Paramètres Globaux & Maintenance (4 endpoints)',
     controllers: ['SettingController']
   },
   {
-    title: '19. Statistiques, KPIs & Exports CSV (6 endpoints)',
+    title: '18. Statistiques, KPIs & Exports CSV (6 endpoints)',
     controllers: ['StatsController']
   },
   {
-    title: '20. Devises Indicatives & Taux de Change (1 endpoint)',
+    title: '19. Devises Indicatives & Taux de Change (1 endpoint)',
     controllers: ['CurrencyController']
   },
   {
-    title: '21. Fichiers & Images (3 endpoints)',
+    title: '20. Fichiers & Images (3 endpoints)',
     controllers: ['FileController']
   },
   {
-    title: '22. Journal d\'Audit Immuable (3 endpoints)',
+    title: '21. Journal d\'Audit Immuable (3 endpoints)',
     controllers: ['AuditController']
   }
 ];
@@ -103,7 +99,7 @@ function getRoleAccess(ep) {
   if (c === 'AccountSecurityController' && ['forgot', 'reset', 'verify'].includes(m)) return 'Public';
   if (c === 'SettingController' && m === 'getPublicSettings') return 'Public';
   if (c === 'FileController' && ep.verb === 'GET') return 'Public';
-  if (['OfferController', 'CityController', 'BundleController'].includes(c) && ep.verb === 'GET' && !p.includes('/moderation') && !p.includes('/translations')) return 'Public';
+  if (['OfferController', 'CityController'].includes(c) && ep.verb === 'GET' && !p.includes('/moderation') && !p.includes('/translations')) return 'Public';
   if (c === 'ReviewController' && ep.verb === 'GET' && !p.includes('/moderation')) return 'Public';
 
   if (c === 'AuditController' || c === 'SettingController') return 'ADMIN';
@@ -113,7 +109,6 @@ function getRoleAccess(ep) {
   }
   if (c === 'CityController' && ep.verb !== 'GET') return 'ADMIN';
   if (c === 'PromoCodeController' && ep.verb !== 'GET') return 'ADMIN';
-  if (c === 'BundleController' && ep.verb !== 'GET') return 'AGENT, ADMIN';
   if (c === 'OfferController') {
     if (p.includes('/moderation')) return 'ADMIN';
     if (['create', 'update', 'delete', 'saveTranslation', 'deleteTranslation', 'getTranslations'].includes(m)) return 'SUPPLIER (propriétaire), ADMIN';

@@ -2,19 +2,19 @@ package com.agence.voyage.dto;
 
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 import java.time.LocalDate;
 
 /**
- * Ajout au panier : exactement une des deux références ({@code offerId} ou {@code bundleId}).
+ * Ajout au panier d'une offre ({@code offerId}).
  * Pour les hôtels, permet de spécifier le type de chambre, les dates et le nombre de chambres.
  */
 public class CartItemRequest {
 
+    @NotNull(message = "Indiquez l'offre à ajouter au panier")
     private Long offerId;
-
-    private Long bundleId;
 
     private Long roomTypeId;
 
@@ -39,14 +39,6 @@ public class CartItemRequest {
 
     public void setOfferId(Long offerId) {
         this.offerId = offerId;
-    }
-
-    public Long getBundleId() {
-        return bundleId;
-    }
-
-    public void setBundleId(Long bundleId) {
-        this.bundleId = bundleId;
     }
 
     public Long getRoomTypeId() {

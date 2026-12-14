@@ -61,7 +61,7 @@ La mission de recette s'est attachée à vérifier avec une rigueur absolue la r
 ### 2.5 Espace Agent de Voyage (REC-AGE) — 5 Cas Validés
 - Tableau de bord opérationnel de comptoir d'agence.
 - Guichet d'encaissement d'espèces avec régularisation immédiate et émission de reçu numéroté.
-- Création et gestion de Packages touristiques (Bundles) multi-offres avec remise commerciale globale.
+- Réservation au guichet au nom d'un client (annuaire clients, modification au guichet).
 - Supervision et assistance aux réservations clients en agence physique.
 - Prise en charge et traitement des réclamations clients (tickets support).
 

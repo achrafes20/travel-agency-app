@@ -31,7 +31,6 @@
 | `subtotal` | `BigDecimal` | Attribut de l'entité Booking |
 | `discount` | `BigDecimal` | Attribut de l'entité Booking |
 | `total` | `BigDecimal` | Attribut de l'entité Booking |
-| `packDiscount` | `BigDecimal` | Attribut de l'entité Booking |
 | `currency` | `String` | Attribut de l'entité Booking |
 | `promoCode` | `PromoCode` | Attribut de l'entité Booking |
 | `promoCodeSnapshot` | `String` | Attribut de l'entité Booking |
@@ -61,8 +60,6 @@
 | `id` | `Long` | Attribut de l'entité BookingItem |
 | `booking` | `Booking` | Attribut de l'entité BookingItem |
 | `offer` | `Offer` | Attribut de l'entité BookingItem |
-| `bundle` | `Bundle` | Attribut de l'entité BookingItem |
-| `parentItem` | `BookingItem` | Attribut de l'entité BookingItem |
 | `hotelRoomType` | `HotelRoomType` | Attribut de l'entité BookingItem |
 | `supplier` | `User` | Attribut de l'entité BookingItem |
 | `titleSnapshot` | `String` | Attribut de l'entité BookingItem |
@@ -94,19 +91,6 @@
 | :--- | :--- | :--- |
 | `year` | `Integer` | Attribut de l'entité BookingSequence |
 | `lastValue` | `Long` | Attribut de l'entité BookingSequence |
-
-### Table `Bundle`
-
-| Attribut / Colonne | Type Java / SQL | Rôle / Description |
-| :--- | :--- | :--- |
-| `id` | `Long` | Attribut de l'entité Bundle |
-| `title` | `String` | Attribut de l'entité Bundle |
-| `description` | `String` | Attribut de l'entité Bundle |
-| `discountPercentage` | `Double` | Attribut de l'entité Bundle |
-| `offers` | `Offer[]` | Attribut de l'entité Bundle |
-| `createdBy` | `User` | Attribut de l'entité Bundle |
-| `active` | `boolean` | Attribut de l'entité Bundle |
-| `moderationReason` | `String` | Attribut de l'entité Bundle |
 
 ### Table `Car`
 
@@ -149,7 +133,6 @@
 | `id` | `Long` | Attribut de l'entité CartItem |
 | `cart` | `Cart` | Attribut de l'entité CartItem |
 | `offer` | `Offer` | Attribut de l'entité CartItem |
-| `bundle` | `Bundle` | Attribut de l'entité CartItem |
 | `hotelRoomType` | `HotelRoomType` | Attribut de l'entité CartItem |
 | `rooms` | `Integer` | Attribut de l'entité CartItem |
 | `checkInDate` | `LocalDate` | Attribut de l'entité CartItem |

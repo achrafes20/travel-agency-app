@@ -52,7 +52,7 @@ flowchart TB
     Guest -->|Consulte le catalogue et remplit son panier| App
     ClientUser -->|Réserve, paie, consulte ses billets et avis| App
     SupplierUser -->|Publie ses offres, disponibilités et répond aux avis| App
-    AgentUser -->|Compose des bundles et encaisse les espèces| App
+    AgentUser -->|Réserve au guichet pour les clients et encaisse les espèces| App
     AdminUser -->|Modère les offres, administre les comptes et audite| App
 
     App -->|Recherche de coordonnées GPS| OpenMeteo
@@ -242,7 +242,6 @@ erDiagram
         Long id
         Cart cart
         Offer offer
-        Bundle bundle
         HotelRoomType hotelRoomType
         Integer rooms
         LocalDate checkInDate
@@ -255,16 +254,6 @@ erDiagram
         BigDecimal value
         LocalDate expiryDate
         Boolean active
-    }
-    Bundle {
-        Long id
-        String title
-        String description
-        Double discountPercentage
-        Offer__ offers
-        User createdBy
-        boolean active
-        String moderationReason
     }
     Booking {
         Long id
@@ -280,8 +269,6 @@ erDiagram
         Long id
         Booking booking
         Offer offer
-        Bundle bundle
-        BookingItem parentItem
         HotelRoomType hotelRoomType
         User supplier
         String titleSnapshot
@@ -423,7 +410,6 @@ erDiagram
 | `subtotal` | `BigDecimal` | Attribut de l'entité Booking |
 | `discount` | `BigDecimal` | Attribut de l'entité Booking |
 | `total` | `BigDecimal` | Attribut de l'entité Booking |
-| `packDiscount` | `BigDecimal` | Attribut de l'entité Booking |
 | `currency` | `String` | Attribut de l'entité Booking |
 | `promoCode` | `PromoCode` | Attribut de l'entité Booking |
 | `promoCodeSnapshot` | `String` | Attribut de l'entité Booking |
@@ -453,8 +439,6 @@ erDiagram
 | `id` | `Long` | Attribut de l'entité BookingItem |
 | `booking` | `Booking` | Attribut de l'entité BookingItem |
 | `offer` | `Offer` | Attribut de l'entité BookingItem |
-| `bundle` | `Bundle` | Attribut de l'entité BookingItem |
-| `parentItem` | `BookingItem` | Attribut de l'entité BookingItem |
 | `hotelRoomType` | `HotelRoomType` | Attribut de l'entité BookingItem |
 | `supplier` | `User` | Attribut de l'entité BookingItem |
 | `titleSnapshot` | `String` | Attribut de l'entité BookingItem |
@@ -486,19 +470,6 @@ erDiagram
 | :--- | :--- | :--- |
 | `year` | `Integer` | Attribut de l'entité BookingSequence |
 | `lastValue` | `Long` | Attribut de l'entité BookingSequence |
-
-### Table `Bundle`
-
-| Attribut / Colonne | Type Java / SQL | Rôle / Description |
-| :--- | :--- | :--- |
-| `id` | `Long` | Attribut de l'entité Bundle |
-| `title` | `String` | Attribut de l'entité Bundle |
-| `description` | `String` | Attribut de l'entité Bundle |
-| `discountPercentage` | `Double` | Attribut de l'entité Bundle |
-| `offers` | `Offer[]` | Attribut de l'entité Bundle |
-| `createdBy` | `User` | Attribut de l'entité Bundle |
-| `active` | `boolean` | Attribut de l'entité Bundle |
-| `moderationReason` | `String` | Attribut de l'entité Bundle |
 
 ### Table `Car`
 
@@ -541,7 +512,6 @@ erDiagram
 | `id` | `Long` | Attribut de l'entité CartItem |
 | `cart` | `Cart` | Attribut de l'entité CartItem |
 | `offer` | `Offer` | Attribut de l'entité CartItem |
-| `bundle` | `Bundle` | Attribut de l'entité CartItem |
 | `hotelRoomType` | `HotelRoomType` | Attribut de l'entité CartItem |
 | `rooms` | `Integer` | Attribut de l'entité CartItem |
 | `checkInDate` | `LocalDate` | Attribut de l'entité CartItem |

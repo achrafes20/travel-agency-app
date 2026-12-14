@@ -31,7 +31,7 @@ Ce dossier rassemble les guides opératoires complets, illustrés par des captur
 | [**Guide Visiteur & Invité**](invite.md) | Grand public non authentifié | [\`/frontend/accueil.html\`](http://127.0.0.1:5500/frontend/accueil.html) | Découverte du catalogue, filtres, consultation détaillée, devise d'affichage, connexion et création de compte. |
 | [**Manuel Client**](client.md) | Voyageur particulier (\`CLIENT\`) | [\`/frontend/client/index.html\`](http://127.0.0.1:5500/frontend/client/index.html) | Panier connecté, tunnel de commande en 4 étapes, téléchargement des vouchers PDF avec QR code, billetterie support SAV, avis après séjour, gestion du profil et RGPD. |
 | [**Manuel Fournisseur**](fournisseur.md) | Partenaire hôtelier, aérien, loueur, transporteur, guide (\`SUPPLIER\`) | [\`/frontend/supplier/index.html\`](http://127.0.0.1:5500/frontend/supplier/index.html) | Wizard de création d'offres en 4 étapes, gestion fine du calendrier des disponibilités datées, réponse aux avis clients, tableau de bord des ventes et export CSV. |
-| [**Manuel Agent**](agent.md) | Conseiller commercial en agence (\`AGENT\`) | [\`/frontend/agent/index.html\`](http://127.0.0.1:5500/frontend/agent/index.html) | Encaissement d'espèces en agence (avec reçu comptable), création et gestion des packages touristiques (bundles), assistance client et traitement des tickets SAV. |
+| [**Manuel Agent**](agent.md) | Conseiller commercial en agence (\`AGENT\`) | [\`/frontend/agent/index.html\`](http://127.0.0.1:5500/frontend/agent/index.html) | Encaissement d'espèces en agence (avec reçu comptable), réservation au guichet pour les clients, assistance client et traitement des tickets SAV. |
 | [**Manuel Administrateur**](admin.md) | Superviseur & Manager (\`ADMIN\`) | [\`/frontend/admin/index.html\`](http://127.0.0.1:5500/frontend/admin/index.html) | Gestion et déverrouillage des comptes utilisateurs, modération des offres et avis signalés, consultation du journal d'audit immuable, paramétrage global et mode maintenance. |
 
 ---
@@ -45,7 +45,6 @@ Ce dossier rassemble les guides opératoires complets, illustrés par des captur
 | Téléchargement Voucher PDF & QR | ❌ | ✅ (ses commandes) | ❌ | ✅ | ✅ |
 | Création & Modification d'Offres | ❌ | ❌ | ✅ (sa catégorie) | ❌ | ✅ (modération) |
 | Encaissement Espèces en Agence | ❌ | ❌ | ❌ | ✅ | ✅ |
-| Composition de Bundles | ❌ | ❌ | ❌ | ✅ | ✅ |
 | Journal d'Audit & Paramètres Système | ❌ | ❌ | ❌ | ❌ | ✅ |
 `;
 
@@ -294,7 +293,7 @@ const agent = `# Manuel Utilisateur — Espace Agent de Voyage
 
 L'agent de voyage est le pivot opérationnel d'Atlas Voyage en agence physique ou support client centralisé :
 1. **Encaissement des paiements en espèces au guichet.**
-2. **Création et commercialisation de packages touristiques (Bundles combinés).**
+2. **Réservation au guichet au nom d'un client (annuaire clients).**
 3. **Assistance clientèle de niveau 1 & 2 via la billetterie de support.**
 
 ![Tableau de bord Agent](../assets/screenshots/agent/01-dashboard.png)
@@ -316,15 +315,13 @@ Lorsqu'un voyageur se présente en agence avec une réservation en attente de pa
 
 ---
 
-## 3. Composition de Packages Touristiques (Bundles)
+## 3. Clients & Guichet
 
-![Gestion des Packages Bundles](../assets/screenshots/agent/03-bundles.png)
-
-Pour composer une offre promotionnelle clé en main (ex. « Pack Escapade Marrakech : Riad de Charme + Vol AR + Excursion Ourika ») :
-1. Cliquez sur **« Créer un Bundle »**.
-2. Sélectionnez au moins deux offres validées de fournisseurs différents.
-3. Définissez le pourcentage de réduction consenti sur l'ensemble.
-4. Le système calcule automatiquement le prix remisé et ajuste le stock dynamique selon la capacité minimale des offres composantes.
+Pour réserver à la place d'un client qui se présente en agence :
+1. Ouvrez **« Clients & guichet »** et recherchez le client (nom, e-mail ou téléphone), ou créez son compte.
+2. Choisissez une catégorie (hôtel, vol, voiture, transfert, excursion) : le site s'ouvre en **mode guichet** pour ce client.
+3. Sur la fiche de l'offre, choisissez les dates et les voyageurs puis **« Réserver au guichet »** : la réservation est confirmée, payable sur place.
+4. Pour modifier une réservation, ouvrez-la puis **« Modifier au guichet »** : l'ancienne réservation est annulée et ses places rendues.
 
 ---
 
@@ -339,7 +336,7 @@ Pour composer une offre promotionnelle clé en main (ex. « Pack Escapade Marrak
 
 ## 5. Navigation & Compte
 
-- **Menu latéral « ESPACE AGENT »** : Tableau de bord, Bundles, Réservations, Paiements à l'arrivée, Tickets de support, Mon profil.
+- **Menu latéral « ESPACE AGENT »** : Tableau de bord, Clients & guichet, Réservations, Offres & disponibilités, Paiements à l'arrivée, Tickets de support, Mon profil.
 - **En-tête** : sélecteur de devise, cloche des notifications (« Voir toutes les notifications » ouvre la page complète) et nom de l'agent. Un clic sur le nom ouvre un menu de raccourcis (Tableau de bord, Réservations, Paiements à l'arrivée, Tickets de support, Mon profil) qui se termine par **« Déconnexion »**.
 - **Réservations** : recherche par référence ou nom du client, filtres de statut, de dates et de paiement. La fiche (« Voir ») résume la réservation ; l'encaissement se fait depuis « Paiements à l'arrivée ».
 - **Tickets** : dans la file, une note interne est repérée par le libellé « Note interne » ; elle n'est jamais visible du demandeur.

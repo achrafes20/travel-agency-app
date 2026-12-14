@@ -7,7 +7,6 @@ import java.time.LocalDateTime;
 import java.util.*;
 
 @Entity
-@org.hibernate.annotations.Check(constraints="(offer_id is null) <> (bundle_id is null)")
 @Table(
     name = "booking_items",
     indexes = {
@@ -24,10 +23,6 @@ public class BookingItem {
     private Booking booking;
     @ManyToOne(fetch=FetchType.LAZY) @JoinColumn(name="offer_id")
     private Offer offer;
-    @ManyToOne(fetch=FetchType.LAZY) @JoinColumn(name="bundle_id")
-    private Bundle bundle;
-    @ManyToOne(fetch=FetchType.LAZY) @JoinColumn(name="parent_item_id")
-    private BookingItem parentItem;
     @ManyToOne(fetch=FetchType.LAZY) @JoinColumn(name="hotel_room_type_id")
     private HotelRoomType hotelRoomType;
     @ManyToOne(fetch=FetchType.LAZY) @JoinColumn(name="supplier_id")
@@ -63,10 +58,6 @@ public class BookingItem {
     public void setBooking(Booking value) { this.booking = value; }
     public Offer getOffer() { return offer; }
     public void setOffer(Offer value) { this.offer = value; }
-    public Bundle getBundle() { return bundle; }
-    public void setBundle(Bundle value) { this.bundle = value; }
-    public BookingItem getParentItem() { return parentItem; }
-    public void setParentItem(BookingItem value) { this.parentItem = value; }
     public HotelRoomType getHotelRoomType() { return hotelRoomType; }
     public void setHotelRoomType(HotelRoomType hotelRoomType) { this.hotelRoomType = hotelRoomType; }
     public User getSupplier() { return supplier; }

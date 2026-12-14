@@ -114,11 +114,11 @@ erDiagram
         Long id
         Cart cart
         Offer offer
-        Bundle bundle
         HotelRoomType hotelRoomType
         Integer rooms
         LocalDate checkInDate
         LocalDate checkOutDate
+        Integer quantity
     }
     PromoCode {
         Long id
@@ -127,16 +127,6 @@ erDiagram
         BigDecimal value
         LocalDate expiryDate
         Boolean active
-    }
-    Bundle {
-        Long id
-        String title
-        String description
-        Double discountPercentage
-        Offer__ offers
-        User createdBy
-        boolean active
-        String moderationReason
     }
     Booking {
         Long id
@@ -152,11 +142,11 @@ erDiagram
         Long id
         Booking booking
         Offer offer
-        Bundle bundle
-        BookingItem parentItem
         HotelRoomType hotelRoomType
         User supplier
         String titleSnapshot
+        Integer quantity
+        Integer rooms
     }
     BookingItemAllocation {
         Long id

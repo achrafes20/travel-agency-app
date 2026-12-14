@@ -35,17 +35,17 @@ Ce document détaille l'ensemble des scénarios de test exécutés pour le rôle
 
 ---
 
-### REC-AGE-03 : Composition de Packages (Bundles)
-- **Titre** : Création et tarification de packages multi-offres avec remise globale.
-- **Objectif** : Contrôler la fonctionnalité de bundle permettant de combiner un hébergement, un vol et une excursion avec application d'un pourcentage de remise.
-- **Préconditions** : Offres élémentaires disponibles au catalogue.
+### REC-AGE-03 : Clients & guichet
+- **Titre** : Recherche d'un client et accès au guichet.
+- **Objectif** : Contrôler que l'agent retrouve un client et peut réserver en son nom.
+- **Préconditions** : Comptes clients existants.
 - **Étapes** :
-  1. Naviguer vers `http://localhost:5500/frontend/agent/index.html?page=bundles`.
-  2. Sélectionner les offres constituantes du pack.
-  3. Définir le taux de remise commerciale.
-- **Résultat Attendu** : Le prix global du bundle est calculé dynamiquement, la remise commerciale est déduite et le pack est publié pour les clients.
+  1. Naviguer vers `http://localhost:5500/frontend/agent/index.html?page=clients`.
+  2. Rechercher un client par son nom.
+  3. Ouvrir sa fiche puis une catégorie d'offres en mode guichet.
+- **Résultat Attendu** : Le client est trouvé, sa fiche liste ses réservations et le site s'ouvre en mode guichet à son nom.
 - **Statut d'Exécution** : `✅ Réussi`
-- **Preuve** : `docs/recette/preuves/REC-AGE-03-bundles.png`
+- **Preuve** : `docs/recette/preuves/REC-AGE-03-clients.png`
 
 ---
 

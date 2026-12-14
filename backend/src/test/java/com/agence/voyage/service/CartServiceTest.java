@@ -1,10 +1,8 @@
 package com.agence.voyage.service;
 
-import com.agence.voyage.dto.BundleRequest;
 import com.agence.voyage.dto.CartItemRequest;
 import com.agence.voyage.dto.CartResponse;
 import com.agence.voyage.dto.OfferRequest;
-import com.agence.voyage.entity.Bundle;
 import com.agence.voyage.entity.City;
 import com.agence.voyage.entity.DiscountType;
 import com.agence.voyage.entity.Offer;
@@ -40,7 +38,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @DataJpaTest(showSql = false)
 @ActiveProfiles("test")
-@Import({CartService.class, PromoCodeService.class, OfferService.class, BundleService.class,com.agence.voyage.service.AssetAttachmentService.class,com.agence.voyage.profile.AssetTestConfiguration.class})
+@Import({CartService.class, PromoCodeService.class, OfferService.class,com.agence.voyage.service.AssetAttachmentService.class,com.agence.voyage.profile.AssetTestConfiguration.class})
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @TestPropertySource(properties = "spring.jpa.hibernate.ddl-auto=create-drop")
 class CartServiceTest {
@@ -53,9 +51,6 @@ class CartServiceTest {
 
     @Autowired
     private OfferService offerService;
-
-    @Autowired
-    private BundleService bundleService;
 
     @Autowired
     private CartRepository cartRepository;
@@ -179,15 +174,12 @@ class CartServiceTest {
     }
 
     @Test
-    void addItem_requiresExactlyOneTargetAndAKnownOne() {
+    void addItem_requiresAKnownOffer() {
         CartItemRequest none = new CartItemRequest();
-        CartItemRequest both = offerLine(hotel, 1);
-        both.setBundleId(1L);
         CartItemRequest unknown = new CartItemRequest();
         unknown.setOfferId(9999L);
 
         assertThrows(BusinessException.class, () -> cartService.addItem(client.getId(), none));
-        assertThrows(BusinessException.class, () -> cartService.addItem(client.getId(), both));
         assertThrows(ResourceNotFoundException.class, () -> cartService.addItem(client.getId(), unknown));
     }
 
@@ -329,33 +321,6 @@ class CartServiceTest {
 
         CartResponse mixed = cartService.addItem(client.getId(), offerLine(excursion, 1));
         assertFalse(mixed.isPayOnArrivalAllowed());
-    }
-
-    @Test
-    void bundle_isPricedWithItsDiscountAndLimitedByItsLowestStock() {
-        BundleRequest br = new BundleRequest();
-        br.setTitle("Escapade");
-        br.setDiscountPercentage(10.0);
-        br.setOfferIds(List.of(hotel.getId(), excursion.getId()));
-        br.setCreatedById(agent.getId());
-        Bundle bundle = bundleService.create(br);
-
-        CartItemRequest line = new CartItemRequest();
-        line.setBundleId(bundle.getId());
-        line.setQuantity(2);
-        CartResponse cart = cartService.addItem(client.getId(), line);
-
-        assertEquals("BUNDLE", cart.getItems().get(0).getKind());
-        assertEquals(1350.0, cart.getItems().get(0).getUnitPrice());
-        assertEquals(2700.0, cart.getTotal());
-        assertEquals(3, cart.getItems().get(0).getStock());
-        assertFalse(cart.isPayOnArrivalAllowed());
-
-        // stock du bundle = 3 (excursion) : une 4e unité est refusée
-        CartItemRequest more = new CartItemRequest();
-        more.setBundleId(bundle.getId());
-        more.setQuantity(2);
-        assertThrows(BusinessException.class, () -> cartService.addItem(client.getId(), more));
     }
 
     @Test

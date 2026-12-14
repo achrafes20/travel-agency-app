@@ -279,60 +279,6 @@
     "params": "@AuthenticationPrincipal AppUserDetails u,@PathVariable Long id"
   },
   {
-    "controller": "BundleController",
-    "verb": "GET",
-    "path": "/api/bundles",
-    "methodName": "list",
-    "returnType": "Object",
-    "summary": "",
-    "params": "@RequestParam(required = false"
-  },
-  {
-    "controller": "BundleController",
-    "verb": "GET",
-    "path": "/api/bundles/{id}",
-    "methodName": "get",
-    "returnType": "BundleResponse",
-    "summary": "",
-    "params": "@PathVariable Long id"
-  },
-  {
-    "controller": "BundleController",
-    "verb": "POST",
-    "path": "/api/bundles",
-    "methodName": "create",
-    "returnType": "BundleResponse",
-    "summary": "",
-    "params": "@Valid @RequestBody BundleRequest request, @AuthenticationPrincipal AppUserDetails principal"
-  },
-  {
-    "controller": "BundleController",
-    "verb": "PUT",
-    "path": "/api/bundles/{id}",
-    "methodName": "update",
-    "returnType": "BundleResponse",
-    "summary": "",
-    "params": "@PathVariable Long id, @Valid @RequestBody BundleRequest request, @AuthenticationPrincipal AppUserDetails principal"
-  },
-  {
-    "controller": "BundleController",
-    "verb": "DELETE",
-    "path": "/api/bundles/{id}",
-    "methodName": "delete",
-    "returnType": "void",
-    "summary": "",
-    "params": "@PathVariable Long id, @AuthenticationPrincipal AppUserDetails principal"
-  },
-  {
-    "controller": "BundleController",
-    "verb": "POST",
-    "path": "/api/bundles/{id}/moderation",
-    "methodName": "moderate",
-    "returnType": "BundleResponse",
-    "summary": "",
-    "params": "@PathVariable Long id, @Valid @RequestBody com.agence.voyage.dto.OfferModerationRequest request, @AuthenticationPrincipal AppUserDetails principal"
-  },
-  {
     "controller": "CartController",
     "verb": "GET",
     "path": "/api/cart",

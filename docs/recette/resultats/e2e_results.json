@@ -242,10 +242,10 @@
     },
     {
       "id": "REC-AGE-03",
-      "title": "Composition et tarification remisée des bundles multi-offres",
+      "title": "Recherche d’un client et accès au guichet",
       "role": "AGENT",
       "status": "✅ Réussi",
-      "proof": "REC-AGE-03-bundles.png",
+      "proof": "REC-AGE-03-clients.png",
       "notes": "",
       "timestamp": "2026-11-12T15:16:50.290Z"
     },

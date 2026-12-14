@@ -5,6 +5,20 @@ Le format est basé sur [Keep a Changelog](https://keepachangelog.com/fr/1.0.0/)
 
 ---
 
+## [Non publié] - 2026-12-03 (Suppression du module packs)
+
+### Supprimé
+- **Module packs (bundles)**, de bout en bout : API `/api/bundles` (liste, fiche, création, modification, suppression, modération), entités `Bundle`, `BundleService`, `BundleController`, DTO et événement de modération ; pages publiques « Packs » (menu, raccourci d'accueil, section d'accueil, fiche pack) ; page « Packs » et éditeur de l'espace agent, bouton « Packs » du guichet ; page « Packs », filtres et libellés d'audit de l'espace admin ; indicateur « Remises packs offertes » (champ `packs` de `/api/stats/admin`) ; remise pack au panier, à la réservation, sur le voucher PDF et sur les reçus.
+- Ligne de pack et lignes « enfant » des réservations (`BookingItem.bundle`, `parentItem`, `BookingItemResponse.bundleId` / `parentItemId`), `Booking.packDiscount`, `CartItem.bundle`, `CartItemRequest.bundleId`, `CounterRequest.bundleId` : une ligne de panier ou de réservation porte toujours une offre (`offerId` obligatoire).
+- Tests propres aux packs (`BundleServiceTest`, tests de pack de `CartServiceTest`, `BookingIntegrationTest`, `AgentCounterIntegrationTest`, `HotelBookingPricingTest`), dossier Postman « 03 - Bundles » et requêtes de pack du dossier panier.
+
+### Modifié
+- Migration `scripts/migrations/V26__remove_bundles.sql` : les prestations des réservations de pack existantes deviennent des lignes ordinaires (total payé inchangé ; la remise pack est reportée dans la remise de la réservation par `V27__fold_former_pack_discount.sql`), les packs en panier sont retirés, puis les colonnes `bundle_id`, `parent_item_id`, `bookings.pack_discount` et les tables `bundles` / `bundle_offers` sont supprimées.
+- Jeu de démonstration (`npm run demo:seed`) : Inès réserve le vol Casablanca → Marrakech et la journée désert dans une même réservation ; le script détecte une démonstration déjà en place grâce au code `ETE2027`.
+- Cahier des charges, règles métier, API, manuels, recette et documentation de démonstration mis à jour (§5.3 « Bundles » retiré, sections suivantes renumérotées).
+
+---
+
 ## [Non publié] - 2026-12-01 (Améliorations proposées par la revue : packs, suspension, taxis, commissions, confidentialité admin)
 
 Ce lot répond aux six axes soulevés par le groupe de revue (Aymane El ouazzani Touhami & Amine El Hauari). Le plan phasé correspondant est conservé dans [`docs/ameliorations_proposees_plan.md`](docs/ameliorations_proposees_plan.md).

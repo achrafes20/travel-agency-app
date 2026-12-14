@@ -5,7 +5,6 @@ import com.agence.voyage.dto.CartResponse;
 import com.agence.voyage.entity.*;
 import com.agence.voyage.exception.BusinessException;
 import com.agence.voyage.exception.ResourceNotFoundException;
-import com.agence.voyage.repository.BundleRepository;
 import com.agence.voyage.repository.CartRepository;
 import com.agence.voyage.repository.HotelRoomTypeRepository;
 import com.agence.voyage.repository.OfferRepository;
@@ -36,7 +35,6 @@ public class CartService {
     private final CartRepository cartRepository;
     private final UserRepository userRepository;
     private final OfferRepository offerRepository;
-    private final BundleRepository bundleRepository;
     private final PromoCodeService promoCodeService;
     private final HotelRoomTypeRepository hotelRoomTypeRepository;
     private final SettingService settingService;
@@ -129,14 +127,13 @@ public class CartService {
     }
 
     public CartService(CartRepository cartRepository, UserRepository userRepository, OfferRepository offerRepository,
-                       BundleRepository bundleRepository, PromoCodeService promoCodeService,
+                       PromoCodeService promoCodeService,
                        HotelRoomTypeRepository hotelRoomTypeRepository,
                        @org.springframework.lang.Nullable SettingService settingService,
                        @org.springframework.lang.Nullable ObjectMapper objectMapper) {
         this.cartRepository = cartRepository;
         this.userRepository = userRepository;
         this.offerRepository = offerRepository;
-        this.bundleRepository = bundleRepository;
         this.promoCodeService = promoCodeService;
         this.hotelRoomTypeRepository = hotelRoomTypeRepository;
         this.settingService = settingService;
@@ -150,53 +147,40 @@ public class CartService {
 
     @Transactional
     public CartResponse addItem(Long clientId, CartItemRequest request) {
-        if ((request.getOfferId() == null) == (request.getBundleId() == null)) {
-            throw new BusinessException("Indiquez une offre ou un bundle (un seul des deux)");
+        if (request.getOfferId() == null) {
+            throw new BusinessException("Indiquez l'offre à ajouter au panier");
         }
+        Offer offer = offerRepository.findById(request.getOfferId()).orElseThrow(() ->
+                new ResourceNotFoundException("Offre introuvable : id=" + request.getOfferId()));
 
-        if (request.getOfferId() != null) {
-            Offer offer = offerRepository.findById(request.getOfferId()).orElseThrow(() ->
-                    new ResourceNotFoundException("Offre introuvable : id=" + request.getOfferId()));
+        boolean hasExplicitHotelParams = request.getRoomTypeId() != null
+                || request.getCheckInDate() != null
+                || request.getCheckOutDate() != null
+                || request.getRooms() != null
+                || hasHotelDatesInJson(request.getTravelCriteria());
 
-            boolean hasExplicitHotelParams = request.getRoomTypeId() != null
-                    || request.getCheckInDate() != null
-                    || request.getCheckOutDate() != null
-                    || request.getRooms() != null
-                    || hasHotelDatesInJson(request.getTravelCriteria());
-
-            if (offer instanceof Hotel hotel && (!hotel.getRoomTypes().isEmpty() || request.getRoomTypeId() != null) && hasExplicitHotelParams) {
-                return addHotelItem(clientId, hotel, request);
-            }
+        if (offer instanceof Hotel hotel && (!hotel.getRoomTypes().isEmpty() || request.getRoomTypeId() != null) && hasExplicitHotelParams) {
+            return addHotelItem(clientId, hotel, request);
         }
 
         int quantity = request.getQuantity() == null ? 1 : request.getQuantity();
         // Vol : une place et un prix par passager ; la quantité suit le nombre de passagers des critères.
-        boolean flight = request.getOfferId() != null && offerRepository.findById(request.getOfferId())
-                .map(o -> org.hibernate.Hibernate.unproxy(o) instanceof Flight).orElse(false);
+        boolean flight = org.hibernate.Hibernate.unproxy(offer) instanceof Flight;
         if (flight) quantity = FlightFares.validate(FlightFares.party(request.getTravelCriteria())).seats();
-        TaxiTransfer taxiOffer = request.getOfferId() == null ? null : offerRepository.findById(request.getOfferId()).map(CartService::taxiOf).orElse(null);
+        TaxiTransfer taxiOffer = taxiOf(offer);
         if (taxiOffer != null) quantity = TaxiFleet.vehiclesFor(taxiOffer, Math.max(1, passengersOf(request.getTravelCriteria())));
-        boolean excursion = request.getOfferId() != null && offerRepository.findById(request.getOfferId())
-                .map(o -> org.hibernate.Hibernate.unproxy(o) instanceof Excursion).orElse(false);
+        boolean excursion = org.hibernate.Hibernate.unproxy(offer) instanceof Excursion;
         if (excursion) quantity = ExcursionFares.validate(ExcursionFares.party(request.getTravelCriteria())).seats();
         Cart cart = findOrCreate(clientId);
 
         CartItem item = cart.getItems().stream()
-                .filter(i -> request.getOfferId() != null
-                        ? i.getOffer() != null && i.getOffer().getId().equals(request.getOfferId())
-                        : i.getBundle() != null && i.getBundle().getId().equals(request.getBundleId()))
+                .filter(i -> i.getOffer() != null && i.getOffer().getId().equals(request.getOfferId()))
                 .filter(i -> Objects.equals(i.getTravelCriteria(), request.getTravelCriteria()))
                 .findFirst().orElse(null);
         if (item == null) {
             item = new CartItem();
             item.setCart(cart);
-            if (request.getOfferId() != null) {
-                item.setOffer(offerRepository.findById(request.getOfferId()).orElseThrow(() ->
-                        new ResourceNotFoundException("Offre introuvable : id=" + request.getOfferId())));
-            } else {
-                item.setBundle(bundleRepository.findById(request.getBundleId()).orElseThrow(() ->
-                        new ResourceNotFoundException("Bundle introuvable : id=" + request.getBundleId())));
-            }
+            item.setOffer(offer);
             item.setQuantity(0);
             cart.getItems().add(item);
         }
@@ -527,7 +511,7 @@ public class CartService {
         return CartResponse.from(cart, warning, this::carLine);
     }
 
-    /** Contrôle l'offre (ou chaque offre du bundle) pour les dates demandées. */
+    /** Contrôle l'offre pour les dates demandées. */
     private void assertAvailable(CartItem item, int wanted) {
         TaxiTransfer taxi = taxiOf(item.getOffer());
         if (taxi != null && taxiFleet != null && travelCriteria != null) {
@@ -542,39 +526,15 @@ public class CartService {
             return;
         }
         LocalDateTime[] period = requestedPeriod(item.getTravelCriteria());
-        if (item.getOffer() != null) {
-            Offer offer = item.getOffer();
-            if (!OfferService.isAvailable(offer, period[0], period[1], wanted)) {
-                if (offer.getAvailabilities() == null || offer.getAvailabilities().isEmpty()) {
-                    int legacyCapacity = offer.getStock() == null ? 0 : offer.getStock();
-                    if (!Boolean.TRUE.equals(offer.getActive())) throw new BusinessException(com.agence.voyage.exception.ErrorCode.OFFER_INACTIVE, "Cette offre n'est plus disponible");
-                    if (legacyCapacity <= 0) throw new BusinessException(com.agence.voyage.exception.ErrorCode.CAPACITY_EXCEEDED, "Cette offre est épuisée");
-                    throw new BusinessException(com.agence.voyage.exception.ErrorCode.CAPACITY_EXCEEDED, "Stock insuffisant : " + legacyCapacity + " disponible(s)");
-                }
-                throw new BusinessException(com.agence.voyage.exception.ErrorCode.OFFER_NOT_AVAILABLE, "Cette offre n'est pas disponible pour la période et le nombre de voyageurs demandés");
+        Offer offer = item.getOffer();
+        if (!OfferService.isAvailable(offer, period[0], period[1], wanted)) {
+            if (offer.getAvailabilities() == null || offer.getAvailabilities().isEmpty()) {
+                int legacyCapacity = offer.getStock() == null ? 0 : offer.getStock();
+                if (!Boolean.TRUE.equals(offer.getActive())) throw new BusinessException(com.agence.voyage.exception.ErrorCode.OFFER_INACTIVE, "Cette offre n'est plus disponible");
+                if (legacyCapacity <= 0) throw new BusinessException(com.agence.voyage.exception.ErrorCode.CAPACITY_EXCEEDED, "Cette offre est épuisée");
+                throw new BusinessException(com.agence.voyage.exception.ErrorCode.CAPACITY_EXCEEDED, "Stock insuffisant : " + legacyCapacity + " disponible(s)");
             }
-        } else {
-            Bundle bundle = item.getBundle();
-            if (!bundle.isActive()) {
-                throw new BusinessException(com.agence.voyage.exception.ErrorCode.OFFER_INACTIVE, "Ce pack n'est plus proposé");
-            }
-            // Chaque offre d'un pack lit ses propres critères (offers.<id>) : dates du vol, départ de l'excursion.
-            if (bundle.getOffers().stream().anyMatch(o -> { LocalDateTime[] own = requestedPeriod(scopedCriteria(item.getTravelCriteria(), o.getId()));
-                    return !OfferService.isAvailable(o, own[0], own[1], wanted); })) {
-                throw new BusinessException(com.agence.voyage.exception.ErrorCode.OFFER_NOT_AVAILABLE, "Une offre de ce bundle n'est pas disponible pour la période demandée");
-            }
-        }
-    }
-
-    private static final ObjectMapper SCOPE_MAPPER = new ObjectMapper();
-    /** Critères propres à une offre d'un pack (offers.<id>), sinon les critères communs. */
-    public static String scopedCriteria(String json, Long offerId) {
-        try {
-            JsonNode n = SCOPE_MAPPER.readTree(json == null ? "{}" : json);
-            JsonNode own = n.path("offers").path(String.valueOf(offerId));
-            return own.isObject() ? SCOPE_MAPPER.writeValueAsString(own) : json;
-        } catch (Exception e) {
-            return json;
+            throw new BusinessException(com.agence.voyage.exception.ErrorCode.OFFER_NOT_AVAILABLE, "Cette offre n'est pas disponible pour la période et le nombre de voyageurs demandés");
         }
     }
 

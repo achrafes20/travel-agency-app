@@ -58,8 +58,6 @@
 | `PUT` | `/api/offers/{id}` | `SUPPLIER` | Modification autorisée uniquement si `offer.supplierId == principal.id`. | Oui |
 | `DELETE` | `/api/offers/{id}` | `SUPPLIER`, `ADMIN` | Suppression autorisée si propriétaire ou `ADMIN`. | Oui |
 | `POST` | `/api/offers/{id}/moderation` | `ADMIN` | Validation ou rejet d'une offre soumise par un fournisseur. | Oui |
-| `GET` | `/api/bundles/**` | ANONYMOUS, TOUS | Consultation publique des formules de voyages combinés. | Non |
-| `POST, PUT, DELETE` | `/api/bundles/**` | `AGENT` | Création et mise à jour de packages combinés par les agents. | Oui |
 | `GET` | `/api/cart` | `CLIENT` | Récupération du panier lié à `principal.id`. | Non |
 | `POST, PUT, DELETE` | `/api/cart/**` | `CLIENT` | Manipulation du panier : contrôle strict `cart.clientId == principal.id`. | Oui |
 | `GET` | `/api/bookings` | `CLIENT` | Liste des réservations de l'utilisateur connecté (`booking.clientId == principal.id`). | Non |

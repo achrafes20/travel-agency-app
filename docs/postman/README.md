@@ -30,7 +30,6 @@ Le dossier \`docs/postman/\` fournit la suite de tests fonctionnels et d'intégr
 | 00 | **Statut** | 1 | Contrôle \`GET /api/status\` et handshake applicatif. |
 | 01 | **Utilisateurs** | 6 | Cycle de vie CRUD Utilisateurs (Admin), archivage, restauration et activation. |
 | 02 | **Offres** | 15 | Création et validation des 5 types d'offres (Hôtel, Vol, Voiture, Taxi, Excursion), filtres et pagination. |
-| 03 | **Bundles** | 9 | Agrégation dynamique de packages multi-offres, calcul du prix remisé et stock consolidé. |
 | 04 | **Authentification et droits** | 28 | Connexion (succès, échecs, lockout), rotation refresh token, RBAC strict (401/403), isolation fournisseur. |
 | 05 | **Panier et codes promo** | 42 | Ajout/suppression, fusion de lignes de panier, règles de codes promo, calculs TTC et remise. |
 | 09 | **Réservations Phase 2** | 8 | Création de commande, verrouillage temporaire, statuts, annulation avec barème d'indemnité. |

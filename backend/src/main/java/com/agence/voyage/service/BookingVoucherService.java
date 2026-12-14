@@ -139,7 +139,7 @@ public class BookingVoucherService {
    tableHeader(c1,c2,cRight,tw);
    boolean zebra=false;
    for(BookingItemResponse i:b.items()){
-    if(i.parentItemId()!=null)continue;
+
     List<String> title=wrap(i.title(),bold,10,c2-c1-14);
     List<String> details=new ArrayList<>();List<String> dates=new ArrayList<>();
     if(i.checkInDate()!=null){
@@ -209,7 +209,6 @@ public class BookingVoucherService {
    float bw=230,bx=W-M-bw,top=y;
    List<String[]> rows=new ArrayList<>();
    rows.add(new String[]{"Sous-total TTC",money(b.subtotal())});
-   if(b.packDiscount()!=null&&b.packDiscount().signum()>0)rows.add(new String[]{"Remise pack (offerte par Atlas Voyage)","- "+money(b.packDiscount())});
    if(b.discount()!=null&&b.discount().signum()>0)rows.add(new String[]{"Remise"+(b.promoCode()==null?"":" "+b.promoCode()),"- "+money(b.discount())});
    float bh=rows.size()*16+40;
    stroke(LINE,bx,top-bh,bw,bh);

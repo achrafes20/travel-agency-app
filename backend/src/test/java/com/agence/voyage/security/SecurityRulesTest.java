@@ -82,7 +82,6 @@ class SecurityRulesTest {
         mvc.perform(get("/api/status")).andExpect(status().isOk());
         mvc.perform(get("/api/offers")).andExpect(status().isOk());
         mvc.perform(get("/api/cities")).andExpect(status().isOk());
-        mvc.perform(get("/api/bundles")).andExpect(status().isOk());
 
         // Une liste vide ne déclenche aucun chargement lazy : persister une offre protège
         // explicitement les routes publiques contre une LazyInitializationException.
@@ -123,9 +122,6 @@ class SecurityRulesTest {
     void offerWrites_requireSupplier() throws Exception {
         mvc.perform(post("/api/offers").header("Authorization", bearer(agent))
                         .contentType(MediaType.APPLICATION_JSON).content(hotelJson()))
-                .andExpect(status().isForbidden());
-        mvc.perform(post("/api/bundles").header("Authorization", bearer(supplier))
-                        .contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isForbidden());
     }
 

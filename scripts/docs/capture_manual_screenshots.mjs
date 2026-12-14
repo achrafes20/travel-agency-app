@@ -41,7 +41,7 @@ const targets = [
   // Agent
   { role: 'agent', file: '01-dashboard.png', url: `${baseUrl}/agent/index.html?page=dashboard`, authRole: 'AGENT', name: 'Karim Agent', email: 'karim.agent@atlasvoyage.ma' },
   { role: 'agent', file: '02-encaissement.png', url: `${baseUrl}/agent/index.html?page=cash-payment`, authRole: 'AGENT', name: 'Karim Agent', email: 'karim.agent@atlasvoyage.ma' },
-  { role: 'agent', file: '03-bundles.png', url: `${baseUrl}/agent/index.html?page=bundles`, authRole: 'AGENT', name: 'Karim Agent', email: 'karim.agent@atlasvoyage.ma' },
+  { role: 'agent', file: '03-clients.png', url: `${baseUrl}/agent/index.html?page=clients`, authRole: 'AGENT', name: 'Karim Agent', email: 'karim.agent@atlasvoyage.ma' },
   { role: 'agent', file: '04-support.png', url: `${baseUrl}/agent/index.html?page=tickets`, authRole: 'AGENT', name: 'Karim Agent', email: 'karim.agent@atlasvoyage.ma' },
 
   // Admin

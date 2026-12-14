@@ -39,7 +39,7 @@ class BookingIntegrationTest {
  @Autowired MutableClock clock;@Autowired BookingService service;@Autowired BookingRepository bookings;
  @Autowired BookingItemRepository items;@Autowired CartRepository carts;@Autowired UserRepository users;
  @Autowired OfferRepository offers;@Autowired OfferAvailabilityRepository periods;@Autowired CityRepository cities;
- @Autowired PromoCodeRepository promos;@Autowired BundleRepository bundles;@Autowired MockMvc mvc;
+ @Autowired PromoCodeRepository promos;@Autowired MockMvc mvc;
  @Autowired BookingVoucherService vouchers;@Autowired PlatformTransactionManager tm;
  @Autowired com.fasterxml.jackson.databind.ObjectMapper mapper;
  @Autowired PaymentService paymentService;@Autowired PaymentRepository paymentRepository;
@@ -75,13 +75,6 @@ class BookingIntegrationTest {
   assertEquals(new BigDecimal("2000.00"),service.get(client.getId(),b.id()).total());
  }
  @Test void payOnArrivalConfirmed(){line(client,hotel,1,travel());var b=create(PaymentMethod.PAY_ON_ARRIVAL);assertEquals(BookingStatus.CONFIRMED,b.status());assertEquals(PaymentStatus.PENDING,b.paymentStatus());assertNull(b.expiresAt());assertTrue(b.voucherAvailable());}
- @Test void bundleConsumesAllAndSupplierScoped(){
-  tx(()->{Bundle bundle=new Bundle();bundle.setTitle("Combiné");bundle.setCreatedBy(agent);bundle.setDiscountPercentage(10d);bundle.setOffers(List.of(hotel,excursion));bundles.save(bundle);
-   Cart c=new Cart();c.setClient(client);CartItem i=new CartItem();i.setCart(c);i.setBundle(bundle);i.setQuantity(2);i.setTravelCriteria(travel());c.getItems().add(i);carts.saveAndFlush(c);return null;});
-  var b=create(PaymentMethod.PAY_ON_ARRIVAL);assertEquals(new BigDecimal("2700.00"),b.total());assertEquals(3,b.items().size());assertEquals(8,capacity());
-  tx(()->{assertEquals(8,offers.findById(excursion.getId()).orElseThrow().getAvailabilities().get(0).getCapacity());return null;});
-  var scoped=service.get(supplier.getId(),b.id());assertEquals(1,scoped.items().size());assertNull(scoped.clientEmail());assertEquals(new BigDecimal("1800.00"),scoped.total());assertNull(scoped.items().get(0).parentItemId());
- }
  @Test void fixedPromo(){line(client,hotel,1,travel());promo(DiscountType.FIXED,"1200",null);var b=create(PaymentMethod.ONLINE);assertEquals(new BigDecimal("1000.00"),b.discount());assertEquals(new BigDecimal("0.00"),b.total());}
  @Test void percentagePromo(){line(client,hotel,1,travel());promo(DiscountType.PERCENTAGE,"12.35",null);var b=create(PaymentMethod.ONLINE);assertEquals(new BigDecimal("123.50"),b.discount());assertEquals(new BigDecimal("876.50"),b.total());assertNotNull(b.promoCode());}
  @Test void emptyCart(){error(ErrorCode.CART_EMPTY,()->create(PaymentMethod.ONLINE));}

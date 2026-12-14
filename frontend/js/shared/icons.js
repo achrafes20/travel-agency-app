@@ -29,7 +29,7 @@
     hotel: "hotel", bed: "bed", "building-2": "building", plane: "plane", car: "car",
     taxi: "taxi", "car-taxi-front": "taxi", compass: "compass", map: "map",
     "map-pin": "location-dot", pin: "location-dot", gift: "gift",
-    package: "box", "package-open": "box-open", bundle: "box",
+    package: "box", "package-open": "box-open",
     "briefcase-business": "briefcase", briefcase: "briefcase",
     // Réservations & paiements
     calendar: "calendar-days", "calendar-days": "calendar-days", "calendar-range": "calendar-week",

@@ -50,7 +50,7 @@ Redirection : `fournisseur.html` → `supplier/index.html`. Réservé au rôle `
 | Styles | `css/agent.css` |
 | Logique | `agent/js/app.js` |
 
-Redirection : `agent.html` → `agent/index.html`. Navigation : `?page=bookings`, `?page=bundles`, etc. Réservé au rôle `AGENT` (compte de test `nadia.elfassi@atlasvoyage.ma`) ; les bundles sont créés au nom de l'agent connecté.
+Redirection : `agent.html` → `agent/index.html`. Navigation : `?page=bookings`, `?page=clients`, etc. Réservé au rôle `AGENT` (compte de test `nadia.elfassi@atlasvoyage.ma`) ; les réservations au guichet sont faites au nom du client choisi.
 
 ## Espace admin (maquettes `atlas-voyage-admin`)
 
