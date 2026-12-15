@@ -1,8 +1,8 @@
 # Répertoire Exhaustif des Points d'Accès de l'API (Endpoints) — Atlas Voyage
 
-> **Objet :** Catalogue exhaustif de référence des 120 routes d'API REST implémentées dans le backend Atlas Voyage.  
+> **Objet :** Catalogue exhaustif de référence des 152 routes d'API REST implémentées dans le backend Atlas Voyage.  
 > **Public visé :** Développeurs frontend, intégrateurs, testeurs API et auditeurs techniques.  
-> **Dernière mise à jour :** 1er novembre 2026 | **Version de référence :** 3.0.0 (120 endpoints réels)  
+> **Dernière mise à jour :** 15 décembre 2026 | **Version de référence :** 3.1.0 (152 endpoints réels)  
 > **Statut :** ✅ Stable (100% vérifié dans le code) | **Source :** Extraction automatique depuis les contrôleurs Spring Boot
 
 ---
@@ -32,7 +32,9 @@
 | 19. Devises Indicatives & Taux de Change | `CurrencyController` | **1** | Divers (voir détails) |
 | 20. Fichiers & Images | `FileController` | **3** | Divers (voir détails) |
 | 21. Journal d'Audit Immuable | `AuditController` | **3** | Divers (voir détails) |
-| **TOTAL GÉNÉRAL** | **22 contrôleurs** | **140 endpoints** | — |
+| 22. Chambres d'Hôtel & Tarification par Nuit | `HotelRoomTypeController` | **9** | Divers (voir détails) |
+| 23. Guichet Agent — Comptes Clients | `AgentClientController` | **3** | `AGENT`, `ADMIN` |
+| **TOTAL GÉNÉRAL** | **24 contrôleurs** | **152 endpoints** | — |
 
 ---
 
@@ -280,4 +282,26 @@
 | `GET /api/audit` | `ADMIN` | `AuditController.list()` | Lister les entrées du journal d |
 | `GET /api/audit/{id}` | `ADMIN` | `AuditController.getById()` | Obtenir le détail complet d |
 | `GET /api/audit/export` | `ADMIN` | `AuditController.exportCsv()` | Exporter les logs d |
+
+## 22. Chambres d'Hôtel & Tarification par Nuit (9 endpoints)
+
+| Méthode & Chemin | Accès Requis | Méthode Java & Contrôleur | Description / Rôle |
+| :--- | :--- | :--- | :--- |
+| `GET /api/offers/{hotelId}/room-types` | `Public` | `HotelRoomTypeController.listRoomTypes()` | Lister les types de chambres d'un hôtel |
+| `GET /api/offers/{hotelId}/occupancy` | `SUPPLIER, ADMIN` | `HotelRoomTypeController.occupancy()` | Grille d'occupation des chambres par nuit |
+| `POST /api/offers/{hotelId}/room-types` | `SUPPLIER (propriétaire), ADMIN` | `HotelRoomTypeController.createRoomType()` | Créer un type de chambre |
+| `PUT /api/room-types/{roomTypeId}/nights` | `SUPPLIER, ADMIN, AGENT` | `HotelRoomTypeController.updateNights()` | Mettre à jour les disponibilités et tarifs par nuit |
+| `GET /api/room-types/{roomTypeId}/quote` | `Public` | `HotelRoomTypeController.quoteStay()` | Calculer le devis d'un séjour (par nuit) |
+| `PUT /api/room-types/{roomTypeId}` | `SUPPLIER, ADMIN, AGENT` | `HotelRoomTypeController.updateRoomType()` | Modifier un type de chambre |
+| `PATCH /api/room-types/{roomTypeId}/toggle` | `SUPPLIER, ADMIN, AGENT` | `HotelRoomTypeController.toggleActive()` | Activer ou désactiver un type de chambre |
+| `POST /api/room-types/{roomTypeId}/periods` | `SUPPLIER, ADMIN, AGENT` | `HotelRoomTypeController.addPeriod()` | Ajouter une période de disponibilité |
+| `DELETE /api/room-types/periods/{periodId}` | `SUPPLIER, ADMIN, AGENT` | `HotelRoomTypeController.deletePeriod()` | Supprimer une période de disponibilité |
+
+## 23. Guichet Agent — Comptes Clients (3 endpoints)
+
+| Méthode & Chemin | Accès Requis | Méthode Java & Contrôleur | Description / Rôle |
+| :--- | :--- | :--- | :--- |
+| `GET /api/agent/clients` | `AGENT, ADMIN` | `AgentClientController.search()` | Rechercher des comptes clients au guichet |
+| `GET /api/agent/clients/{id}` | `AGENT, ADMIN` | `AgentClientController.get()` | Obtenir la fiche d'un client |
+| `POST /api/agent/clients` | `AGENT, ADMIN` | `AgentClientController.create()` | Créer un compte client au guichet |
 

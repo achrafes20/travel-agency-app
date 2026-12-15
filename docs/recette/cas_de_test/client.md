@@ -15,7 +15,6 @@ Ce document détaille l'ensemble des scénarios de test exécutés pour le rôle
   4. Vérifier l'absence de la ligne « Du … au … · fuseau · actualisé le … », des mentions « Période précédente : … », du bouton « Actualiser » et des panneaux « Mon prochain voyage » et « Notifications non lues » (retirés le 9 novembre 2026).
 - **Résultat Attendu** : L'interface s'affiche sans blocage ni message d'erreur d'API.
 - **Statut d'Exécution** : `✅ Réussi`
-- **Preuve** : `docs/recette/preuves/REC-CLI-01-dashboard.png`
 - **Note (9 novembre 2026)** : étapes 3 et 4 réécrites après la revue de l'espace client (le texte d'origine citait des « offres recommandées » qui n'ont jamais existé). Le résultat `✅` date de la campagne du 2 novembre et la capture de preuve n'a pas été refaite ; scénario non rejoué.
 
 ---
@@ -32,7 +31,6 @@ Ce document détaille l'ensemble des scénarios de test exécutés pour le rôle
   5. Cliquer sur l'onglet « Confirmées », puis sur « Réinitialiser » : la liste complète revient (onglet « Toutes », même nombre de réservations qu'au départ) — régression `ANO-16`.
 - **Résultat Attendu** : Les données affichées correspondent fidèlement aux lignes de réservation de la base de données (aucune fausse donnée).
 - **Statut d'Exécution** : `✅ Réussi`
-- **Preuve** : `docs/recette/preuves/REC-CLI-02-reservations.png`
 - **Note (9 novembre 2026)** : étapes 3 à 5 ajoutées. Le résultat `✅` date de la campagne du 2 novembre ; scénario non rejoué.
 
 ---
@@ -46,7 +44,6 @@ Ce document détaille l'ensemble des scénarios de test exécutés pour le rôle
   2. Observer le composant `av-stepper` et la mise en page responsive.
 - **Résultat Attendu** : Le stepper guide clairement l'utilisateur sans rechargement intempestif de page.
 - **Statut d'Exécution** : `✅ Réussi`
-- **Preuve** : `docs/recette/preuves/REC-CLI-03-checkout.png`
 
 ---
 
@@ -60,7 +57,6 @@ Ce document détaille l'ensemble des scénarios de test exécutés pour le rôle
   3. Ouvrir un ticket pour visualiser le fil de discussion horodaté.
 - **Résultat Attendu** : L'historique des échanges s'affiche clairement avec distinction des messages du client et du service support.
 - **Statut d'Exécution** : `✅ Réussi`
-- **Preuve** : `docs/recette/preuves/REC-CLI-04-tickets.png`
 
 ---
 
@@ -73,7 +69,6 @@ Ce document détaille l'ensemble des scénarios de test exécutés pour le rôle
   2. Vérifier les champs éditables (téléphone, préférences) et le bouton d'export des données personnelles.
 - **Résultat Attendu** : Les données sont persistées en base via l'API REST ; l'export JSON/CSV respecte la législation marocaine sur la protection des données.
 - **Statut d'Exécution** : `✅ Réussi`
-- **Preuve** : `docs/recette/preuves/REC-CLI-05-profil.png`
 
 ---
 
@@ -86,7 +81,6 @@ Ce document détaille l'ensemble des scénarios de test exécutés pour le rôle
   2. Vérifier la présence des cartes d'offres enregistrées.
 - **Résultat Attendu** : La page liste les offres sauvegardées avec lien direct vers leur fiche détaillée et possibilité de suppression en 1 clic.
 - **Statut d'Exécution** : `✅ Réussi`
-- **Preuve** : `docs/recette/preuves/REC-CLI-06-favoris.png`
 
 ---
 

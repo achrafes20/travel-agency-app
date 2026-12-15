@@ -145,7 +145,7 @@ Les chiffres des §1 à §5 sont ceux de la campagne du **2 novembre 2026** et s
 
 **Revérifié le 9 novembre 2026 :** suite backend **399 / 399** réussis (397 + 2 tests ajoutés), couverture JaCoCo conforme ; deux séries de contrôles dans Chrome (22 puis 23 vérifications : parcours invité → connexion → retour sur l'offre, ajout au panier d'un client, rôle non client, cookies de session et persistants avant et après rafraîchissement, aide du mot de passe, pages 404/500, inscription réelle) ; audit axe-core WCAG 2.1 A/AA.
 
-**Non rejoué :** la campagne E2E complète (`e2e/recette/runner.mjs`) n'a pas été relancée depuis ces changements. Le résultat « 39 / 39 » ne vaut donc que pour la version du 2 novembre, et les captures de `docs/recette/preuves/` ne reflètent pas encore les écrans modifiés.
+**Non rejoué :** la campagne E2E complète (`e2e/recette/runner.mjs`) n'a pas été relancée depuis ces changements. Le résultat « 39 / 39 » ne vaut donc que pour la version du 2 novembre ; les captures de preuve correspondantes ont été retirées du dépôt pour l'alléger.
 
 **Écart ouvert :** `ANO-10` — la langue est forcée en français et le thème en clair ; `REC-INV-05` (bascule trilingue / RTL) ne peut pas être satisfait en l'état.
 

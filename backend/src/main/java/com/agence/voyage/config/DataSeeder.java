@@ -219,13 +219,13 @@ public class DataSeeder implements CommandLineRunner {
         duster.setBrand("Dacia"); duster.setModel("Duster"); duster.setTransmission("Automatique"); duster.setSeats(5);
         duster.setPickupLocation("Marrakech, aéroport ou gare"); duster.setDropoffLocations(List.of("Marrakech Menara (MA)", "Gare de Marrakech (MA)", "Médina de Marrakech (MA)"));
         duster.setAllowsDifferentDropoff(true); duster.setMinimumDriverAge(21); duster.setMaximumDriverAge(75);
-        carDetails(duster, 2, "SUV", "DIESEL", 5, 3, null, 5000d, "Assurance tous risques, franchise 8 000 MAD", 1, 150d);
+        carDetails(duster, 2, "SUV", "DIESEL", 4, 3, null, 5000d, "Assurance tous risques, franchise 8 000 MAD", 1, 150d);
         Car clio = base(new Car(), "Renault Clio économique", "Citadine économique avec kilométrage inclus.", 340d, essaouira, carSupplier,
                 List.of("http://localhost:5500/frontend/images/offers/renault-clio.jpg"), openPeriod(today, 120, 3));
         clio.setBrand("Renault"); clio.setModel("Clio"); clio.setTransmission("Manuelle"); clio.setSeats(5);
         clio.setPickupLocation("Essaouira, aéroport ou gare"); clio.setDropoffLocations(List.of("Essaouira (MA)"));
         clio.setAllowsDifferentDropoff(false); clio.setMinimumDriverAge(23); clio.setMaximumDriverAge(70);
-        carDetails(clio, 3, "CITADINE", "ESSENCE", 5, 2, null, 3000d, "Assurance au tiers et vol, franchise 5 000 MAD", 1, null);
+        carDetails(clio, 3, "CITADINE", "ESSENCE", 4, 2, null, 3000d, "Assurance au tiers et vol, franchise 5 000 MAD", 1, null);
 
         TaxiTransfer taxi1 = base(new TaxiTransfer(), "Transfert aéroport Marrakech", "Accueil à l'aéroport et transfert privé vers votre hébergement.", 280d, marrakech, transferSupplier,
                 List.of("http://localhost:5500/frontend/images/offers/taxi-marrakech-mercedes.jpg"), openPeriod(today, 120, 4));
@@ -290,7 +290,7 @@ public class DataSeeder implements CommandLineRunner {
         yaris.setBrand("Toyota"); yaris.setModel("Yaris hybride"); yaris.setTransmission("Automatique"); yaris.setSeats(5);
         yaris.setPickupLocation("Casablanca, aéroport Mohammed V"); yaris.setDropoffLocations(List.of("Aéroport Mohammed V (MA)", "Casablanca Centre (MA)", "Rabat (MA)"));
         yaris.setAllowsDifferentDropoff(true); yaris.setMinimumDriverAge(21); yaris.setMaximumDriverAge(75); yaris.setAllowsPayOnArrival(true);
-        carDetails(yaris, 3, "CITADINE", "HYBRIDE", 5, 2, null, 4000d, "Assurance tous risques, franchise 6 000 MAD", 2, 250d);
+        carDetails(yaris, 3, "CITADINE", "HYBRIDE", 4, 2, null, 4000d, "Assurance tous risques, franchise 6 000 MAD", 2, 250d);
 
         TaxiTransfer taxiCasa = base(new TaxiTransfer(), "Transfert aéroport Casablanca", "Prise en charge à l'arrivée de votre vol et dépose au centre-ville.", 300d, casablancaCity, transferSupplier,
                 List.of("http://localhost:5500/frontend/images/offers/taxi-casablanca.jpg"), openPeriod(today, 120, 5));
@@ -336,7 +336,7 @@ public class DataSeeder implements CommandLineRunner {
         suvAgadir.setBrand("Toyota"); suvAgadir.setModel("Land Cruiser Prado"); suvAgadir.setTransmission("Automatique"); suvAgadir.setSeats(7);
         suvAgadir.setPickupLocation("Aéroport Agadir Al Massira"); suvAgadir.setDropoffLocations(List.of("Agadir (MA)"));
         suvAgadir.setAllowsDifferentDropoff(false); suvAgadir.setMinimumDriverAge(25); suvAgadir.setMaximumDriverAge(75);
-        carDetails(suvAgadir, 3, "4X4", "DIESEL", 5, 4, 300, 10000d, "Assurance tous risques, franchise 15 000 MAD", 2, null);
+        carDetails(suvAgadir, 3, "4X4", "DIESEL", 4, 4, 300, 10000d, "Assurance tous risques, franchise 15 000 MAD", 2, null);
 
         Excursion kasbahOuarzazate = base(new Excursion(), "Kasbahs et Studios de Cinéma Ouarzazate", "Visite des célèbres studios Atlas et de la Kasbah de Taourirt.", 480d, ouarzazate, excursionSupplier,
                 List.of("http://localhost:5500/frontend/images/offers/ouarzazate-cinema.jpg"), excursionPeriods(today.plusDays(3), 6, 8));

@@ -16,7 +16,6 @@ Ce document détaille l'ensemble des scénarios de test exécutés pour l'utilis
 - **Résultat Attendu** : La page se charge en moins de 1 seconde, la mise en page est responsive, les polices Montserrat s'affichent correctement.
 - **Remarque (9 novembre 2026)** : l'accueil ne comporte plus de moteur de recherche, de bandeau de preuves sociales ni de bandeau de réassurance. Aucun sélecteur de langue ni bouton de thème n'est affiché (langue forcée en français, thème clair : voir REC-INV-05).
 - **Statut d'Exécution** : `✅ Réussi`
-- **Preuve** : `docs/recette/preuves/REC-INV-01-accueil.png`
 
 ---
 
@@ -31,7 +30,6 @@ Ce document détaille l'ensemble des scénarios de test exécutés pour l'utilis
   4. Depuis l'accueil, cliquer sur « Toutes les offres » : le catalogue complet s'ouvre sans filtre de type (10 offres avec les données de démonstration) et l'entrée est mise en surbrillance.
 - **Résultat Attendu** : Les cartes d'offres s'affichent avec leur image, titre, ville, note moyenne, et prix à partir de en MAD. Seules les offres de type hôtel à Marrakech apparaissent.
 - **Statut d'Exécution** : `✅ Réussi`
-- **Preuve** : `docs/recette/preuves/REC-INV-02-catalogue-hotels.png`
 - **Note (9 novembre 2026)** : étape 4 ajoutée ; le résultat `✅` date de la campagne du 2 novembre, scénario non rejoué.
 
 ---
@@ -46,7 +44,6 @@ Ce document détaille l'ensemble des scénarios de test exécutés pour l'utilis
   3. Vérifier les dates de disponibilité proposées.
 - **Résultat Attendu** : L'offre charge toutes ses métadonnées sans erreur de console ; le calendrier reflète les disponibilités réelles de l'offre (Single Table Inheritance).
 - **Statut d'Exécution** : `✅ Réussi`
-- **Preuve** : `docs/recette/preuves/REC-INV-03-detail-offre.png`
 
 ---
 
@@ -61,7 +58,6 @@ Ce document détaille l'ensemble des scénarios de test exécutés pour l'utilis
   4. Se connecter avec un compte client : la page de l'offre se rouvre, avec les dates et le nombre de voyageurs saisis, et le lien « Panier » est désormais visible.
 - **Résultat Attendu** : Aucun article n'est conservé côté navigateur ; seules les étapes 1 à 3 sont vérifiées par le runner E2E. Un compte non client (agent, fournisseur, administrateur) reçoit un message d'information au lieu d'une redirection.
 - **Statut d'Exécution** : `✅ Réussi`
-- **Preuve** : `docs/recette/preuves/REC-INV-04-panier.png`
 
 ---
 
@@ -74,7 +70,6 @@ Ce document détaille l'ensemble des scénarios de test exécutés pour l'utilis
   2. Examiner l'attribut `dir` de l'élément `<html>` et l'inversion des composants.
 - **Résultat Attendu** : Le texte est traduit en arabe, la barre de navigation est inversée, les icônes directionnelles sont correctement retournées en CSS logique.
 - **Statut d'Exécution** : `✅ Réussi` à la campagne du 2 novembre 2026
-- **Preuve** : `docs/recette/preuves/REC-INV-05-langue-arabe-rtl.png`
 - **⚠️ Constat du 9 novembre 2026 : le résultat attendu n'est plus atteignable.** La langue est forcée en français (`detectInitialLang` dans `frontend/js/shared/i18n.js` renvoie toujours `fr`), le paramètre `?lang=ar` n'est pas pris en charge et aucun sélecteur de langue n'est affiché aux visiteurs. Le runner se contentait de capturer la page sans contrôler l'attribut `dir`, ce qui ne permettait pas de le détecter. Voir l'anomalie ANO-10 du registre.
 
 ---
@@ -87,14 +82,13 @@ Ce document détaille l'ensemble des scénarios de test exécutés pour l'utilis
   1. Tenter d'ouvrir directement `http://localhost:5500/frontend/admin/index.html`.
 - **Résultat Attendu** : Le script de sécurité `Auth.requireRole("ADMIN")` intercepte l'accès et redirige immédiatement l'invité vers `connexion.html`.
 - **Statut d'Exécution** : `✅ Réussi`
-- **Preuve** : `docs/recette/preuves/REC-INV-06-acces-interdit.png`
 
 ---
 
 ### REC-INV-07 : Pages institutionnelles — **retiré**
 - **Statut** : `⛔ Retiré le 9 novembre 2026`
 - **Motif** : les pages `a-propos.html`, `contact.html`, `faq.html`, `cgu.html` et `confidentialite.html` ont été supprimées du site, ainsi que leurs liens (pied de page, en-tête de la FAQ, page 500, formulaire d'inscription). Le scénario, qui ne consistait qu'à les ouvrir, n'a plus d'objet ; il a été retiré du runner E2E (`e2e/recette/runner.mjs`). L'identifiant est conservé pour la traçabilité.
-- **Archive** : la capture `docs/recette/preuves/REC-INV-07-pages-institutionnelles.png` date de la campagne du 2 novembre 2026 et ne reflète plus le site.
+- **Archive** : la capture de preuve correspondante a été retirée du dépôt (campagne du 2 novembre 2026, ne reflétant plus le site).
 
 ---
 
@@ -106,5 +100,4 @@ Ce document détaille l'ensemble des scénarios de test exécutés pour l'utilis
   1. Naviguer vers `http://localhost:5500/frontend/404.html`.
 - **Résultat Attendu** : La page 404 affiche un message convivial en français, propose un bouton de retour à l'accueil et respecte le design system Atlas Voyage.
 - **Statut d'Exécution** : `✅ Réussi`
-- **Preuve** : `docs/recette/preuves/REC-INV-08-erreur-404.png`
 

@@ -39,7 +39,6 @@ Ce document détaille l'ensemble des contrôles d'intégrité, de sécurité OWA
 - **Protocole** : Inspection Chromium des en-têtes retournés par `/api/status` et `/api/auth/login`.
 - **Résultat Constaté** : En-têtes conformes, cookies protégés contre le vol XSS, CSRF désactivé de manière licite sur API REST purement stateless.
 - **Statut d'Exécution** : `✅ Réussi`
-- **Preuve** : `docs/recette/preuves/REC-TRA-03-headers-securite.png`
 
 ---
 
@@ -79,7 +78,6 @@ Ce document détaille l'ensemble des contrôles d'intégrité, de sécurité OWA
 - **Protocole** : Rendu E2E avec viewport mobile iPhone SE (`width: 375, height: 667, isMobile: true`).
 - **Résultat Constaté** : Mise en page parfaitement fluide en colonne unique, lisibilité totale des textes et cartes.
 - **Statut d'Exécution** : `✅ Réussi`
-- **Preuve** : `docs/recette/preuves/REC-TRA-07-responsive-mobile.png`
 
 ---
 

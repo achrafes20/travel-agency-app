@@ -14,7 +14,6 @@ Ce document détaille l'ensemble des scénarios de test exécutés pour le rôle
   3. Vérifier l'en-tête bleu (menu, logo, devise, cloche, compte), le menu latéral titré « ESPACE AGENT » et l'absence de la ligne de période, des mentions « Période précédente », du bouton « Actualiser » et du panneau « Tickets ouverts — Bientôt disponible » ; cliquer sur le nom : le menu propose cinq raccourcis et « Déconnexion » (retirés ou ajoutés le 10 novembre 2026).
 - **Résultat Attendu** : L'espace s'affiche de manière fluide et présente les dossiers en cours.
 - **Statut d'Exécution** : `✅ Réussi`
-- **Preuve** : `docs/recette/preuves/REC-AGE-01-dashboard.png`
 - **Note (10 novembre 2026)** : étape 3 ajoutée ; scénario non rejoué.
 
 ---
@@ -30,7 +29,6 @@ Ce document détaille l'ensemble des scénarios de test exécutés pour le rôle
   4. Vérifier l'absence du bandeau « MODE SANDBOX » sur la liste et dans le détail, et que le détail n'affiche pas « Historique immuable » (retirés le 10 novembre 2026).
 - **Résultat Attendu** : Le statut de paiement passe immédiatement à `PAID`, le statut de la réservation est confirmé, et un reçu de caisse avec référence unique est émis.
 - **Statut d'Exécution** : `✅ Réussi`
-- **Preuve** : `docs/recette/preuves/REC-AGE-02-encaissement.png`
 - **Note (10 novembre 2026)** : étape 4 ajoutée ; scénario non rejoué.
 
 ---
@@ -45,7 +43,6 @@ Ce document détaille l'ensemble des scénarios de test exécutés pour le rôle
   3. Ouvrir sa fiche puis une catégorie d'offres en mode guichet.
 - **Résultat Attendu** : Le client est trouvé, sa fiche liste ses réservations et le site s'ouvre en mode guichet à son nom.
 - **Statut d'Exécution** : `✅ Réussi`
-- **Preuve** : `docs/recette/preuves/REC-AGE-03-clients.png`
 
 ---
 
@@ -59,7 +56,6 @@ Ce document détaille l'ensemble des scénarios de test exécutés pour le rôle
   3. Vérifier l'absence des filtres « Client (nom ou email) » et « Tri » et du surtitre « VOS VOYAGES ATLAS VOYAGE », et que la fiche (« Voir ») ne contient ni e-mail du client, ni commentaire sur l'annulation, ni bloc de paiement (retirés le 10 novembre 2026).
 - **Résultat Attendu** : Le tableau récapitule les réservations avec détails complets des prestations et passagers.
 - **Statut d'Exécution** : `✅ Réussi`
-- **Preuve** : `docs/recette/preuves/REC-AGE-04-reservations-agence.png`
 - **Note (10 novembre 2026)** : étape 3 ajoutée ; scénario non rejoué.
 
 ---
@@ -74,6 +70,5 @@ Ce document détaille l'ensemble des scénarios de test exécutés pour le rôle
   3. Vérifier l'absence de cartes de statistiques au-dessus de la file et qu'une note interne s'affiche avec le libellé « Note interne » sur fond neutre, sans bandeau ni cadre orange (modifié le 10 novembre 2026).
 - **Résultat Attendu** : Le message est enregistré, notifié au client et horodaté de manière indélébile.
 - **Statut d'Exécution** : `✅ Réussi`
-- **Preuve** : `docs/recette/preuves/REC-AGE-05-tickets-agent.png`
 - **Note (10 novembre 2026)** : étape 3 ajoutée ; scénario non rejoué.
 

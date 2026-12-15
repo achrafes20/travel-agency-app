@@ -14,7 +14,6 @@ Ce document détaille l'ensemble des scénarios de test exécutés pour le rôle
   3. Vérifier l'en-tête (menu, logo, devise, cloche, compte) sans champ de recherche, le menu latéral titré « ESPACE ADMINISTRATEUR », le menu du compte (Tableau de bord, Réservations, Paiements, Tickets de support, Mon profil, Déconnexion) et, sur le tableau de bord, trois cartes seulement (Utilisateurs, Chiffre d'affaires TTC, Panier moyen confirmé), l'absence du titre « Tableau de bord » au-dessus de « Vue d'ensemble de l'agence », de la ligne de période, des mentions « Période précédente », du bouton « Actualiser », du graphique « Chiffre d'affaires » et des panneaux « Codes promo à surveiller » et « Points d'attention ».
 - **Résultat Attendu** : Les métriques se chargent sans erreur ; les totaux reflètent la somme consolidée des transactions en base.
 - **Statut d'Exécution** : `✅ Réussi`
-- **Preuve** : `docs/recette/preuves/REC-ADM-01-dashboard.png`
 - **Note (10 novembre 2026)** : étape 3 ajoutée ; scénario non rejoué.
 
 ---
@@ -29,7 +28,6 @@ Ce document détaille l'ensemble des scénarios de test exécutés pour le rôle
   3. Vérifier les actions : modifier rôle, désactiver, déverrouiller.
 - **Résultat Attendu** : La mise à jour du rôle est immédiatement effective et tracée dans le journal d'audit.
 - **Statut d'Exécution** : `✅ Réussi`
-- **Preuve** : `docs/recette/preuves/REC-ADM-02-utilisateurs.png`
 
 ---
 
@@ -43,7 +41,6 @@ Ce document détaille l'ensemble des scénarios de test exécutés pour le rôle
   3. Tester la validation et le rejet avec saisie de motif.
 - **Résultat Attendu** : Si approuvée, l'offre passe à l'état `APPROVED` et devient visible sur le catalogue public. Si rejetée, le statut devient `REJECTED` et le motif est transmis au fournisseur.
 - **Statut d'Exécution** : `✅ Réussi`
-- **Preuve** : `docs/recette/preuves/REC-ADM-03-moderation.png`
 
 ---
 
@@ -57,7 +54,6 @@ Ce document détaille l'ensemble des scénarios de test exécutés pour le rôle
   3. Cliquer sur le bouton « Exporter en CSV ».
 - **Résultat Attendu** : La table affiche chronologiquement les événements ; le fichier CSV téléchargé est complet et lisible.
 - **Statut d'Exécution** : `✅ Réussi`
-- **Preuve** : `docs/recette/preuves/REC-ADM-04-audit.png`
 
 ---
 
@@ -71,7 +67,6 @@ Ce document détaille l'ensemble des scénarios de test exécutés pour le rôle
   3. Vérifier que les six paramètres affichent leur valeur (délai d'annulation 48 h, paiement à l'arrivée activé, devise MAD, 5 images, maintenance désactivée avec son message), que l'encadré « Règles de la plateforme » n'existe plus, puis modifier le délai d'annulation, cliquer sur « Enregistrer tout », vérifier la notification de confirmation et la valeur rechargée, et rétablir 48 (`ANO-20`, `ANO-21`).
 - **Résultat Attendu** : La modification d'un paramètre est prise en compte à chaud par le backend sans redémarrage de l'application.
 - **Statut d'Exécution** : `✅ Réussi`
-- **Preuve** : `docs/recette/preuves/REC-ADM-05-parametres.png`
 - **Note (10 novembre 2026)** : étape 3 ajoutée ; l'ancien libellé citait un taux de commission et des frais de service, qui n'existent pas ; scénario non rejoué.
 
 ---
@@ -86,7 +81,6 @@ Ce document détaille l'ensemble des scénarios de test exécutés pour le rôle
   3. Vérifier l'absence du filtre « Client (nom ou email) », du filtre « Tri » et du surtitre « VOS VOYAGES ATLAS VOYAGE », et que la fiche (« Voir ») ne contient ni e-mail du client, ni commentaire sur l'annulation, ni bloc de paiement (retirés le 10 novembre 2026).
 - **Résultat Attendu** : Vue consolidée exhaustive avec filtres multi-critères.
 - **Statut d'Exécution** : `✅ Réussi`
-- **Preuve** : `docs/recette/preuves/REC-ADM-06-reservations-admin.png`
 - **Note (10 novembre 2026)** : étape 3 ajoutée ; scénario non rejoué.
 
 ---
@@ -101,7 +95,6 @@ Ce document détaille l'ensemble des scénarios de test exécutés pour le rôle
   3. Vérifier l'absence du bandeau « MODE SANDBOX » sur la liste et dans le détail, que le détail d'un paiement payé n'affiche pas « Historique immuable » et propose toujours « Rembourser » (retirés le 10 novembre 2026).
 - **Résultat Attendu** : Montants fidèles au centime près, 100% en Dirhams Marocains (MAD).
 - **Statut d'Exécution** : `✅ Réussi`
-- **Preuve** : `docs/recette/preuves/REC-ADM-07-paiements-admin.png`
 - **Note (10 novembre 2026)** : étape 3 ajoutée ; scénario non rejoué.
 
 ---

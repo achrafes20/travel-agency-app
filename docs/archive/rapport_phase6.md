@@ -309,7 +309,7 @@ Les chemins ci-dessous constituent l'inventaire Phase 6 par rapport à `747acb2`
 - [`backend/src/test/java/com/agence/voyage/profile/ProfileDemoSeederTest.java`](../../backend/src/test/java/com/agence/voyage/profile/ProfileDemoSeederTest.java)
 - [`backend/src/test/java/com/agence/voyage/profile/ProfileIntegrationTest.java`](../../backend/src/test/java/com/agence/voyage/profile/ProfileIntegrationTest.java)
 - [`backend/src/test/java/com/agence/voyage/service/AuthServiceTest.java`](../../backend/src/test/java/com/agence/voyage/service/AuthServiceTest.java)
-- [`backend/src/test/java/com/agence/voyage/service/BundleServiceTest.java`](../../backend/src/test/java/com/agence/voyage/service/BundleServiceTest.java)
+- `backend/src/test/java/com/agence/voyage/service/BundleServiceTest.java` _(module « packs » retiré — fichier supprimé)_
 - [`backend/src/test/java/com/agence/voyage/service/CartServiceTest.java`](../../backend/src/test/java/com/agence/voyage/service/CartServiceTest.java)
 - [`backend/src/test/java/com/agence/voyage/service/OfferSearchTest.java`](../../backend/src/test/java/com/agence/voyage/service/OfferSearchTest.java)
 - [`backend/src/test/java/com/agence/voyage/service/OfferServiceTest.java`](../../backend/src/test/java/com/agence/voyage/service/OfferServiceTest.java)

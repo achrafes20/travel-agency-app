@@ -15,7 +15,6 @@ Ce document détaille l'ensemble des scénarios de test exécutés pour le sous-
   4. Vérifier qu'aucune case de consentement n'est présentée.
 - **Résultat Attendu** : Le formulaire bloque la soumission tant qu'une des règles n'est pas respectée ; avec 12 caractères et les 4 classes, le compte est créé et le client arrive dans son espace (ou sur l'offre qu'il consultait).
 - **Statut d'Exécution** : `✅ Réussi`
-- **Preuve** : `docs/recette/preuves/REC-AUT-01-inscription-form.png`
 
 ---
 
@@ -28,7 +27,6 @@ Ce document détaille l'ensemble des scénarios de test exécutés pour le sous-
   2. Soumettre le formulaire.
 - **Résultat Attendu** : L'API répond avec HTTP 200, le cookie JWT est positionné, le client est automatiquement redirigé vers `client/index.html`.
 - **Statut d'Exécution** : `✅ Réussi`
-- **Preuve** : `docs/recette/preuves/REC-AUT-02-login-client-succes.png`
 - **Compléments vérifiés le 9 novembre 2026 (hors runner E2E)** :
   - « Se souvenir de moi » décochée : le cookie `atlas_refresh_token` est un cookie de session, avant et après `POST /api/auth/refresh`. Cochée : cookie persistant d'environ 7 jours, avant et après rafraîchissement (Chrome, via Puppeteer ; test d'intégration `SecurityPhase10Test.rememberMeChoiceSurvivesTokenRefresh`).
   - Le lien « Mot de passe oublié ? » est affiché à droite de « Se souvenir de moi » et mène à `mot-de-passe-oublie.html`.
@@ -45,7 +43,6 @@ Ce document détaille l'ensemble des scénarios de test exécutés pour le sous-
   2. Observer le message d'alerte affiché.
 - **Résultat Attendu** : L'API renvoie un code HTTP 401 avec message générique « Identifiants incorrects » ; aucun jeton n'est émis.
 - **Statut d'Exécution** : `✅ Réussi`
-- **Preuve** : `docs/recette/preuves/REC-AUT-03-login-echec.png`
 
 ---
 
@@ -58,7 +55,6 @@ Ce document détaille l'ensemble des scénarios de test exécutés pour le sous-
   2. Tenter de naviguer à nouveau vers une page protégée.
 - **Résultat Attendu** : Les données de session locales (`localStorage`, `sessionStorage`) sont purgées, les cookies de session sont expirés et l'utilisateur est redirigé vers `connexion.html`.
 - **Statut d'Exécution** : `✅ Réussi`
-- **Preuve** : `docs/recette/preuves/REC-AUT-04-deconnexion.png`
 
 ---
 
@@ -83,5 +79,4 @@ Ce document détaille l'ensemble des scénarios de test exécutés pour le sous-
   2. Saisir l'adresse email et valider.
 - **Résultat Attendu** : Un message de confirmation rassurant est affiché, invitant l'utilisateur à consulter sa boîte e-mail.
 - **Statut d'Exécution** : `✅ Réussi`
-- **Preuve** : `docs/recette/preuves/REC-AUT-05-mot-de-passe-oublie.png`
 

@@ -14,7 +14,6 @@ Ce document détaille l'ensemble des scénarios de test exécutés pour le rôle
   3. Vérifier l'absence de la ligne de période, des mentions « Période précédente », du bouton « Actualiser » et des panneaux « Disponibilités à vérifier » et « Activité récente » (retirés le 10 novembre 2026).
 - **Résultat Attendu** : La page charge les indicateurs de performance du fournisseur sans erreur d'API.
 - **Statut d'Exécution** : `✅ Réussi`
-- **Preuve** : `docs/recette/preuves/REC-FOU-01-dashboard.png`
 - **Note (10 novembre 2026)** : étapes 1 à 3 réécrites après la revue de l'espace fournisseur. Le résultat `✅` date de la campagne du 2 novembre ; scénario non rejoué.
 
 ---
@@ -28,7 +27,6 @@ Ce document détaille l'ensemble des scénarios de test exécutés pour le rôle
   2. Vérifier la présence des contrôles de saisie, du téléversement d'images et de la sélection de la ville.
 - **Résultat Attendu** : Le formulaire valide la cohérence des champs spécifiques à la typologie de l'offre (ex : étoiles et type de chambre pour hôtel).
 - **Statut d'Exécution** : `✅ Réussi`
-- **Preuve** : `docs/recette/preuves/REC-FOU-02-wizard-offre.png`
 
 ---
 
@@ -41,7 +39,6 @@ Ce document détaille l'ensemble des scénarios de test exécutés pour le rôle
   2. Filtrer par type d'offre ou statut.
 - **Résultat Attendu** : La table récapitule les offres avec vignette, titre, ville, tarif et badge d'état.
 - **Statut d'Exécution** : `✅ Réussi`
-- **Preuve** : `docs/recette/preuves/REC-FOU-03-mes-offres.png`
 
 ---
 
@@ -54,7 +51,6 @@ Ce document détaille l'ensemble des scénarios de test exécutés pour le rôle
   2. Vérifier le titre « Périodes de disponibilité » (ancien « Calendrier des disponibilités », renommé le 10 novembre 2026), puis examiner les lignes : une par offre, avec son état, son nombre de périodes et la période en cours ou la prochaine.
 - **Résultat Attendu** : Les créneaux épuisés (capacité = 0) ou en stock faible sont clairement mis en évidence.
 - **Statut d'Exécution** : `✅ Réussi`
-- **Preuve** : `docs/recette/preuves/REC-FOU-04-disponibilites.png`
 - **Note (10 novembre 2026)** : URL corrigée (`?page=inventory`, l'ancienne `?page=availabilities` n'existe pas), titre et étape 2 réécrits ; scénario non rejoué.
 
 ---
@@ -69,7 +65,6 @@ Ce document détaille l'ensemble des scénarios de test exécutés pour le rôle
   3. Vérifier qu'aucun filtre « Tri » ni surtitre « VOS VOYAGES ATLAS VOYAGE » n'est affiché, et que la fiche ne contient ni e-mail du client, ni commentaire sur l'annulation, ni bloc de paiement, ni la mention « Cette fiche contient uniquement vos prestations… » (retirés le 10 novembre 2026).
 - **Résultat Attendu** : Le fournisseur voit les dates de séjour, le nombre de passagers, et le statut de la prestation.
 - **Statut d'Exécution** : `✅ Réussi`
-- **Preuve** : `docs/recette/preuves/REC-FOU-05-reservations-fournisseur.png`
 - **Note (10 novembre 2026)** : étape 3 ajoutée ; scénario non rejoué.
 
 ---
@@ -83,7 +78,6 @@ Ce document détaille l'ensemble des scénarios de test exécutés pour le rôle
   2. Vérifier les graphiques et le bouton d'export CSV.
 - **Résultat Attendu** : Le rapport statistique se charge sans lenteur et l'export CSV contient les lignes ventilées.
 - **Statut d'Exécution** : `✅ Réussi`
-- **Preuve** : `docs/recette/preuves/REC-FOU-06-stats-fournisseur.png`
 
 ---
 

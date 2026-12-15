@@ -68,7 +68,7 @@ Un audit automatisé via `axe-core` a été exécuté sur les 9 écrans majeurs 
 
 ## 4. Analyse Responsive (Mobile, Tablette, Desktop)
 
-Les captures d'écran de référence « avant » ont été enregistrées dans `docs/design/screenshots/before/` pour 3 résolutions clés :
+Les captures d'écran de référence « avant » ont été réalisées pour 3 résolutions clés (non conservées dans le dépôt afin de l'alléger) :
 - Mobile : **360 × 740 px**
 - Tablette : **768 × 1024 px**
 - Desktop : **1280 × 800 px**
